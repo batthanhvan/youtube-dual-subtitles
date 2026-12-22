@@ -10,9 +10,9 @@ Throughout this file, "EN" and "VI" stand for the two lines' languages with thei
 
 **This project is a fork of [`Gythiro/yt-dual-subs`](https://github.com/Gythiro/yt-dual-subs) (MIT) at commit `5657c8a` (v3.7.0)**, with the upstream history kept in git. Keep upstream's architecture, file names, caption capture, timing, rendering, sentence grouping, Google Translate client and i18n. The new work is:
 
-1. **Language resolver**: picks the source of line 1 and of line 2 independently (section 1).
-2. `inject.js`: fetch **up to two** different source tracks instead of only the track the player selected.
-3. `content.js`: lines 1 and 2 get **two independent cue lists**, replacing upstream's "original line + translation aligned cue by cue".
+1. **Language resolver**: picks **one** source track for the video; each line shows it as is or translated from it (section 1).
+2. `inject.js`: fetch the chosen source track (it may differ from the track the player selected), and a `tlang` translation of it for each line that needs one.
+3. `content.js`: lines 1 and 2 each draw from their own cue list, both built from that one source track, replacing upstream's "original line + translation aligned cue by cue".
 4. UI: change only what **must** change: what contradicts the two-language model, anything that leads to AI services, and links or branding that point to upstream (section 1.8). Everything harmless stays as it is for now.
 
 The long-term UI goal is minimal: a single button on the player. Until v1 ships, the focus is on the core feature.
@@ -31,21 +31,25 @@ Rules for changing upstream code:
 
 ## 1. Required behaviour (spec)
 
-### 1.1. Choosing the source of each line
+### 1.1. Choosing the source track
 
-Each line (primary, secondary; EN and VI by default) is resolved **independently**, in this order:
+Both lines come from **one** source track, so their timings always match. (Decided after step 5: two tracks made separately can be mistimed against each other, section 3.) The source is, in this order:
 
-1. The video has a caption track in the line's language → show it, **no translation**.
+1. The video has a caption track in the **primary** language (EN by default) → it is the source. Line 1 shows it **as is**; line 2 is translated from it (EN → VI).
    - Both a manual and an auto-generated (ASR, `kind=asr`) track in that language → use the manual one.
-2. Otherwise, the video has a track in the **other target language** → translate that track (EN missing: VI → EN; VI missing: EN → VI).
-3. Neither EN nor VI exists → translate the **best source track directly** into each target (JA → EN and JA → VI). **Never relay** JA → EN → VI.
+2. Otherwise, the video has a track in the **secondary** language (VI) → it is the source. Line 2 shows it as is; line 1 is translated from it (VI → EN).
+3. Neither exists → the **best source track** (1.3); both lines are translated **directly** from it (JA → EN and JA → VI). **Never relay** JA → EN → VI.
 4. The video has no caption track → **show nothing** (no overlay, no empty lines, no message over the video).
+
+**Dubbed videos.** When the video has more than one audio track (dubs, including YouTube's automatic dubbing), an **ASR** track counts only if its language is the language of the audio **being played**; manual tracks always count. YouTube makes an ASR track for each dub, timed to that dub's speech, and plays the dub of the viewer's language by itself (section 3). If no track is left after this filter, all tracks count again. Example: an English video playing its Vietnamese auto-dub has `a.en` and `a.vi`; only `a.vi` counts, so line 2 shows it as is and line 1 is translated from it. With a single audio track nothing is filtered.
+
+Consequence: when the primary language exists, a secondary-language track of the video is **not used**, even a manual one; line 2 is then a translation (T01, T08, T11, T14). Showing such a track when its timing matches may come back as an option after v1.
 
 "Has an EN track" means a track whose `languageCode` has base language `en` (`en`, `en-US`, `en-GB`…); the same for `vi` or whatever the user chose. A language other than the two chosen ones is **never shown**, only used as a translation source.
 
 ### 1.2. Source priority
 
-Applied to each line:
+Applied to the source track, and to each line that translates it:
 
 1. Captions uploaded by the video owner (manual).
 2. YouTube's automatic speech recognition captions (ASR).
@@ -53,13 +57,13 @@ Applied to each line:
 4. The free Google Translate endpoint (`gtx`), only when step 3 cannot be used: the track is not `isTranslatable`, an HTTP error, 429, an empty response, or a cue-count mismatch.
 5. No source → show nothing.
 
-Consequence: an ASR track in the target language beats a `tlang` translation of a manual track in another language, because step 2 comes before step 3.
+Consequence: as the source, an ASR track in the primary language beats a manual track in the secondary language (T14), because 1.1 looks at the primary language first.
 
 ### 1.3. "Best source track" when neither chosen language exists
 
 The first track that matches, in this order:
 
-1. A manual track in the video's spoken language. The spoken language comes from the ASR track (YouTube generates ASR only in the audio's language), or from `audioTracks[defaultAudioTrackIndex].audioTrackId` (like `"en-US.4"`: take the part before the `.`).
+1. A manual track in the video's spoken language. The spoken language is the language of the audio being played when the video has several audio tracks (1.1); otherwise the ASR track's language (YouTube generates ASR only in the audio's language), or `audioTracks[defaultAudioTrackIndex].audioTrackId` (like `"en-US.4"`: take the part before the `.`).
 2. Any manual track, in YouTube's order.
 3. An ASR track.
 
@@ -69,30 +73,33 @@ Several tracks in a target language (like `en` and `en-GB`): prefer the `languag
 
 | ID | Tracks available | EN line | VI line | Lines translated |
 |---|---|---|---|---:|
-| T01 | EN, VI | EN as is | VI as is | 0 |
+| T01 | EN, VI | EN as is | EN → VI | 1 |
 | T02 | EN | EN as is | EN → VI | 1 |
 | T03 | VI | VI → EN | VI as is | 1 |
 | T04 | JA | JA → EN | JA → VI | 2 |
 | T05 | ZH | ZH → EN | ZH → VI | 2 |
 | T06 | JA, EN | EN as is | EN → VI | 1 |
 | T07 | JA, VI | VI → EN | VI as is | 1 |
-| T08 | JA, EN, VI | EN as is | VI as is | 0 |
+| T08 | JA, EN, VI | EN as is | EN → VI | 1 |
 | T09 | EN (ASR) | EN ASR | EN ASR → VI | 1 |
 | T10 | EN manual, EN ASR | EN manual | EN manual → VI | 1 |
-| T11 | en-US, vi-VN | en-US | vi-VN | 0 |
+| T11 | en-US, vi-VN | en-US | en-US → VI | 1 |
 | T12 | (none) | hidden | hidden | 0 |
 | T13 | FR, EN | EN as is | EN → VI | 1 |
-| T14 | VI manual, EN ASR | EN ASR | VI manual | 0 |
+| T14 | VI manual, EN ASR | EN ASR | EN ASR → VI | 1 |
 | T15 | JA ASR, ES manual | ES → EN | ES → VI | 2 |
 | T16 | JA ASR, JA manual | JA manual → EN | JA manual → VI | 2 |
+| T17 | EN ASR, VI ASR; playing the VI dub | VI ASR → EN | VI ASR as is | 1 |
+| T18 | EN ASR, TH ASR; playing the TH original | TH ASR → EN | TH ASR → VI | 2 |
+| T19 | EN manual, EN ASR, JA ASR; playing the JA dub | EN manual | EN manual → VI | 1 |
 
-The table uses the default pair; the rules are the same for any pair the user chooses. Automated in `tests/language-resolver.test.js`, which also runs another pair (EN + JA). Also test by hand on real videos: seeking, SPA navigation between videos, fullscreen, Shorts, playback speed, pre-roll ads, a translation service answering 429, and no network.
+The table uses the default pair; the rules are the same for any pair the user chooses. In every case both lines come from the same track. Automated in `tests/language-resolver.test.js`, which also runs another pair (EN + JA). Also test by hand on real videos: seeking, SPA navigation between videos, fullscreen, Shorts, playback speed, pre-roll ads, a translation service answering 429, and no network.
 
 ### 1.5. Display
 
 - **Upstream lines → project lines:** upstream's `orig*` block (`origEl`, `showOriginal`, `origFont`, …) **is line 1 = primary language (EN by default)**; the `trans*` block (`transEl`, `showTranslation`, `transFont`, …) **is line 2 = secondary language (VI by default)**. Keep the settings keys and CSS classes; only their meaning and labels change. This keeps all of upstream's font, size, colour, position and drag options working without changes.
 - Line 1 on top, line 2 below by default (`order: "orig-top"`). Upstream's option to swap the lines stays.
-- Each line is timed **independently** against `video.currentTime`: two original tracks have different cue timings, so **never pair cues by index**.
+- Each line looks up its own cue against `video.currentTime`; **never pair cues by index**: a `tlang` translation can have a different number of events than its source (section 3), and a gtx line is made of sentence groups.
 - A line with no cue at the current time is hidden on its own.
 - YouTube's own captions are hidden while the overlay runs (upstream's `html.ytds-active` class, `content.css:5`).
 
@@ -119,8 +126,8 @@ Use upstream's `DEFAULTS` object (`content.js:59`; a copy lives in `popup.js` an
 | ID | Feature | Description | Origin |
 |---|---|---|---|
 | F01 | Caption detection | Read the track list (manual, ASR, `isTranslatable`) of the current video; capture `pot` from the player's requests | Changed (`inject.js`) |
-| F02 | Automatic source choice for both lines | Rules 1.1–1.3 for each line | **New** (`language-resolver.js`) |
-| F03 | Load existing captions | Fetch json3 for up to two different source tracks (like EN manual and VI manual) | Changed (`inject.js`) |
+| F02 | Automatic source choice | Rules 1.1–1.3: one source track; each line shows it as is or translated | **New** (`language-resolver.js`) |
+| F03 | Load existing captions | Fetch json3 for the source track, which may differ from the track the player selected | Changed (`inject.js`) |
 | F04 | YouTube translation | YouTube auto-translate (`tlang`) for each line that needs it | Changed: two targets |
 | F05 | Google Translate fallback | When `tlang` fails or is rate-limited: free `gtx`, ASR cues grouped into sentences, prefetch 28 s and at most 4 sentences, both × playback speed, "…" only after 400 ms, a failed sentence waits 10 s | Upstream (+ pass `sl`; per line in `dual-lines.js`) |
 | F06 | Two lines | Line 1 on top, line 2 below, each timed independently, hidden when it has no cue | Changed (`content.js`) |
@@ -209,14 +216,14 @@ Do not add: speech recognition (Whisper or similar), paid APIs, LLMs, new UI pag
 
 | Upstream file | Context | Role | Change in this project |
 |---|---|---|---|
-| `inject.js` | MAIN world, `document_start` | Hooks XHR / fetch / `PerformanceObserver` to capture the `/api/timedtext` URL that carries `pot`; fetches json3 same-origin; `tlang` | **Large**: read `captionTracks`, call the resolver, fetch up to two source tracks with the captured `pot`, one `tlang` per line; post `cues` as `{ primary, secondary }` |
+| `inject.js` | MAIN world, `document_start` | Hooks XHR / fetch / `PerformanceObserver` to capture the `/api/timedtext` URL that carries `pot`; fetches json3 same-origin; `tlang` | **Large**: read `captionTracks`, call the resolver, fetch the source track with the captured `pot`, one `tlang` per translated line; post `cues` as `{ primary, secondary }` |
 | `content.js` | isolated world, `document_idle` | settings, overlay, cue loop, sentence-level gtx, fallback, player button, SPA | **Medium**: two independent cue lists (`orig` = line 1, `trans` = line 2); `sendConfig` sends both languages; engine and TTS locks (1.6); two menu rows removed (1.8) |
 | `background.js` | service worker | gtx, rate-limit gate, cache, shortcuts, `onInstalled` | **Small**: pass `sl` when the source is known; cache per target; no upstream site; no `deriveTargetLang` |
 | `popup.*`, `options.*` | UI | settings | **Category A only** (1.8), including the two language pickers (1.6) |
 | `_locales/en`, `_locales/vi` | | strings | relabel per 1.8 |
 | `languages.js`, `i18n-runtime.js`, `content.css`, `skins.*`, `fonts.*`, `diag.js`, other locales | | | keep (B/C) |
 | `providers.js`, `provider-icons.js` | | AI | keep the files (popup/options load them) but unreachable; delete in step 7 |
-| `language-resolver.js` | MAIN world (before `inject.js`); Node tests | which track each line comes from | **New**, pure functions (2.2) |
+| `language-resolver.js` | MAIN world (before `inject.js`); Node tests | the source track, and which lines translate it | **New**, pure functions (2.2) |
 | `dual-sources.js` | MAIN world (before `inject.js`); Node tests | the timedtext URLs to fetch for each line (section 3, `pot`) | **New**, pure functions |
 | `line-languages.js` | isolated world (before `content.js`), popup; Node tests | the two line languages: defaults, no duplicates, swap (1.6) | **New**, pure functions |
 | `dual-lines.js` | isolated world (before `content.js`); Node tests | what each line draws from `dualcues` (as is / YouTube's translation / gtx) and which cue shows at a time | **New**, pure functions |
@@ -230,12 +237,15 @@ Pure: no `window`, `document`, `chrome.*` or network. Loaded as a content script
 ```js
 /** @typedef {{ languageCode: string, kind: "manual"|"asr", isTranslatable: boolean, vssId: string, name: string, baseUrl: string }} Track */
 // tracks: YouTube's raw captionTracks (normalized inside); tracks without languageCode are ignored
-resolveDualTracks(tracks, { primary: "en", secondary: "vi", spokenLang?, preferManualCaptions? = true })
+resolveDualTracks(tracks, { primary: "en", secondary: "vi", spokenLang?, playingLang?, preferManualCaptions? = true })
+// playingLang: language of the audio being played; given only when the video has several audio tracks (1.1)
 // → null when there is no usable track (T12)
 // → { primary: LineSource, secondary: LineSource }
+// primary.track and secondary.track are always the same track (1.1)
 // throws when primary/secondary is missing or both are the same language
 /** @typedef {{ track: Track, target: string, translate: boolean, via: "native"|"other-target"|"best-source" }} LineSource */
 spokenLanguageOf(tracks, playerCaptionsTracklistRenderer?)  // ASR track → default audio track → ""
+playingLanguageOf(audioTrackIdOfPlayer)  // player.getAudioTrack().id → "vi", "en-US" or ""
 sameLanguage(a, b)   // en-US = en; iw = he; zh-Hans ≠ zh-Hant; bare "zh" matches neither script
 normalizeTrack(raw)  // → Track | null
 ```
@@ -248,8 +258,8 @@ Without `spokenLang` the resolver uses the ASR track's language; `inject.js` sho
 yt-navigate-finish / new videoId                                (upstream)
   → capture a pot-bearing timedtext URL for this videoId        (upstream)
   → read the video's captionTracks (playerResponseFor)          (upstream, extended)
-  → resolveDualTracks → plan {line 1, line 2}                   (new)
-  → fetch json3 for each distinct source: baseUrl + the player's client params incl. pot  (new, dual-sources.js + fetchJson3Retry)
+  → resolveDualTracks → one source track; line 1 / line 2 as is or translated  (new)
+  → fetch json3 for the source track: baseUrl + the player's client params incl. pot  (new, dual-sources.js + fetchJson3Retry)
   → each translated line: tlang on the source URL → on failure gtx per sentence  (upstream, per line)
   → content.js: two cue lists, binary search per line on currentTime → two lines (changed; dual-lines.js)
 ```
@@ -258,12 +268,13 @@ yt-navigate-finish / new videoId                                (upstream)
 
 ## 3. Facts about YouTube
 
-These describe YouTube's behaviour, not anyone's code, so they may be relied on whatever the license of the repository that documents them. Write your own implementation. Line numbers for this repository refer to upstream commit `5657c8a` (`git show 5657c8a:inject.js`). Links to other projects are fixed to the commit that was checked.
+These describe YouTube's behaviour, not anyone's code, so they may be relied on whatever the license of the repository that documents them. Write your own implementation. Line numbers for this repository refer to upstream commit `5657c8a` (`git show 5657c8a:inject.js`).
 
 - **Track list**: `player.getPlayerResponse().captions.playerCaptionsTracklistRenderer.captionTracks`, or `window.ytInitialPlayerResponse` (first page load only; compare `videoDetails.videoId`). Each track has `baseUrl`, `languageCode`, `kind` (`"asr"` or absent), `vssId` (`".en"` manual, `"a.en"` ASR), `name`, `isTranslatable`; `translationLanguages` sits next to `captionTracks`. See `inject.js:586` (`playerResponseFor`) and `:601` (`checkTrackMismatch`).
 - **`pot` (proof-of-origin token)**: `/api/timedtext` without `pot` usually answers empty. A token is valid only for the video it was issued for, and during a pre-roll ad the player's track belongs to the ad. Upstream captures `pot` with hooks (`inject.js:1218-1273`). `player.getAudioTrack().captionTracks[i].url` also carries `pot` once the player has set up its audio track. To fetch a track **other** than the selected one, take that track's `baseUrl` and add **every** parameter of the player's own timedtext request that `baseUrl` lacks — `pot`, `potc` and the client parameters `c`, `cver`, `cplayer`, `cos`, `cosver`, `cplatform`, `cbr`, `cbrver`, `xorb`, `xobt`, `xovt` — but never the track-identifying `lang`, `kind`, `name`, nor `tlang`/`fmt`. Checked on a real video (2026-12-22, `iG9CE55wbtY`, 65 tracks): `baseUrl` + only `pot` + `potc` answers 200 with an **empty** body; with the client parameters too it returns the track, manual or ASR, and `tlang` on it works. The same `pot` stayed valid for the whole session (over 3 minutes). Implemented in `dual-sources.js` (`trackUrl`).
 - **Our own requests echo back**: Resource Timing reports a request only after its body has downloaded, which for a large ASR track can be later than upstream's `selfUrls` remembers it; every URL fetched for the two lines is therefore remembered for the whole video (`dualUrls` in `inject.js`), or its echo would look like the player switching tracks.
-- **A manual track can be mistimed by YouTube's data itself.** On `iG9CE55wbtY` (2026-12-22) the VI track runs about 21 s early through the whole video ("Xin chào" at 3.5 s, "Good morning" at 27.1 s), while EN matches the audio. Each line keeps its own track's timing; such tracks are shown as they are (not handled, by decision).
+- **A manual track can be mistimed by YouTube's data itself.** On `iG9CE55wbtY` (2026-12-22) the VI track runs about 21 s early through the whole video ("Xin chào" at 3.5 s, "Good morning" at 27.1 s), while EN matches the audio. Each line keeps its own track's timing; this is why both lines now come from one track (1.1).
+- **Dubbed audio** (checked 2026-12-22): a video can have several audio tracks (`renderer.audioTracks`, ids like `"th.4"` for the original and `"en-US.10"` for a dub). With YouTube's automatic dubbing the caption list also holds an **ASR track of each dub** (`rAHBjQE-cJo`: 21 dubs, 21 ASR tracks), timed to that dub's speech: sentence starts differ from the original's ASR by about 0.5–2 s. The player **plays the dub of the viewer's language by itself**: on `cIh-quZu8TQ` (original Thai, `defaultAudioTrackIndex` → `th.4`) a browser in English heard the English auto-dub. So `defaultAudioTrackIndex` is not what is heard. What is playing: `player.getAudioTrack().id`, `"<itag>;<base64>"`, where the base64 is a protobuf list of key/value pairs such as `acont` = `original` / `dubbed-auto` and `lang` = `en-US` (the other fields of that object have minified names). Upstream checks the default audio track once per video (`checkTrackMismatch`, `inject.js:601`).
 - **`tlang` cue counts can differ** from the source track (seen 243 vs 244, 1089 vs 1151). Upstream then drops the YouTube translation; with two independent lines it is still usable, because a translated line keeps its own timings.
 - **The player fetches captions only when its captions module is on.** Upstream handles this in `nudgeCaptions` (`inject.js:818`) and `ensureCaptionsOn` / `restoreCaptionsIfWeEnabled` (`content.js:1994`, `:2022`).
 - **`pot` rotates** for the same track. Track identity must ignore `pot` / `fmt` / `tlang` (`inject.js:107`, `normKey`).
@@ -355,8 +366,8 @@ Do not request new permissions without asking the maintainer.
 
   | Diagram | Shows | Since |
   |---|---|---|
-  | `docs/diagrams/resolver-rules.puml` | how `resolveDualTracks()` picks each line's source (1.1–1.3) | step 1 |
-  | `docs/diagrams/dual-fetch-sequence.puml` | how `inject.js` fetches both lines' sources next to upstream's single track | step 2, changed in steps 3 and 4 |
+  | `docs/diagrams/resolver-rules.puml` | how `resolveDualTracks()` picks the one source track (1.1–1.3) | step 1, changed in step 5a |
+  | `docs/diagrams/dual-fetch-sequence.puml` | how `inject.js` fetches the lines' source next to upstream's single track, and plans again when the audio changes | step 2, changed in steps 3, 4 and 5a |
   | `docs/diagrams/dual-render-sequence.puml` | how `content.js` draws each line on its own timing, gtx with `sl` in `background.js` | step 3, changed after step 5 |
   | `docs/diagrams/line-languages.puml` | how the popup's two pickers set the pair and the video picks it up | step 4 |
 - Write resolver tests before resolver code. `captionTracks` fixtures must look like YouTube's (`vssId`, `kind`, `isTranslatable`, `baseUrl`); they are hand-written, never copied from GPL/AGPL projects.
@@ -380,7 +391,8 @@ flowchart TD
     S4["Step 4 · No AI + category A UI<br/>sections 1.6, 1.8"] --> S5
     S5{"Step 5 · Real YouTube<br/>T01–T16 + seek/SPA/Shorts/ads/429"}
     S5 -- "fails" --> S2
-    S5 -- "passes" --> S6["Step 6 · Package v1<br/>zip, README, PRIVACY, license check"]
+    S5 -- "passes" --> S5a["Step 5a · One source track<br/>both lines from the same track (1.1)<br/>re-run T01, T08, T11, T14"]
+    S5a --> S6["Step 6 · Package v1<br/>zip, README, PRIVACY, license check"]
     S6 -. "after v1" .-> S7["Step 7 · Clean up category C<br/>delete AI/TTS/summary code, popup/options<br/>→ a single button on the player"]
 ```
 
@@ -392,6 +404,7 @@ flowchart TD
 | 3 | `content.js`: draw from `dualcues` instead of `cues` (then drop the extra upstream fetch in `produceCuesOnce` and gate the `[YTDS-DUAL]` log); the `orig` block draws line 1, the `trans` block draws line 2, each line looks up its own cue; sentence-level gtx for a line whose `tlang` failed. `background.js`: gtx takes `sl`, cache per target | `content.js`, `background.js` | The overlay shows the right two lines on T01, T02 and T04 videos |
 | 4 | Lock engine `auto`, force TTS off, add `primaryLanguage`/`secondaryLanguage` with the two pickers in the popup, drop `targetLang` (1.6); every **category A** item of 1.8 | `content.js`, `popup.*`, `options.*`, `background.js`, `manifest.json`, `_locales/` | No path to AI, TTS or upstream's site in the UI; no `optional_host_permissions` |
 | 5 | Manual tests: T01–T16 (record a sample video ID per case in `tests/manual-videos.md`), seek, speed, SPA, Shorts, fullscreen, ads, 429, offline | — | A report per case: pass / fail / not tried. Failures go back to step 2 or 3 |
+| 5a | Both lines from one source track (1.1, decided after step 5): resolver, `inject.js` fetches one track, tests for T01, T08, T11, T14; on dubbed videos only the ASR of the audio being played counts (T17–T19), and the plan is made again when that audio changes | `language-resolver.js`, `inject.js`, `dual-sources.js`, `tests/` | `npm test` passes; T01, T08, T11, T14 and a dubbed video pass on real YouTube |
 | 6 | `npm test`; zip; README (usage, privacy); rewrite `PRIVACY.md` (still upstream's); check `THIRD_PARTY_NOTICES.md` | `README.md`, `PRIVACY.md` | A zip; complete notices |
 | 7 (after v1) | Remove category C and dead code (`providers.js`, `provider-icons.js`, `tts*`, `sum*`, BYO, extra locales); SRT export for two lines; source tooltip on the button (uses `via`); consider removing popup/options for a single player button — **if the popup goes, the font size control and the two language pickers move to the ▾ menu**; font size that scales with the player and fullscreen (today fixed px; write it yourself, do not copy GPL code); new icons | many | As decided then |
 

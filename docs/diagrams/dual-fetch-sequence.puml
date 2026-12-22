@@ -1,8 +1,9 @@
 @startuml dual-fetch-sequence
 ' Fetching both lines' sources (inject.js, MAIN world). Added in step 2,
-' changed in step 3; the config note updated in step 4. Blue = new in step 2, green = changed in step 3
+' changed in step 3; the config note updated in step 4. Blue = new in step 2, green = changed in step 3,
+' orange = changed in step 5a (one source track; audio being played)
 ' (both // YTDS-DUAL: in the code); the rest is upstream @5657c8a.
-title Fetching the sources of both lines (roadmap steps 2-3)
+title Fetching the source of both lines (roadmap steps 2-3, 5a)
 
 skinparam sequenceMessageAlign left
 skinparam responseMessageBelowArrow true
@@ -42,11 +43,15 @@ note right of C #E8F5E9
   (nocues, blank recovery)
 end note
 
-== new: one source per line ==
+== new: <color:darkorange>one source track for both lines</color> ==
 I ->> D : produceDual(vid, capturedUrl, nonce,\n<color:green>cues of the player's track</color>)\n(not awaited)
 D -> P : getPlayerResponse()\n.captions...captionTracks
-D -> R : resolveDualTracks(tracks,\n{ primary, secondary, spokenLang })
-R --> D : plan { primary, secondary }\neach { track, target, translate, via }
+opt <color:darkorange>several audio tracks (dubs)</color>
+  D -> P : <color:darkorange>getAudioTrack().id</color>
+  D -> R : <color:darkorange>playingLanguageOf(id) → playingLang</color>
+end
+D -> R : resolveDualTracks(tracks,\n{ primary, secondary, spokenLang,\n<color:darkorange>playingLang</color> })
+R --> D : plan { primary, secondary }\neach { track, target, translate, via }\n<color:darkorange>both with the same track</color>
 alt no tracks (plan = null)
   D -> C : **dualcues** { primary: null, secondary: null }
 else same video, nonce, languages, mode and sources\nas the last clean produce
@@ -79,4 +84,17 @@ else
     D -> D : console.info "[YTDS-DUAL] ..."\n(plan + cue counts per line)\n<color:green>only when localStorage ytdsDebug = "1"</color>
   end
 end
+
+== <color:darkorange>new in step 5a: the audio changes</color> ==
+loop every 1 s (checkDualAudio)
+  D -> P : <color:darkorange>getAudioTrack().id (only with several audio tracks)</color>
+  opt <color:darkorange>its language differs from the last plan's playingLang</color>
+    D -> D : <color:darkorange>produceDual again with the last arguments</color>
+  end
+end
+note right of D #FFF3E0
+  the viewer picked another dub, or the player
+  switched to the viewer's language after the
+  first produce (seen on cIh-quZu8TQ)
+end note
 @enduml

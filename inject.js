@@ -591,6 +591,22 @@
   // Inputs of the last error-free produce. Upstream re-produces when the
   // player loads another track or retries tlang; skip if these are unchanged.
   let lastDualKey = "";
+  // Arguments of the last produceDual, to run it again when the audio changes.
+  let lastDualArgs = null;
+  let dualPlaying = "";     // the playingLang the last plan was made with
+
+  // Language of the audio being played, only on a video with several audio
+  // tracks (dubs): each dub has its own ASR track (CLAUDE.md 1.1).
+  function playingLangFor(r) {
+    try {
+      if (!r || !Array.isArray(r.audioTracks) || r.audioTracks.length < 2) return "";
+      const p = activePlayer();
+      const a = p && typeof p.getAudioTrack === "function" ? p.getAudioTrack() : null;
+      return a ? window.YTDS_resolver.playingLanguageOf(a.id) : "";
+    } catch (_e) {
+      return "";
+    }
+  }
 
   function trackSummary(t) {
     return {
@@ -619,12 +635,15 @@
     const secondary = cfg.secondary;
     const mode = cfg.mode;
     const stale = () => seq !== dualSeq || vid !== currentVideoId;
+    lastDualArgs = [vid, src, nonce, srcCues];
     try {
       const pr = playerResponseFor(vid);
       const r = pr && pr.captions && pr.captions.playerCaptionsTracklistRenderer;
       const tracks = r && Array.isArray(r.captionTracks) ? r.captionTracks : [];
+      const playingLang = playingLangFor(r);
+      dualPlaying = playingLang;
       const plan = R.resolveDualTracks(tracks, {
-        primary, secondary, spokenLang: R.spokenLanguageOf(tracks, r)
+        primary, secondary, playingLang, spokenLang: R.spokenLanguageOf(tracks, r)
       });
       if (!plan) {
         post("dualcues", { primary: null, secondary: null, nonce });
@@ -698,7 +717,8 @@
         const got = l.cues ? l.cues.length + " cues" : "source failed (" + l.status + ")";
         return what + " [" + l.via + "]: " + got + how;
       };
-      console.info("[YTDS-DUAL] " + vid + "\n  line 1 (" + primary + "): " + show(p1) +
+      console.info("[YTDS-DUAL] " + vid + (playingLang ? " (playing " + playingLang + ")" : "") +
+        "\n  line 1 (" + primary + "): " + show(p1) +
         "\n  line 2 (" + secondary + "): " + show(p2));
     } catch (_e) { /* never throw */ }
   }
@@ -908,6 +928,7 @@
         dualSeq++;                // YTDS-DUAL: cancel a dual produce in flight
         dualUrls.clear();
         lastDualKey = "";
+        lastDualArgs = null;
         // The latch itself is keyed by track, so the next video gets its own
         // second chance without resetting anything; this just stops a pending
         // timer from waking up for a video nobody is watching.
@@ -918,6 +939,19 @@
     return false;
   }
   setInterval(checkVideoChange, 500);
+
+  // YTDS-DUAL: the viewer can switch the audio (dub) at any time, and the
+  // player may pick it only after the first produce. Plan again on a change.
+  function checkDualAudio() {
+    try {
+      if (!lastDualArgs || lastDualArgs[0] !== currentVideoId) return;
+      const pr = playerResponseFor(currentVideoId);
+      const r = pr && pr.captions && pr.captions.playerCaptionsTracklistRenderer;
+      const lang = playingLangFor(r);
+      if (lang && lang !== dualPlaying) produceDual.apply(null, lastDualArgs);
+    } catch (_e) { /* never throw */ }
+  }
+  setInterval(checkDualAudio, 1000);
 
   // ---- nocues watchdog -----------------------------------------------------
   // The shorts player is chromeless (no CC button anywhere in its subtree), so

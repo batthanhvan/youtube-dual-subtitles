@@ -1,6 +1,6 @@
 # Manual tests on real YouTube (roadmap step 5)
 
-Run on 2026-12-22 at commit `64a84b6`, default pair (line 1 = `en`, line 2 = `vi`), engine `auto`.
+Run on 2026-12-22 at commit `d8e22f9`, default pair (line 1 = `en`, line 2 = `vi`), engine `auto`.
 
 **How it was run.** Not with Load unpacked. The extension's scripts were evaluated in a real youtube.com tab (signed out, desktop layout), in Claude Code's built-in browser:
 
@@ -14,6 +14,18 @@ All videos were opened one after another by SPA navigation in one tab, except th
 "Tracks" lists the video's `captionTracks` as `vssId` (`.xx` manual, `a.xx` ASR), cut to the first twelve. A case passes when each line's source matches section 1.1–1.3 of `CLAUDE.md`, and the overlay shows the cue of that line's own track at the current time.
 
 ## Acceptance table (`CLAUDE.md` 1.4)
+
+Recorded under the earlier rule (each line chose its own track). Under the one-source rule decided after this run (`CLAUDE.md` 1.1, step 5a), line 2 of T01, T08, T11 and T14 becomes a translation of line 1's track; those four must be run again.
+
+Step 5a, checked on real YouTube the same way (2026-12-22):
+
+| Case | Video | Result |
+|---|---|---|
+| T01 | `1SwFbLWMKV8` (`.en`, `.vi`, `a.vi`) | pass: line 1 `.en` as is, line 2 `.en` → vi (Google, the tlang gate was closed after a 429 on the video before); lines match sentence by sentence |
+| T18 | `cIh-quZu8TQ` (original Thai, English auto-dub; `a.en-US`, `a.th`) | pass: the player played the English dub by itself, so `a.en-US` as is, → vi; after switching the audio to Thai the plan changed by itself within ~3 s to `a.th` → en and `a.th` → vi |
+| T19 shape | `IuTDuvYr7f0` (`.en`, `a.en`, 5 audio tracks) | pass: the manual `.en` is still used |
+
+T08, T11, T14 and T17 were not run again.
 
 | ID | Video | Tracks | Line 1 (en) | Line 2 (vi) | Result |
 |---|---|---|---|---|---|

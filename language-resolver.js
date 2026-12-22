@@ -8,13 +8,15 @@
 // Pure functions (no DOM, chrome.* or network). Used by inject.js in the MAIN
 // world (globalThis.YTDS_resolver) and by the Node tests (module.exports).
 //
-// Rules for each line (CLAUDE.md 1.1-1.3, docs/diagrams/resolver-rules.puml):
-//   1. track in the line's language        -> show as is      via "native"
-//   2. else track in the other line's one  -> translate it    via "other-target"
-//   3. else best source track of the video -> translate it    via "best-source"
-//      (directly into each line's language, never JA -> EN -> VI)
+// One source track for both lines, so their timings match
+// (CLAUDE.md 1.1-1.3, docs/diagrams/resolver-rules.puml):
+//   1. a track in the primary language   -> line 1 as is, line 2 translated
+//   2. else one in the secondary language -> line 2 as is, line 1 translated
+//   3. else the best source track         -> both translated directly
+//      (never JA -> EN -> VI)
 //   No track at all -> null (nothing shown).
-// Within a language, manual captions beat ASR.
+// Within a language, manual captions beat ASR. On a dubbed video only the
+// ASR of the audio being played counts: each dub has its own ASR track.
 (function (root) {
   "use strict";
 
@@ -114,6 +116,25 @@
     return "";
   }
 
+  /**
+   * Language of the audio the player is playing, from player.getAudioTrack().id:
+   * "<itag>;<base64 protobuf>" holding pairs like lang = "en-US" (seen on real
+   * videos, CLAUDE.md section 3). "" when it cannot be read.
+   */
+  function playingLanguageOf(id) {
+    try {
+      const b64 = String(id || "").split(";")[1];
+      if (!b64) return "";
+      const bin = atob(b64.replace(/-/g, "+").replace(/_/g, "/")
+        .padEnd(Math.ceil(b64.length / 4) * 4, "="));
+      // key "lang" (field 1, length 4), then its value (field 2, length n)
+      const m = /\n\x04lang\x12([\s\S])/.exec(bin);
+      return m ? bin.substr(m.index + m[0].length, m[1].charCodeAt(0)) : "";
+    } catch (_e) {
+      return "";
+    }
+  }
+
   // Tracks of one language, best first; ties keep YouTube's order (stable sort).
   function rankWithinLanguage(list, lang, preferManual) {
     const want = canonical(lang);
@@ -147,7 +168,9 @@
   /**
    * @param {Array} tracks  captionTracks as YouTube returns them (or Tracks)
    * @param {{ primary: string, secondary: string, spokenLang?: string,
-   *           preferManualCaptions?: boolean }} opts
+   *           playingLang?: string, preferManualCaptions?: boolean }} opts
+   *   playingLang: the audio being played; pass it only for a video with
+   *   several audio tracks.
    * @returns {{ primary: LineSource, secondary: LineSource } | null}
    */
   function resolveDualTracks(tracks, opts) {
@@ -156,29 +179,26 @@
     if (sameLanguage(o.primary, o.secondary)) {
       throw new Error("resolveDualTracks: primary and secondary must be different languages");
     }
-    const list = (Array.isArray(tracks) ? tracks : []).map(normalizeTrack).filter(Boolean);
+    let list = (Array.isArray(tracks) ? tracks : []).map(normalizeTrack).filter(Boolean);
     if (!list.length) return null;
-
-    const preferManual = o.preferManualCaptions !== false;
-    const spokenLang = o.spokenLang || spokenLanguageOf(list);
-    let fallback;   // computed once, shared by both lines: one source, two direct translations
-
-    function lineFor(target, otherTarget) {
-      const own = bestTrackIn(list, target, preferManual);
-      if (own) return { track: own, target, translate: false, via: "native" };
-      const other = bestTrackIn(list, otherTarget, preferManual);
-      if (other) return { track: other, target, translate: true, via: "other-target" };
-      if (fallback === undefined) fallback = bestSourceTrack(list, spokenLang);
-      return { track: fallback, target, translate: true, via: "best-source" };
+    // A dub's ASR is timed to that dub, not to the audio being played.
+    if (o.playingLang) {
+      const heard = list.filter((t) => t.kind === "manual" || sameLanguage(t.languageCode, o.playingLang));
+      if (heard.length) list = heard;
     }
 
-    return {
-      primary: lineFor(o.primary, o.secondary),
-      secondary: lineFor(o.secondary, o.primary)
-    };
+    const preferManual = o.preferManualCaptions !== false;
+    const spokenLang = o.playingLang || o.spokenLang || spokenLanguageOf(list);
+    const own = bestTrackIn(list, o.primary, preferManual);
+    const other = own ? null : bestTrackIn(list, o.secondary, preferManual);
+    const track = own || other || bestSourceTrack(list, spokenLang);
+    const via = own ? ["native", "other-target"] :
+      other ? ["other-target", "native"] : ["best-source", "best-source"];
+    const line = (target, v) => ({ track, target, translate: v !== "native", via: v });
+    return { primary: line(o.primary, via[0]), secondary: line(o.secondary, via[1]) };
   }
 
-  const api = { resolveDualTracks, normalizeTrack, sameLanguage, spokenLanguageOf };
+  const api = { resolveDualTracks, normalizeTrack, sameLanguage, spokenLanguageOf, playingLanguageOf };
   root.YTDS_resolver = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

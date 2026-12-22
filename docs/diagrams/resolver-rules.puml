@@ -1,7 +1,7 @@
 @startuml resolver-rules
-' resolveDualTracks() (language-resolver.js): runs for line 1 (EN by default)
-' and line 2 (VI by default). Spec: CLAUDE.md 1.1-1.3. Added in step 1.
-title resolveDualTracks(): choosing the source of one line
+' resolveDualTracks() (language-resolver.js). Spec: CLAUDE.md 1.1-1.3.
+' Added in step 1; blue = changed in step 5a (one source track for both lines).
+title resolveDualTracks(): one source track for both lines
 
 start
 :captionTracks of the video
@@ -13,34 +13,50 @@ if (any track left?) then (no)
 else (yes)
 endif
 
-partition "for each line: target = its language, other = the other line's" {
-  if (a track in **target**?) then (yes)
-    :pick the best of them:
-    # manual before ASR
-    # exact code (en) before a region (en-GB)
-    # then YouTube's order;
-    #palegreen:show it **as is**
-    via = "native";
-  elseif (a track in **other**?) then (yes)
-    :pick the best of them
-    (same ranking);
-    #lightblue:translate it into target
-    via = "other-target";
-  else (neither)
-    :best source track, chosen ONCE
-    and shared by both lines:
-    # manual track in the spoken language
-      (ASR language, else default audio track)
-    # any manual track
-    # ASR track;
-    #lightblue:translate it **directly** into target
-    via = "best-source"
-    (never relayed: no JA -> EN -> VI);
-  endif
-}
+note right
+  Ranking inside one language:
+  # manual before ASR
+  # exact code (en) before a region (en-GB)
+  # then YouTube's order
+end note
+
+if (<color:blue>playingLang given (several audio tracks)?</color>) then (yes)
+  #E3F2FD:<color:blue>keep manual tracks, and ASR tracks</color>
+  <color:blue>in the language being played</color>
+  <color:blue>(each dub has its own ASR, timed to that dub),</color>
+  <color:blue>if none is left, keep them all</color>;
+else (no)
+endif
+
+#E3F2FD:<color:blue>The two lines are no longer resolved one by one:</color>
+<color:blue>one track is chosen and both lines use it,</color>
+<color:blue>so their timings always match.</color>;
+
+if (a track in the **primary** language?) then (yes)
+  #E3F2FD:source = the best of them;
+  #palegreen:line 1: **as is**, via = "native";
+  #lightblue:line 2: translated from it
+  via = "other-target"
+  <color:blue>(a secondary-language track, even manual, is not used)</color>;
+elseif (a track in the **secondary** language?) then (yes)
+  #E3F2FD:source = the best of them;
+  #lightblue:line 1: translated from it
+  via = "other-target";
+  #palegreen:line 2: **as is**, via = "native";
+else (neither)
+  :source = best source track:
+  # manual track in the spoken language
+    (<color:blue>audio being played</color>, else ASR language,
+    else default audio track)
+  # any manual track
+  # ASR track;
+  #lightblue:both lines translated **directly** from it
+  via = "best-source"
+  (never relayed: no JA -> EN -> VI);
+endif
 
 :return the plan: primary and secondary,
-each with track, target, translate, via;
+each with track (<color:blue>the same track</color>), target, translate, via;
 stop
 
 legend right
@@ -49,5 +65,6 @@ legend right
   a bare "zh" matches neither.
   primary and secondary must differ, else the call throws
   (the popup swaps the lines instead of allowing that).
+  Blue = changed in step 5a.
 endlegend
 @enduml

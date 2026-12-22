@@ -86,13 +86,14 @@ test("fetchJobs: EN-only video (T02) fetches EN once, asks tlang only for VI", (
   assert.equal(params(jobs.secondary.tlang).lang, "en");
 });
 
-test("fetchJobs: EN + VI video (T01) fetches two tracks, no tlang", () => {
-  const captured = playerRequest(track("en").baseUrl);
+test("fetchJobs: EN + VI video (T01) fetches the EN track once; line 2 is its tlang", () => {
+  const captured = playerRequest(track("vi").baseUrl);
   const plan = resolveDualTracks([track("en"), track("vi")], { primary: "en", secondary: "vi" });
   const jobs = fetchJobs(plan, captured);
   assert.equal(params(jobs.primary.orig).lang, "en");
-  assert.equal(params(jobs.secondary.orig).lang, "vi");
-  assert.equal(jobs.primary.tlang + jobs.secondary.tlang, "");
+  assert.equal(jobs.secondary.orig, jobs.primary.orig);
+  assert.equal(jobs.primary.tlang, "");
+  assert.equal(params(jobs.secondary.tlang).tlang, "vi");
 });
 
 test("fetchJobs: JA-only video (T04) translates JA directly into both languages", () => {

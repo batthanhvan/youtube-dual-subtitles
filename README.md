@@ -14,11 +14,9 @@ A Chrome extension that shows **two subtitle lines on YouTube**, each in a langu
 - **Popup** (the extension's toolbar icon): pick the language of line 1 and line 2; the ⇄ button
   swaps them. Changes apply to the video at once. Style, size, colours and position are there too.
 - **Player button** (next to YouTube's settings): turns the subtitles on or off; its ▾ menu has
-  "Select text" and "Settings".
+  "Select text", "Reset position" and "Settings". "Reset position" is in the popup too.
 - **Keyboard shortcuts**: "Subtitles on or off" and "Show or hide line 2". They have no keys by
   default; set them at `chrome://extensions/shortcuts`.
-- **Move the subtitles**: hover over the player, then drag the small six-dot grip that appears
-  above the subtitles' top-left corner. Double-click the grip to put them back in place.
 
 ## Install
 

@@ -925,6 +925,11 @@
   function onHandleDblClick(e) {
     e.preventDefault();
     e.stopPropagation();
+    resetSubtitlePosition();          // YTDS-DUAL: shared with the menu row
+  }
+
+  // YTDS-DUAL: upstream's double-click reset, also run by the ▾ menu row.
+  function resetSubtitlePosition() {
     // Cancel any pending drag-save timer; otherwise the still-pending write from
     // the preceding pointerup(s) fires ~60ms later and clobbers this reset back
     // to a custom position. Also drop any in-progress drag state.
@@ -1702,6 +1707,8 @@
     ttsEnabled: '<svg class="ytds-mi-icon" ' + MENU_SVG_ATTRS + '><path d="M4.5 10v4h3l4.5 3.8V6.2L7.5 10h-3z"/><path d="M15.2 9.6a3.6 3.6 0 0 1 0 4.8M17.6 7.6a6.6 6.6 0 0 1 0 8.8"/></svg>',
     selectText: '<svg class="ytds-mi-icon" ' + MENU_SVG_ATTRS + '><rect x="3.2" y="6.6" width="13.6" height="4.8" rx="1.4"/><path d="M6 9h8M6 16.4h12"/></svg>',
     summary: '<svg class="ytds-mi-icon" ' + MENU_SVG_ATTRS + '><rect x="5" y="4" width="14" height="16" rx="2"/><path d="M8.5 9h7M8.5 12.5h7M8.5 16h4.5"/></svg>',
+    // YTDS-DUAL: arrow going back round, for the reset row.
+    resetPos: '<svg class="ytds-mi-icon" ' + MENU_SVG_ATTRS + '><path d="M5.5 12a6.5 6.5 0 1 0 2-4.7"/><path d="M5 4.5v3.6h3.6"/></svg>',
     openOptions: '<svg class="ytds-mi-icon" ' + MENU_SVG_ATTRS + '><circle cx="12" cy="12" r="3.1"/><path d="M12 4.6v2.2M12 17.2v2.2M4.6 12h2.2M17.2 12h2.2M6.9 6.9l1.5 1.5M15.6 15.6l1.5 1.5M17.1 6.9l-1.5 1.5M8.4 15.6l-1.5 1.5"/></svg>'
   };
   // The right-hand slot: an empty box that fills with a check — the shape
@@ -1717,6 +1724,9 @@
     // name, and the sentence wrapped to two lines and read as an action.
     { key: "selectText", label: () => ct("menuSelectText", "选中复制") },
     // YTDS-DUAL: hidden (AI): the "Summary" row.
+    // YTDS-DUAL: put the subtitles back where they were before any drag.
+    { key: "resetPos", label: () => ct("resetPos", "重置位置"), action: true, noGo: true,
+      run: () => resetSubtitlePosition() },
     { key: "openOptions", label: () => ct("openOptions", "设置"), action: true,
       run: () => extCall(() => chrome.runtime.sendMessage({ type: "openOptions" })) }
   ];
@@ -1734,7 +1744,7 @@
     if (!menuEl) return;
     for (const el of menuEl.querySelectorAll(".ytds-mi[data-key]")) {
       const k = el.getAttribute("data-key");
-      if (k === "openOptions" || k === "summary") continue;   // action rows, not switches
+      if (k === "openOptions" || k === "summary" || k === "resetPos") continue;   // action rows, not switches  // YTDS-DUAL: + resetPos
       el.setAttribute("aria-pressed", settings[k] ? "true" : "false");
     }
   }
@@ -1800,7 +1810,7 @@
       b.setAttribute("data-key", row.key);
       b.innerHTML = (MENU_ICONS[row.key] || "") +
         '<span class="ytds-mi-label"></span>' +
-        (row.action ? MENU_GO_SVG : MENU_STATE_SVG);
+        (row.noGo ? "" : row.action ? MENU_GO_SVG : MENU_STATE_SVG);   // YTDS-DUAL: noGo (reset stays here)
       b.querySelector(".ytds-mi-label").textContent = row.label();
       if (!row.action) b.setAttribute("aria-pressed", settings[row.key] ? "true" : "false");
       b.addEventListener("click", (e) => {

@@ -1,0 +1,34 @@
+@startuml reset-position
+' Putting the subtitles back after a drag (content.js). The menu row is new
+' (blue, // YTDS-DUAL:); the grip double-click and the popup button are upstream's.
+title Reset the subtitles' position
+
+actor Viewer as U
+participant "popup.js" as PP
+box "content.js (YouTube tab)" #F5F5F5
+  participant "six-dot grip" as G
+  participant "▾ menu" as M #E3F2FD
+  participant "resetSubtitlePosition()" as R
+end box
+database "chrome.storage.sync" as S
+
+alt drag grip, then double-click it (upstream)
+  U -> G : double-click
+  G -> R : onHandleDblClick
+else <color:blue>▾ menu → "Reset position" (new)</color>
+  U -> M : click the row
+  M -> R : <color:blue>row.run()</color>
+  M -> M : close the menu
+else popup → "Reset position" (upstream)
+  U -> PP : click
+  PP -> S : posMode = "preset"
+  S -> R : onStorageChanged → styleOverlay → applyPosition
+end
+R -> R : cancel a pending drag save,\nposMode = "preset", applyPosition()
+R -> S : posMode = "preset"
+note right of S
+  the chosen preset (top / bottom)
+  is kept; only the dragged
+  position is dropped
+end note
+@enduml

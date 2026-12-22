@@ -618,7 +618,7 @@
     "message": "Set shortcuts"
   },
   "optShortcutsHint": {
-    "message": "Chrome keeps these keys, not the extension. Nothing is bound to begin with; three things can be: subtitles on/off, read aloud on/off, and show or hide the translation line."
+    "message": "Chrome keeps these keys, not the extension. Nothing is bound to begin with; two things can be: subtitles on or off, and show or hide line 2."
   },
   "optShortcutsFallback": {
     "message": "Chrome would not open that page from here — paste chrome://extensions/shortcuts into the address bar."
@@ -627,7 +627,7 @@
     "message": "Translation language"
   },
   "startTargetHint": {
-    "message": "Guessed from your browser's language preferences when the extension was installed. Change it here if the guess is wrong — the popup can change it any time."
+    "message": "English and Vietnamese by default. Choose the language of each line in the popup at any time."
   },
   "aboutBlurb": {
     "message": "Two subtitle lines on YouTube, each in a language you choose (English and Vietnamese by default), with the font, colour and position up to you. Free, no ads."
@@ -795,7 +795,7 @@
     "message": "Player illustration: a small arrow next to the subtitle button, bottom right, opens a small menu"
   },
   "menuHintBubble": {
-    "message": "Read aloud, video summary, select text — all behind this little arrow"
+    "message": "Select text, reset position, settings — all behind this little arrow"
   },
   "troubleTitle": {
     "message": "Something not working"

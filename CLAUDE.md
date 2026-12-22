@@ -159,6 +159,7 @@ Surveyed in `popup.html`, `options.html`, `content.js` (`MENU_ROWS`, `ensureTogg
 | Menu: "Read aloud" | text-to-speech | **A** | Remove from `MENU_ROWS` |
 | Menu: "Select text" | lets the user select subtitle text | B | Keep |
 | Menu: "Summary" | LLM video summary | **A** | Remove from `MENU_ROWS` |
+| Menu: "Reset position" | — | new | Added: puts the subtitles back after a drag, like double-clicking the grip or the popup's "Reset position" (`docs/diagrams/reset-position.puml`) |
 | Menu: "Settings" | opens the options page | B | Keep |
 | Two-line overlay, drag handle, double-click reset, first-run hints | | B | Keep (mapping 1.5) |
 | Summary panel | | **A** | Unreachable once the menu row is gone |
@@ -371,6 +372,7 @@ Do not request new permissions without asking the maintainer.
   | `docs/diagrams/dual-render-sequence.puml` | how `content.js` draws each line on its own timing, gtx with `sl` in `background.js` | step 3, changed after step 5 |
   | `docs/diagrams/line-languages.puml` | how the popup's two pickers set the pair and the video picks it up | step 4 |
 | `docs/diagrams/pack.puml` | how `npm run pack` builds the zip | step 6 |
+| `docs/diagrams/reset-position.puml` | the three ways to put the subtitles back after a drag | step 6 |
 - Write resolver tests before resolver code. `captionTracks` fixtures must look like YouTube's (`vssId`, `kind`, `isTranslatable`, `baseUrl`); they are hand-written, never copied from GPL/AGPL projects.
 - Do not guess YouTube's behaviour. Verify a new fact (reference code or a real video) and add it to section 3 with a source.
 - Before calling a feature done: `npm test`, load unpacked, try it on real YouTube, and say which cases of 1.4 were tried for real and which were not.

@@ -70,7 +70,9 @@
     <section class="card">
       <h2 class="card-title" data-i18n="secTranslation">翻译</h2>
 
-      <!-- YTDS-DUAL: two pickers replace targetLang (CLAUDE.md 1.6). -->
+      <!-- YTDS-DUAL: two pickers replace targetLang (CLAUDE.md 1.6), with a
+           swap button between them. -->
+      <div class="line-pair">
       <div class="row">
         <label for="primaryLanguage" data-i18n="line1Lang">Line 1</label>
         <!-- Filled from languages.js at boot: only the languages this user
@@ -79,9 +81,17 @@
              adding and removing lives on the settings page. -->
         <select id="primaryLanguage"></select>
       </div>
+      <button type="button" class="swap-btn" id="swapLines"
+              title="Swap" aria-label="Swap" data-i18n-title="swapLines" data-i18n-aria="swapLines">
+        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none"
+             stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M7 7h13l-4-4M17 17H4l4 4"/>
+        </svg>
+      </button>
       <div class="row">
         <label for="secondaryLanguage" data-i18n="line2Lang">Line 2</label>
         <select id="secondaryLanguage"></select>
+      </div>
       </div>
 
       <div class="row">

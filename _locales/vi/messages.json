@@ -1328,5 +1328,8 @@
   },
   "line2Lang": {
     "message": "Dòng 2"
+  },
+  "swapLines": {
+    "message": "Đổi chỗ hai ngôn ngữ"
   }
 }

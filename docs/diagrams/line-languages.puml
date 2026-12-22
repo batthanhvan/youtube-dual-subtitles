@@ -1,6 +1,6 @@
 @startuml line-languages
 ' Choosing the two line languages (popup.js, line-languages.js, content.js).
-' Added in step 4. Green = new (// YTDS-DUAL: in the code); the rest is
+' Added in step 4; the swap button added after it. Green = new (// YTDS-DUAL: in the code); the rest is
 ' upstream @5657c8a. Spec: CLAUDE.md 1.6.
 title Choosing the two line languages (roadmap step 4)
 
@@ -28,9 +28,13 @@ end note
 L --> P : { primaryLanguage, secondaryLanguage }
 P -> P : fill "Line 1" and "Line 2" from languages.js\n(kept languages + the stored one + "Manage languages…")\nstate.targetLang = line 2 (not stored; preview, fonts)
 
-== the user picks a language for one line ==
-U -> P : Line 1 or Line 2 = code
-alt "Manage languages…"
+== the user picks a language for one line, or presses swap ==
+U -> P : Line 1 or Line 2 = code, or the swap button
+alt swap button
+  P -> L : swapPair(pair)
+  L --> P : { primary: line 2's, secondary: line 1's }
+  P -> S : set primaryLanguage, secondaryLanguage
+else "Manage languages…"
   P -> P : put the old value back,\nopen options #langs
 else a language
   P -> L : pickLanguage(pair, line, code)

@@ -108,9 +108,9 @@ Use upstream's `DEFAULTS` object (`content.js:59`; a copy lives in `popup.js` an
 **Choosing the two languages (v1).** Reuse upstream's target-language picker instead of writing a new one:
 
 - The popup's single `targetLang` select becomes two selects, "Line 1" (`primaryLanguage`) and "Line 2" (`secondaryLanguage`). Both are filled the way upstream fills `targetLang` (`paintLangs()` in `popup.js`): the list from `languages.js`, narrowed to the languages kept in the options page's "Translation languages" pane, plus a "Manage languages…" entry that opens that pane.
-- The two lines can never have the same language (the resolver throws on that). Picking for one line the language the other line already uses **swaps** the two.
+- The two lines can never have the same language (the resolver throws on that). Picking for one line the language the other line already uses **swaps** the two. A swap button between the two pickers does the same in one click.
 - A change applies at once to the video being watched: the resolver runs again with the new pair, the same way upstream re-requests cues when `targetLang` changes (`needRecue` in `content.js`).
-- Implemented in step 4: `line-languages.js` (`readPair`: missing value → its default, equal values → line 2 changed; `pickLanguage`: swap). `targetLang` is no longer stored; it survives only as a mirror of line 2 in the popup's state (preview, fonts) and in `sendConfig` for upstream code that still reads it. A line's language that the user removes from the kept list stays selected in its picker. Flow: `docs/diagrams/line-languages.puml`.
+- Implemented in step 4: `line-languages.js` (`readPair`: missing value → its default, equal values → line 2 changed; `pickLanguage`: swap; `swapPair`: the swap button). `targetLang` is no longer stored; it survives only as a mirror of line 2 in the popup's state (preview, fonts) and in `sendConfig` for upstream code that still reads it. A line's language that the user removes from the kept list stays selected in its picker. Flow: `docs/diagrams/line-languages.puml`.
 
 ### 1.7. v1 features
 
@@ -131,7 +131,7 @@ Use upstream's `DEFAULTS` object (`content.js:59`; a copy lives in `popup.js` an
 | F11 | Fault tolerance | 429 or no network → switch source or retry with backoff; never break the YouTube page | Upstream |
 | F12 | Drag to position | Drag the subtitle box on the video; double-click to reset | Upstream |
 | F13 | Keyboard shortcut | `chrome.commands` `toggle-subtitles`, bound at `chrome://extensions/shortcuts` | Upstream |
-| F14 | Choose the two languages | Two pickers in the popup, EN + VI by default, swap instead of duplicates, applied at once (1.6) | Changed (`popup.*`, upstream's `targetLang` picker) |
+| F14 | Choose the two languages | Two pickers in the popup with a swap button, EN + VI by default, swap instead of duplicates, applied at once (1.6) | Changed (`popup.*`, upstream's `targetLang` picker) |
 
 ### 1.8. Upstream UI: what exists and what to do with it
 

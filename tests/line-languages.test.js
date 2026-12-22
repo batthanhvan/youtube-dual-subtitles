@@ -2,7 +2,7 @@
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { readPair, pickLanguage } = require("../line-languages.js");
+const { readPair, pickLanguage, swapPair } = require("../line-languages.js");
 
 test("readPair: EN on line 1 and VI on line 2 by default", () => {
   assert.deepEqual(readPair(undefined), { primaryLanguage: "en", secondaryLanguage: "vi" });
@@ -43,4 +43,13 @@ test("pickLanguage: the same language again or an empty code changes nothing", (
   const pair = { primaryLanguage: "en", secondaryLanguage: "vi" };
   assert.deepEqual(pickLanguage(pair, "primary", "en"), pair);
   assert.deepEqual(pickLanguage(pair, "secondary", ""), pair);
+});
+
+test("swapPair: exchanges the two lines", () => {
+  assert.deepEqual(swapPair({ primaryLanguage: "en", secondaryLanguage: "ja" }), { primaryLanguage: "ja", secondaryLanguage: "en" });
+});
+
+test("swapPair: an unusable stored pair is fixed first", () => {
+  assert.deepEqual(swapPair({}), { primaryLanguage: "vi", secondaryLanguage: "en" });
+  assert.deepEqual(swapPair({ primaryLanguage: "ja", secondaryLanguage: "ja" }), { primaryLanguage: "vi", secondaryLanguage: "ja" });
 });

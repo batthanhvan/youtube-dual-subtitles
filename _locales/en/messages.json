@@ -1332,5 +1332,8 @@
   },
   "line2Lang": {
     "message": "Line 2"
+  },
+  "swapLines": {
+    "message": "Swap the two languages"
   }
 }

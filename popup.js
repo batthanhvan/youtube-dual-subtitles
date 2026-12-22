@@ -349,6 +349,15 @@ const MANAGE = "__manage__";
 // still reads state.targetLang (preview sample, fonts) gets line 2's language;
 // it is not stored.
 const LINE_PICKERS = [["primaryLanguage", "primary"], ["secondaryLanguage", "secondary"]];
+// YTDS-DUAL: store a new pair; content.js picks it up through storage.
+function applyLinePair(pair) {
+  syncLinePair(pair);
+  setKey("primaryLanguage", state.primaryLanguage);
+  setKey("secondaryLanguage", state.secondaryLanguage);
+  paintLangs();
+  probeFonts().then(paintFontOptions);   // a line's language just changed
+}
+
 function syncLinePair(pair) {
   Object.assign(state, self.YTDS_lineLangs.readPair(pair || state));
   state.targetLang = state.secondaryLanguage;
@@ -2461,15 +2470,13 @@ function wire() {
         if (!arrowing(e.target)) openOptionsAt("#langs");
         return;
       }
-      const pair = self.YTDS_lineLangs.pickLanguage(state, which, e.target.value);
-      syncLinePair(pair);
-      setKey("primaryLanguage", pair.primaryLanguage);
-      setKey("secondaryLanguage", pair.secondaryLanguage);
-      paintLangs();
-      probeFonts().then(paintFontOptions);   // a line's language just changed
+      applyLinePair(self.YTDS_lineLangs.pickLanguage(state, which, e.target.value));
     });
     guardArrows($(id));
   }
+  $("swapLines").addEventListener("click", () => {
+    applyLinePair(self.YTDS_lineLangs.swapPair(state));
+  });
 
   // backend info tooltip
   $("sumOpen").addEventListener("click", async () => {

@@ -1,5 +1,5 @@
 // line-languages.js — the two line languages (primaryLanguage,
-// secondaryLanguage): reading them from storage and changing one of them.
+// secondaryLanguage): reading them from storage, changing one, swapping them.
 //
 // Copyright (C) 2026 batthanhvan. Dual-licensed under GPLv3 or a commercial
 // license; see README.md.
@@ -49,7 +49,16 @@
     return Object.assign(cur, { [mine]: code });
   }
 
-  const api = { DEFAULT_PAIR, readPair, pickLanguage };
+  /**
+   * The pair with the two lines' languages exchanged (the popup's swap button).
+   * @param {{ primaryLanguage: string, secondaryLanguage: string }} pair
+   */
+  function swapPair(pair) {
+    const cur = readPair(pair);
+    return { primaryLanguage: cur.secondaryLanguage, secondaryLanguage: cur.primaryLanguage };
+  }
+
+  const api = { DEFAULT_PAIR, readPair, pickLanguage, swapPair };
   root.YTDS_lineLangs = api;
   if (typeof module === "object" && module.exports) module.exports = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

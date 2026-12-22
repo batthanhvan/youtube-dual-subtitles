@@ -692,3 +692,15 @@ input[type="color"]::-webkit-color-swatch { border: 0; border-radius: 4px; }
 /* YTDS-DUAL: category A items (CLAUDE.md 1.8). !important because popup.js
    un-hides some of them itself. */
 [data-ytds-hidden] { display: none !important; }
+
+/* YTDS-DUAL: Line 1 [swap] Line 2 on one row. */
+.line-pair { display: grid; grid-template-columns: 1fr auto 1fr; gap: 8px; align-items: end; }
+.line-pair > .row { min-width: 0; }
+.swap-btn {
+  display: grid; place-items: center;
+  width: 36px; height: 38px; padding: 0;
+  background: var(--surface-2); color: var(--muted);
+  border: 1px solid var(--line); border-radius: 8px; cursor: pointer;
+}
+.swap-btn:hover { border-color: var(--line-hi); color: var(--txt); }
+.swap-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }

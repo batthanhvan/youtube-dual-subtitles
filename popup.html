@@ -51,7 +51,8 @@
   </header>
 
   <!-- ============== WHAT'S NEW (shown once after an update) ============== -->
-  <a class="whatsnew" id="whatsNew" hidden target="_blank" rel="noopener"></a>
+  <!-- YTDS-DUAL: hidden (upstream link) -->
+  <a class="whatsnew" id="whatsNew" hidden data-ytds-hidden target="_blank" rel="noopener"></a>
 
   <!-- ========================= LIVE PREVIEW ========================= -->
   <section class="preview" id="preview" aria-label="实时预览" data-i18n-aria="previewAria">
@@ -69,17 +70,23 @@
     <section class="card">
       <h2 class="card-title" data-i18n="secTranslation">翻译</h2>
 
+      <!-- YTDS-DUAL: two pickers replace targetLang (CLAUDE.md 1.6). -->
       <div class="row">
-        <label for="targetLang" data-i18n="targetLang">译文语言</label>
+        <label for="primaryLanguage" data-i18n="line1Lang">Line 1</label>
         <!-- Filled from languages.js at boot: only the languages this user
              keeps, plus a last entry that opens the manager. The full list is
              fifty long and an <option> cannot hold a remove button, so the
              adding and removing lives on the settings page. -->
-        <select id="targetLang"></select>
+        <select id="primaryLanguage"></select>
+      </div>
+      <div class="row">
+        <label for="secondaryLanguage" data-i18n="line2Lang">Line 2</label>
+        <select id="secondaryLanguage"></select>
       </div>
 
       <div class="row">
-        <label class="with-info">
+        <!-- YTDS-DUAL: hidden (AI): the engine picker (locked to auto). -->
+        <label class="with-info" data-ytds-hidden>
           <span data-i18n="backendLabel">翻译引擎</span>
           <button type="button" class="info" id="backendInfo" aria-controls="backendTip" aria-label="引擎说明"
                   data-i18n-aria="backendInfo" aria-expanded="false">
@@ -89,7 +96,7 @@
             </svg>
           </button>
         </label>
-        <select id="backend" aria-label="翻译引擎" data-i18n-aria="backendLabel">
+        <select id="backend" data-ytds-hidden aria-label="翻译引擎" data-i18n-aria="backendLabel">
           <option value="auto" data-i18n="backendAuto">自动（推荐）</option>
           <option value="tlang" data-i18n="backendTlang">整轨翻译（YouTube）</option>
           <option value="gtx" data-i18n="backendGtx">智能整句（Google）</option>
@@ -101,8 +108,8 @@
              promised that whole-track translation is never rate-limited — an
              absolute claim about YouTube that all twenty locales already
              contradicted. -->
-        <p class="tip" id="backendTip" hidden data-i18n-html="backendTipHtml"><b>自动</b>：优先使用 YouTube 整轨翻译，视频不支持时自动切换到智能整句。<br><b>整轨翻译</b>：YouTube 自带的整轨翻译，逐条对齐。重度使用时 YouTube 可能短暂限流——扩展会等一会儿再要一次。<br><b>智能整句</b>：先把碎片字幕拼回完整句子，再调用 Google 免费接口翻译——轨道乱时比整轨翻译通顺；重度使用同样可能被限流，扩展会自动放慢重试。<br><b>自带 Key</b>：把拼好的整句发给你配置的服务商。</p>
-        <p class="engine-hint" id="backendGtxHint" hidden data-i18n="backendGtxHint">使用 Google 免费接口，重度使用可能被短暂限流；扩展会自动放慢并重试。</p>
+        <p class="tip" id="backendTip" hidden data-ytds-hidden data-i18n-html="backendTipHtml"><b>自动</b>：优先使用 YouTube 整轨翻译，视频不支持时自动切换到智能整句。<br><b>整轨翻译</b>：YouTube 自带的整轨翻译，逐条对齐。重度使用时 YouTube 可能短暂限流——扩展会等一会儿再要一次。<br><b>智能整句</b>：先把碎片字幕拼回完整句子，再调用 Google 免费接口翻译——轨道乱时比整轨翻译通顺；重度使用同样可能被限流，扩展会自动放慢重试。<br><b>自带 Key</b>：把拼好的整句发给你配置的服务商。</p>
+        <p class="engine-hint" id="backendGtxHint" hidden data-ytds-hidden data-i18n="backendGtxHint">使用 Google 免费接口，重度使用可能被短暂限流；扩展会自动放慢并重试。</p>
         <p class="engine-msg" id="backendStatus" role="status" aria-live="polite" hidden></p>
         <!-- Only under a warning, and only in the popup: here it reads as "copy
              THIS fault", which is what a support reply needs. It is not the
@@ -117,7 +124,7 @@
       </div>
 
       <!-- --- BYO summary (setup itself lives on the options page) --- -->
-      <div class="byo" id="byoPanel" hidden>
+      <div class="byo" id="byoPanel" hidden data-ytds-hidden><!-- YTDS-DUAL: hidden (AI) -->
         <div class="byo-sum">
           <span id="byoIcon"></span>
           <span class="byo-sum-text" id="byoSummary"></span>
@@ -147,7 +154,8 @@
            which is no place to read chapters, and the panel already says who
            it will send to and what it will cost before anything is sent.
            Hidden unless the page has a player (engineStatus.video). -->
-      <button type="button" class="sum-btn" id="sumOpen" hidden
+      <!-- YTDS-DUAL: hidden (AI) -->
+      <button type="button" class="sum-btn" id="sumOpen" hidden data-ytds-hidden
               data-i18n="popupSummarize">总结此视频</button>
     </section>
 
@@ -156,7 +164,7 @@
          are per-video decisions (HCI audit, 设计规范 §5), while voice, region
          and ducking stay on the options page. Exactly one of the two rows shows:
          the setup row until a provider with a key exists, the switch after. -->
-    <section class="card" id="ttsCard">
+    <section class="card" id="ttsCard" data-ytds-hidden><!-- YTDS-DUAL: hidden (AI) -->
       <h2 class="card-title" data-i18n="optNavReadaloud">朗读</h2>
 
       <!-- The empty state IS the entry (§5-3): without this row the feature is
@@ -352,7 +360,9 @@
     </section>
 
     <!-- ============================ 导出 ============================ -->
-    <section class="card">
+    <!-- YTDS-DUAL: hidden (dual): export is built for one source + one
+         translation; rebuilt in roadmap step 7. -->
+    <section class="card" data-ytds-hidden>
       <h2 class="card-title" data-i18n="secExport">导出字幕</h2>
 
       <div class="row">
@@ -418,7 +428,7 @@
          reads as "broken", not as restraint. Feedback comes FIRST on purpose: a
          user who arrived with a problem must meet support before the store,
          otherwise the store review becomes the bug tracker. -->
-    <div class="ft-links">
+    <div class="ft-links" data-ytds-hidden><!-- YTDS-DUAL: hidden (upstream link) -->
       <a class="ficon" id="lnkFeedback" target="_blank" rel="noopener"
          data-i18n-title="ftFeedback" data-i18n-aria="ftFeedback">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
@@ -466,7 +476,8 @@
         <button id="resetGo" type="button" class="confirm-go" data-i18n="resetConfirmGo">确定重置</button>
       </div>
     </div>
-    <label class="chk ft-chk">
+    <!-- YTDS-DUAL: hidden (upstream link): release notes live on upstream's site. -->
+    <label class="chk ft-chk" data-ytds-hidden>
       <input type="checkbox" id="updateNotes" />
       <span data-i18n="updateNotesLabel">更新后打开新功能介绍页</span>
     </label>
@@ -474,6 +485,7 @@
   </footer>
 
   <script src="languages.js"></script>
+  <script src="line-languages.js"></script>
   <script src="fonts.js"></script>
   <script src="providers.js"></script>
   <script src="provider-icons.js"></script>

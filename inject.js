@@ -1326,8 +1326,8 @@
           targetLang: d.targetLang,
           // "auto" | "tlang" | "gtx" — anything unrecognized lands on auto.
           mode: (d.mode === "tlang" || d.mode === "gtx") ? d.mode : "auto",
-          // YTDS-DUAL: the two line languages; "en"/"vi" until content.js
-          // sends them (roadmap step 4).
+          // YTDS-DUAL: the two line languages (content.js sends a valid pair;
+          // "en"/"vi" only if a message lacks them).
           primary: typeof d.primaryLanguage === "string" && d.primaryLanguage ? d.primaryLanguage : "en",
           secondary: typeof d.secondaryLanguage === "string" && d.secondaryLanguage ? d.secondaryLanguage : "vi"
         };

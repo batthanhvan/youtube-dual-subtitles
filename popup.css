@@ -688,3 +688,7 @@ input[type="color"]::-webkit-color-swatch { border: 0; border-radius: 4px; }
 }
 .reset:hover { color: var(--txt); border-color: var(--muted); }
 .ver { margin: 0; font-size: 12.5px; color: var(--muted); flex: none; }
+
+/* YTDS-DUAL: category A items (CLAUDE.md 1.8). !important because popup.js
+   un-hides some of them itself. */
+[data-ytds-hidden] { display: none !important; }

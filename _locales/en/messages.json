@@ -68,7 +68,7 @@
     "message": "Live preview"
   },
   "secTranslation": {
-    "message": "Translation"
+    "message": "Languages"
   },
   "targetLang": {
     "message": "Translation language"
@@ -138,10 +138,10 @@
     "message": "Order"
   },
   "orderTransTop": {
-    "message": "Translation on top"
+    "message": "Line 2 on top"
   },
   "orderOrigTop": {
-    "message": "Original on top"
+    "message": "Line 1 on top"
   },
   "positionLabel": {
     "message": "Position"
@@ -171,10 +171,10 @@
     "message": "Line spacing"
   },
   "tabTrans": {
-    "message": "Translation"
+    "message": "Line 2"
   },
   "tabOrig": {
-    "message": "Original"
+    "message": "Line 1"
   },
   "lineTabsAria": {
     "message": "Subtitle line"
@@ -630,7 +630,7 @@
     "message": "Guessed from your browser's language preferences when the extension was installed. Change it here if the guess is wrong — the popup can change it any time."
   },
   "aboutBlurb": {
-    "message": "A second subtitle line for YouTube: the original on one line, the translation on the other, with the font, colour and position up to you. Open source, free, no ads."
+    "message": "Two subtitle lines on YouTube, each in a language you choose (English and Vietnamese by default), with the font, colour and position up to you. Free, no ads."
   },
   "aboutPrivacy": {
     "message": "The extension has no server of ours and collects no statistics. Subtitle text goes only to services you chose: the translation service you pick and, if you turn them on, the speech provider for read-aloud and the provider you set up for summaries. With your own key, the key is stored on this computer only."
@@ -789,7 +789,7 @@
     "message": "There's a little menu in the player"
   },
   "startS4Body": {
-    "message": "The small arrow next to the subtitle button opens a menu: subtitles, read aloud, select text, video summary and settings — without leaving the player."
+    "message": "The small arrow next to the subtitle button opens a menu: subtitles, select text and settings — without leaving the player."
   },
   "startS4Alt": {
     "message": "Player illustration: a small arrow next to the subtitle button, bottom right, opens a small menu"
@@ -1326,5 +1326,11 @@
         "content": "$1"
       }
     }
+  },
+  "line1Lang": {
+    "message": "Line 1"
+  },
+  "line2Lang": {
+    "message": "Line 2"
   }
 }

@@ -110,6 +110,7 @@ Use upstream's `DEFAULTS` object (`content.js:59`; a copy lives in `popup.js` an
 - The popup's single `targetLang` select becomes two selects, "Line 1" (`primaryLanguage`) and "Line 2" (`secondaryLanguage`). Both are filled the way upstream fills `targetLang` (`paintLangs()` in `popup.js`): the list from `languages.js`, narrowed to the languages kept in the options page's "Translation languages" pane, plus a "Manage languages…" entry that opens that pane.
 - The two lines can never have the same language (the resolver throws on that). Picking for one line the language the other line already uses **swaps** the two.
 - A change applies at once to the video being watched: the resolver runs again with the new pair, the same way upstream re-requests cues when `targetLang` changes (`needRecue` in `content.js`).
+- Implemented in step 4: `line-languages.js` (`readPair`: missing value → its default, equal values → line 2 changed; `pickLanguage`: swap). `targetLang` is no longer stored; it survives only as a mirror of line 2 in the popup's state (preview, fonts) and in `sendConfig` for upstream code that still reads it. A line's language that the user removes from the kept list stays selected in its picker. Flow: `docs/diagrams/line-languages.puml`.
 
 ### 1.7. v1 features
 
@@ -140,7 +141,7 @@ Surveyed in `popup.html`, `options.html`, `content.js` (`MENU_ROWS`, `ensureTogg
 - **B — keep:** harmless, works as is with the mapping in 1.5.
 - **C — later:** harmless but cluttered or slightly wrong; handled in roadmap step 7.
 
-**How to hide category A:** the `hidden` attribute on the HTML element, or remove the row from `MENU_ROWS`, plus the configuration locks in 1.6. JS files are not deleted yet; mark the dead code `// YTDS-DUAL: hidden (AI)`, `// YTDS-DUAL: hidden (dual)` or `// YTDS-DUAL: hidden (upstream link)`.
+**How to hide category A:** the `data-ytds-hidden` attribute on the HTML element (`popup.css` / `options.css` hide it with `display: none !important`, because upstream's JS removes `hidden` from some of these elements itself), or remove the row from `MENU_ROWS`, plus the configuration locks in 1.6. JS files are not deleted yet; mark the dead code `// YTDS-DUAL: hidden (AI)`, `// YTDS-DUAL: hidden (dual)` or `// YTDS-DUAL: hidden (upstream link)`.
 
 #### On the YouTube player (`content.js`)
 
@@ -217,6 +218,7 @@ Do not add: speech recognition (Whisper or similar), paid APIs, LLMs, new UI pag
 | `providers.js`, `provider-icons.js` | | AI | keep the files (popup/options load them) but unreachable; delete in step 7 |
 | `language-resolver.js` | MAIN world (before `inject.js`); Node tests | which track each line comes from | **New**, pure functions (2.2) |
 | `dual-sources.js` | MAIN world (before `inject.js`); Node tests | the timedtext URLs to fetch for each line (section 3, `pot`) | **New**, pure functions |
+| `line-languages.js` | isolated world (before `content.js`), popup; Node tests | the two line languages: defaults, no duplicates, swap (1.6) | **New**, pure functions |
 | `dual-lines.js` | isolated world (before `content.js`); Node tests | what each line draws from `dualcues` (as is / YouTube's translation / gtx) and which cue shows at a time | **New**, pure functions |
 
 Messaging already exists: MAIN → isolated through `window.postMessage` with `source: "ytds-inject"` / `"ytds-content"` and a `nonce`; isolated → worker through `chrome.runtime.sendMessage({ type })`. Extend that protocol; do not add a new one.
@@ -354,8 +356,9 @@ Do not request new permissions without asking the maintainer.
   | Diagram | Shows | Since |
   |---|---|---|
   | `docs/diagrams/resolver-rules.puml` | how `resolveDualTracks()` picks each line's source (1.1–1.3) | step 1 |
-  | `docs/diagrams/dual-fetch-sequence.puml` | how `inject.js` fetches both lines' sources next to upstream's single track | step 2, changed in step 3 |
+  | `docs/diagrams/dual-fetch-sequence.puml` | how `inject.js` fetches both lines' sources next to upstream's single track | step 2, changed in steps 3 and 4 |
   | `docs/diagrams/dual-render-sequence.puml` | how `content.js` draws each line on its own timing, gtx with `sl` in `background.js` | step 3 |
+  | `docs/diagrams/line-languages.puml` | how the popup's two pickers set the pair and the video picks it up | step 4 |
 - Write resolver tests before resolver code. `captionTracks` fixtures must look like YouTube's (`vssId`, `kind`, `isTranslatable`, `baseUrl`); they are hand-written, never copied from GPL/AGPL projects.
 - Do not guess YouTube's behaviour. Verify a new fact (reference code or a real video) and add it to section 3 with a source.
 - Before calling a feature done: `npm test`, load unpacked, try it on real YouTube, and say which cases of 1.4 were tried for real and which were not.

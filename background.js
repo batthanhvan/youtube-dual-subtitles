@@ -2581,7 +2581,7 @@ function deriveTargetLang(force, done) {
 chrome.runtime.onInstalled.addListener((details) => {
   const cur = chrome.runtime.getManifest().version;
   if (details.reason === "install") {
-    deriveTargetLang();
+    // YTDS-DUAL: no deriveTargetLang(); a fresh install starts on EN + VI.
     // Let the drag grip show itself on the first few videos. Install only:
     // an upgrade must not pester people who already know how to drag.
     // The corner-menu arrow rides along — new installs have never seen it.
@@ -2612,6 +2612,10 @@ chrome.runtime.onInstalled.addListener((details) => {
   chrome.storage.local.get({ updShownFor: "" }, (got) => {
     if (got.updShownFor === cur) return;           // already announced this version
     chrome.storage.local.set({ updShownFor: cur, updWhatsNew: cur });
+    // YTDS-DUAL: hidden (upstream link): the release notes are upstream's
+    // site, so an update only shows the badge.
+    showUpdateBadge();
+    return;
     if (!isFeatureBump(prev, cur)) { showUpdateBadge(); return; }
     chrome.storage.sync.get({ updateNotes: true, uiLocale: "auto" }, (s) => {
       if (s && s.updateNotes) {

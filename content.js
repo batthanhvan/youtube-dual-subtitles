@@ -58,7 +58,9 @@
   // same list (see the note there). ttsComplete lives here and not there.
   const DEFAULTS = {
     enabled: true,
-    targetLang: "zh-CN",
+    // YTDS-DUAL: was targetLang. The two line languages (CLAUDE.md 1.6).
+    primaryLanguage: "en",
+    secondaryLanguage: "vi",
     uiLocale: "auto",          // interface language (popup/options); the four
                                // strings this file shows follow the browser
                                // locale — accepted, see the design spec
@@ -326,6 +328,9 @@
   // else lands on "auto". Not writing back keeps not-yet-updated devices on the
   // same sync profile working — old code would read "auto" as gtx.
   function normalizeEngine(got) {
+    // YTDS-DUAL: locked to "auto" (YouTube tlang, then Google), whatever is
+    // stored: no own-key AI engine (CLAUDE.md 1.6).
+    return "auto";
     const e = got && got.engine;
     if (e === "auto" || e === "tlang" || e === "gtx" || e === "byo") return e;
     return got && got.backend === "gtx" ? "gtx" : "auto";
@@ -418,6 +423,10 @@
         // answers in the right language then.
         if (got.uiLocale && got.uiLocale !== "auto") loadUiTable();
         settings.engine = normalizeEngine(got);
+        // YTDS-DUAL: a usable pair, and read-aloud always off (1.6).
+        Object.assign(settings, self.YTDS_lineLangs.readPair(settings));
+        settings.targetLang = settings.secondaryLanguage;   // upstream code reads it
+        settings.ttsEnabled = false;
         // migrate legacy global bgOpacity -> per-line bg opacities if present
         // and the per-line keys were never set.
         if (typeof got.bgOpacity === "number") {
@@ -435,7 +444,8 @@
   // The BYO keys belong here too: a different provider/model/endpoint is a
   // different translator, so cached lines from the previous one must go.
   const RECUE_KEYS = new Set([
-    "engine", "backend", "targetLang", "byoProvider", "byoModel", "byoBaseUrl"
+    "engine", "backend", "targetLang", "byoProvider", "byoModel", "byoBaseUrl",
+    "primaryLanguage", "secondaryLanguage"     // YTDS-DUAL
   ]);
 
   // Held so teardown can take it back. An orphaned script kept answering
@@ -457,6 +467,11 @@
         // newValue at all; mirroring that as undefined is not "back to default".
         settings[k] = ("newValue" in changes[k]) ? changes[k].newValue : DEFAULTS[k];
         if (k === "engine") settings.engine = normalizeEngine(settings);
+        if (k === "ttsEnabled") settings.ttsEnabled = false;          // YTDS-DUAL
+        if (k === "primaryLanguage" || k === "secondaryLanguage" || k === "targetLang") { // YTDS-DUAL
+          Object.assign(settings, self.YTDS_lineLangs.readPair(settings));
+          settings.targetLang = settings.secondaryLanguage;   // a stale stored value never wins
+        }
         if (RECUE_KEYS.has(k) && oldV !== settings[k]) {
           needRecue = true;
         }
@@ -1697,12 +1712,11 @@
 
   const MENU_ROWS = [
     { key: "enabled", label: () => ct("menuSubtitles", "字幕") },
-    { key: "ttsEnabled", label: () => ct("optNavReadaloud", "朗读") },
+    // YTDS-DUAL: hidden (AI): the "Read aloud" row.
     // Its own SHORT key, not the popup checkbox's sentence: a menu row is a
     // name, and the sentence wrapped to two lines and read as an action.
     { key: "selectText", label: () => ct("menuSelectText", "选中复制") },
-    { key: "summary", label: () => ct("menuSummary", "总结"), action: true,
-      run: () => openSummary() },
+    // YTDS-DUAL: hidden (AI): the "Summary" row.
     { key: "openOptions", label: () => ct("openOptions", "设置"), action: true,
       run: () => extCall(() => chrome.runtime.sendMessage({ type: "openOptions" })) }
   ];
@@ -5538,7 +5552,11 @@
       window.postMessage({
         source: "ytds-content",
         type: "config",
-        targetLang: settings.targetLang,
+        // YTDS-DUAL: the two line languages. targetLang (line 2's) is only
+        // for upstream code in inject.js that still reads it.
+        primaryLanguage: settings.primaryLanguage,
+        secondaryLanguage: settings.secondaryLanguage,
+        targetLang: settings.secondaryLanguage,
         // inject resolves "auto" against the captured track's kind (asr/manual).
         // After a network-dead gtx this video runs plain tlang instead.
         // inject's protocol stays the 3-value one: "byo" means "don't fetch

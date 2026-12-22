@@ -12,7 +12,9 @@
 // than trust set(DEFAULTS) to cover them.
 const DEFAULTS = {
   enabled: true,
-  targetLang: "zh-CN",
+  // YTDS-DUAL: was targetLang; same values as content.js (CLAUDE.md 1.6).
+  primaryLanguage: "en",
+  secondaryLanguage: "vi",
   uiLocale: "auto",            // interface language; "auto" = follow the browser
   uiSkin: "default",           // optional skin; "default" = the stylesheets as written
   ttsEnabled: false,           // read the translation line aloud (own key)
@@ -116,6 +118,7 @@ let state = { ...DEFAULTS };
 // "engine" wins when stored; otherwise an explicitly stored gtx survives and
 // everything else lands on "auto". Never written back on its own.
 function normalizeEngine(got) {
+  return "auto";                 // YTDS-DUAL: locked, as in content.js
   const e = got && got.engine;
   if (e === "auto" || e === "tlang" || e === "gtx" || e === "byo") return e;
   return got && got.backend === "gtx" ? "gtx" : "auto";
@@ -288,7 +291,7 @@ function paintPreview() {
   o.style.display = state.showOriginal ? "" : "none";
   // The lines say what language they are in, as the subtitle layer's do:
   // Japanese kanji must not be drawn with simplified-Chinese glyphs here either.
-  o.lang = (typeof tabLang === "string" && tabLang) || "";
+  o.lang = String(state.primaryLanguage || "");   // YTDS-DUAL: line 1's language
   t.lang = String(state.targetLang || "");
   const tl = t.lang.toLowerCase();
   loadTargetSample(state.targetLang);
@@ -342,14 +345,25 @@ function paintSegs() {
 // the options page — so add/remove lives there too.
 const MANAGE = "__manage__";
 
+// YTDS-DUAL: the two line pickers share upstream's list. Upstream code that
+// still reads state.targetLang (preview sample, fonts) gets line 2's language;
+// it is not stored.
+const LINE_PICKERS = [["primaryLanguage", "primary"], ["secondaryLanguage", "secondary"]];
+function syncLinePair(pair) {
+  Object.assign(state, self.YTDS_lineLangs.readPair(pair || state));
+  state.targetLang = state.secondaryLanguage;
+}
 function paintLangs() {
-  const sel = $("targetLang");
+  for (const [id] of LINE_PICKERS) paintLangSelect(id);
+}
+function paintLangSelect(id) {
+  const sel = $(id);
   if (!sel || !self.YTDS_LANGS) return;
   const L = self.YTDS_LANGS;
   const shown = L.shown(state.langShown);
   // A stored target that is no longer in the kept list still has to be
   // selectable, or the popup would silently switch what the user is watching in.
-  const codes = shown.includes(state.targetLang) ? shown : shown.concat(state.targetLang);
+  const codes = shown.includes(state[id]) ? shown : shown.concat(state[id]);
   sel.textContent = "";
   for (const code of codes) {
     const info = L.get(code);
@@ -367,7 +381,7 @@ function paintLangs() {
   manage.value = MANAGE;
   manage.textContent = t("langManage", "管理语言…");
   sel.appendChild(manage);
-  sel.value = state.targetLang;
+  sel.value = state[id];
 }
 
 function paintExportSeg() {
@@ -1210,7 +1224,8 @@ let fontCov = null;          // {id: {lang: true|false|null}} from the probe
 let tabLang = "";            // language of the current video's original line
 
 function fontLangFor(line) {
-  return line === "orig" ? tabLang : String(state.targetLang || "");
+  // YTDS-DUAL: line 1 is in its chosen language, not the video's.
+  return line === "orig" ? String(state.primaryLanguage || "") : String(state.targetLang || "");
 }
 
 function keptFontIds() {
@@ -1246,7 +1261,8 @@ async function probeFontsNow() {
   for (const v of [state.origFont, state.transFont]) {
     if (F.isFont(v) && ids.indexOf(F.idOf(v)) < 0) ids.push(F.idOf(v));
   }
-  const langs = [tabLang, String(state.targetLang || "")].filter(Boolean);
+  const langs = [String(state.primaryLanguage || ""), String(state.targetLang || "")]   // YTDS-DUAL
+    .filter(Boolean);
   // A verdict is per font and language and does not go stale: the ones the
   // settings page (or an earlier open) already has are reused, and only
   // the rest are measured — seconds on a Windows machine otherwise.
@@ -2437,16 +2453,23 @@ function wire() {
   $("diagCopy").addEventListener("click", onDiagCopy);
   $("updateNotes").addEventListener("change", (e) => setKey("updateNotes", e.target.checked));
   $("selectText").addEventListener("change", (e) => setKey("selectText", e.target.checked));
-  $("targetLang").addEventListener("change", (e) => {
-    if (e.target.value === MANAGE) {
-      e.target.value = state.targetLang;   // put it back before leaving
-      if (!arrowing(e.target)) openOptionsAt("#langs");
-      return;
-    }
-    setKey("targetLang", e.target.value);
-    probeFonts().then(paintFontOptions);   // the translation line's language just changed
-  });
-  guardArrows($("targetLang"));
+  // YTDS-DUAL: two pickers; picking the other line's language swaps them.
+  for (const [id, which] of LINE_PICKERS) {
+    $(id).addEventListener("change", (e) => {
+      if (e.target.value === MANAGE) {
+        e.target.value = state[id];          // put it back before leaving
+        if (!arrowing(e.target)) openOptionsAt("#langs");
+        return;
+      }
+      const pair = self.YTDS_lineLangs.pickLanguage(state, which, e.target.value);
+      syncLinePair(pair);
+      setKey("primaryLanguage", pair.primaryLanguage);
+      setKey("secondaryLanguage", pair.secondaryLanguage);
+      paintLangs();
+      probeFonts().then(paintFontOptions);   // a line's language just changed
+    });
+    guardArrows($(id));
+  }
 
   // backend info tooltip
   $("sumOpen").addEventListener("click", async () => {
@@ -2756,6 +2779,7 @@ function wire() {
   $("resetGo").addEventListener("click", () => {
     hideResetConfirm(true);                          // focus back on the button, not on body
     state = { ...DEFAULTS };
+    syncLinePair();                                  // YTDS-DUAL
     chrome.storage.sync.set(DEFAULTS);   // engine:"auto" + backend:"tlang" mirror included
     // Reset means reset: don't leave orphan API keys on the machine. Both
     // stores, not just the translation one — read-aloud keys were surviving a
@@ -2792,7 +2816,8 @@ function wire() {
       // it resets everything: "finish every line" stayed on, and each provider
       // still remembered the model and voice last used with it.
       chrome.storage.sync.remove(["ttsProvider", "ttsVoice", "ttsRegion",
-        "ttsComplete", "byoModelBy", "ttsModelBy", "byoSiteBy"]);
+        "ttsComplete", "byoModelBy", "ttsModelBy", "byoSiteBy",
+        "targetLang"]);              // YTDS-DUAL: replaced by the two line keys
       paintByoPanel();               // the summary must stop claiming a key
       paintTtsCard();                // …and so must the read-aloud card
     } catch (_e) { /* ignore */ }
@@ -2800,17 +2825,7 @@ function wire() {
     refreshEngineStatus();
     refreshTtsStatus();              // reset turned read-aloud off: hide its line
     paintTtsCard();                  // …and put the switch row back to unchecked
-    // DEFAULTS carries zh-CN because a file has to carry something; the value
-    // a fresh install actually gets is derived from the browser's languages.
-    // Reset says "back to how it was when first installed", so it asks for
-    // that same guess rather than leaving everyone on Chinese.
-    try {
-      chrome.runtime.sendMessage({ type: "guessTargetLang" }, (resp) => {
-        if (chrome.runtime.lastError || !resp || !resp.ok) return;
-        state.targetLang = resp.targetLang;
-        bindUI();
-      });
-    } catch (_e) { /* ignore */ }
+    // YTDS-DUAL: no guess from the browser's languages; reset is EN + VI.
   });
 }
 
@@ -2852,6 +2867,7 @@ function initFooterLinks() {
 
 function initWhatsNew() {
   try { chrome.action.setBadgeText({ text: "" }); } catch (_e) { /* ignore */ }
+  return;                          // YTDS-DUAL: hidden (upstream link)
   try {
     chrome.storage.local.get({ updWhatsNew: "", updRowSeen: "" }, (got) => {
       const ver = got && got.updWhatsNew;
@@ -2877,7 +2893,7 @@ function initWhatsNew() {
 // read (and, only under an override, one fetch of a packaged file).
 self.YTDS_I18N.init().then(() => {
   applyI18n();                     // localize static markup before first paint
-  initFooterLinks();
+  // YTDS-DUAL: hidden (upstream link): initFooterLinks() not called.
   initWhatsNew();
   initCompleteHint();
   // get(null): fetch only what is actually stored, so normalizeEngine can tell
@@ -2886,6 +2902,7 @@ self.YTDS_I18N.init().then(() => {
     got = got || {};
     state = { ...DEFAULTS, ...got };
     state.engine = normalizeEngine(got);
+    syncLinePair();                  // YTDS-DUAL
     // migrate legacy global bgOpacity onto per-line defaults
     if (typeof got.bgOpacity === "number") {
       if (typeof got.origBgOpacity !== "number") state.origBgOpacity = got.bgOpacity;

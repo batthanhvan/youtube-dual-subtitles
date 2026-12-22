@@ -1,6 +1,6 @@
 @startuml dual-fetch-sequence
 ' Fetching both lines' sources (inject.js, MAIN world). Added in step 2,
-' changed in step 3. Blue = new in step 2, green = changed in step 3
+' changed in step 3; the config note updated in step 4. Blue = new in step 2, green = changed in step 3
 ' (both // YTDS-DUAL: in the code); the rest is upstream @5657c8a.
 title Fetching the sources of both lines (roadmap steps 2-3)
 
@@ -19,8 +19,8 @@ participant "youtube.com\n/api/timedtext" as Y
 
 C -> I : postMessage **config**\n{ targetLang, mode, nonce,\n  <color:blue>primaryLanguage, secondaryLanguage</color> }
 note right of I #E3F2FD
-  missing (content.js sends them from step 4)
-  -> "en" / "vi"
+  from the popup's two pickers (step 4; see
+  line-languages.puml); "en" / "vi" if missing
 end note
 C -> P : turn captions on (if needed)
 P -> Y : GET timedtext (player's own request:\nlang, kind + pot, potc, c, cver, xorb, ...)

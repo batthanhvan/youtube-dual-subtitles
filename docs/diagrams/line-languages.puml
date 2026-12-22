@@ -1,0 +1,59 @@
+@startuml line-languages
+' Choosing the two line languages (popup.js, line-languages.js, content.js).
+' Added in step 4. Green = new (// YTDS-DUAL: in the code); the rest is
+' upstream @5657c8a. Spec: CLAUDE.md 1.6.
+title Choosing the two line languages (roadmap step 4)
+
+skinparam sequenceMessageAlign left
+skinparam responseMessageBelowArrow true
+
+actor "User" as U
+participant "popup.js" as P
+box "new in step 4" #E8F5E9
+  participant "line-languages.js" as L
+end box
+participant "chrome.storage.sync" as S
+participant "content.js" as C
+participant "inject.js" as I
+
+== popup opens ==
+P -> S : get(null)
+S --> P : stored settings
+P -> L : readPair(stored)
+note right of L
+  missing value -> its default (en / vi)
+  equal values -> line 1 kept,
+  line 2 -> the default that differs
+end note
+L --> P : { primaryLanguage, secondaryLanguage }
+P -> P : fill "Line 1" and "Line 2" from languages.js\n(kept languages + the stored one + "Manage languages…")\nstate.targetLang = line 2 (not stored; preview, fonts)
+
+== the user picks a language for one line ==
+U -> P : Line 1 or Line 2 = code
+alt "Manage languages…"
+  P -> P : put the old value back,\nopen options #langs
+else a language
+  P -> L : pickLanguage(pair, line, code)
+  note right of L
+    code = the other line's language
+      -> the two lines swap
+    else -> only this line changes
+  end note
+  L --> P : new pair
+  P -> S : set primaryLanguage, secondaryLanguage
+end
+
+== applied at once (upstream's recue path) ==
+S -> C : storage.onChanged
+C -> L : readPair(settings)
+C -> C : RECUE_KEYS has both keys:\nclear caches, sendConfig()
+C -> I : **config** { mode: "auto" (locked),\nprimaryLanguage, secondaryLanguage,\ntargetLang = line 2 (upstream code only), nonce }
+I -> I : produceCues(true) -> produceDual\n(dual-fetch-sequence.puml)
+I -> C : **dualcues** for the new pair
+
+note over C
+  Also locked in content.js and popup.js (CLAUDE.md 1.6):
+  normalizeEngine() always returns "auto";
+  ttsEnabled is always false, whatever is stored.
+end note
+@enduml

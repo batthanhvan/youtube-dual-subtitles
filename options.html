@@ -44,10 +44,12 @@
            sees is the three-step page, not an API key form. -->
       <nav class="onav" id="onav" aria-label="设置分区" data-i18n-aria="optSections">
         <button type="button" class="onav-item" data-sec="start" data-i18n="optNavStart">新手入门</button>
-        <button type="button" class="onav-item on" data-sec="setup" data-i18n="optNavSetup">翻译服务</button>
+        <!-- YTDS-DUAL: hidden (AI): own-key translation services. -->
+        <button type="button" class="onav-item on" data-sec="setup" data-ytds-hidden data-i18n="optNavSetup">翻译服务</button>
         <button type="button" class="onav-item" data-sec="langs" data-i18n="optNavLangs">译文语言列表</button>
         <button type="button" class="onav-item" data-sec="fonts" data-i18n="optNavFonts">字幕字体</button>
-        <button type="button" class="onav-item" data-sec="readaloud" data-i18n="optNavReadaloud">朗读</button>
+        <!-- YTDS-DUAL: hidden (AI): read aloud. -->
+        <button type="button" class="onav-item" data-sec="readaloud" data-ytds-hidden data-i18n="optNavReadaloud">朗读</button>
         <button type="button" class="onav-item" data-sec="about" data-i18n="optNavAbout">关于</button>
       </nav>
 
@@ -161,7 +163,9 @@
     <section class="odetail ostart" id="secStart" hidden>
       <!-- The single decision a fresh install asks for — one card, not loose
            controls floating over the steps. -->
-      <div class="otgt">
+      <!-- YTDS-DUAL: hidden (dual): one translation target; the two line
+           languages are chosen in the popup. -->
+      <div class="otgt" data-ytds-hidden>
         <div class="orow">
           <label for="startTargetSel" data-i18n="startTargetLabel">译文语言</label>
           <select id="startTargetSel"></select>
@@ -253,7 +257,8 @@
           </div>
         </li>
 
-        <li class="ostep">
+        <!-- YTDS-DUAL: hidden (AI): this step leads to own-key AI services. -->
+        <li class="ostep" data-ytds-hidden>
           <div class="ostep-txt">
             <span class="ostep-n" aria-hidden="true">3</span>
             <h2 data-i18n="startS3Title">想要更好的译文</h2>
@@ -297,7 +302,7 @@
 
         <li class="ostep">
           <div class="ostep-txt">
-            <span class="ostep-n" aria-hidden="true">4</span>
+            <span class="ostep-n" aria-hidden="true">3</span><!-- YTDS-DUAL: was 4 (step 3 hidden) -->
             <h2 data-i18n="startS4Title">播放器里还有个小菜单</h2>
             <p data-i18n="startS4Body">字幕开关旁的小箭头展开菜单：字幕、朗读、选中复制、总结和设置，不用离开播放器。</p>
           </div>
@@ -654,7 +659,8 @@
         给 YouTube 加一层双语字幕：原文一行、译文一行，字体、颜色、位置都能自己调。开源、免费、无广告。
       </p>
       <p class="oabout-privacy" data-i18n="aboutPrivacy">扩展没有我们的服务器，也不做任何统计。字幕文本只发往你选的服务：你选的翻译服务，以及在你开启时，朗读用的语音服务商和你为总结配置的那一家。用自带 Key 时，Key 只保存在这台电脑上。</p>
-      <p class="olinks">
+      <!-- YTDS-DUAL: hidden (upstream link) -->
+      <p class="olinks" data-ytds-hidden>
         <a id="aboutSite" target="_blank" rel="noopener" data-i18n="ftSiteLabel">官网</a>
         <a id="aboutGithub" target="_blank" rel="noopener">GitHub</a>
         <a id="aboutChangelog" target="_blank" rel="noopener" data-i18n="aboutChangelog">更新日志</a>
@@ -684,7 +690,7 @@
         </p>
         <div class="orow">
           <button type="button" class="obtn ghost" id="aboutDiag" data-i18n="diagCopy">复制诊断信息</button>
-          <a class="olink-out" id="troubleFeedback" target="_blank" rel="noopener"
+          <a class="olink-out" id="troubleFeedback" data-ytds-hidden target="_blank" rel="noopener"
              data-i18n="optFeedbackLink">反馈问题</a>
         </div>
       </div>
@@ -702,7 +708,7 @@
     <!-- The only way to reach us from the panes that have no other; About
          carries its own inside the trouble card, so it steps aside there
          rather than saying the same thing a third time on one screen. -->
-    <p class="odim oft-fb">
+    <p class="odim oft-fb" data-ytds-hidden><!-- YTDS-DUAL: hidden (upstream link) -->
       <a id="feedbackLink" target="_blank" rel="noopener" data-i18n="optFeedbackLink">反馈问题</a>
     </p>
   </footer>

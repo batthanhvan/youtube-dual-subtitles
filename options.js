@@ -1081,6 +1081,9 @@ function removeLang(code) {
   langKept = kept;
   persistLangs();
   renderLangs();
+  // YTDS-DUAL: a line's language may leave the list; the popup still shows
+  // it in that line's picker (CLAUDE.md 1.6), so nothing moves.
+  return;
   // Removing the language currently in use would leave the popup pointing at
   // something it no longer lists, so move the selection with it.
   chrome.storage.sync.get({ targetLang: "zh-CN" }, (got) => {
@@ -1106,8 +1109,12 @@ const SECTIONS = {
   about: { el: "secAbout", title: "optNavAbout", intro: "aboutIntro" }
 };
 
+// YTDS-DUAL: hidden (AI): these panes are never shown; their links land on
+// Getting started.
+const HIDDEN_SECTIONS = new Set(["setup", "readaloud"]);
+
 function showSection(name) {
-  const sec = SECTIONS[name] ? name : "setup";
+  const sec = SECTIONS[name] && !HIDDEN_SECTIONS.has(name) ? name : "start";
   for (const [key, def] of Object.entries(SECTIONS)) {
     const el = $(def.el);
     if (el) el.hidden = key !== sec;
@@ -1855,12 +1862,8 @@ function initAbout() {
   initUiSkin();
   wireTablistKeys($("plist"), ".pitem");
   nameSkipLinks();
-  const set = (id, href) => { const el = $(id); if (el) el.href = href; };
-  set("aboutSite", SITE_URL + "?src=options&lang=" + lang);
-  set("aboutGithub", "https://github.com/Gythiro/yt-dual-subs");
-  set("aboutChangelog", SITE_URL + "updated.html?lang=" + lang + "&src=options");
-  set("aboutRoadmap", SITE_URL + "roadmap.html?lang=" + lang + "&src=options");
-  set("troubleFeedback", SITE_URL + "feedback.html?lang=" + lang + "&src=options");
+  // YTDS-DUAL: hidden (upstream link): the About links are not set.
+  void lang;
   const diag = $("aboutDiag");
   if (diag) diag.addEventListener("click", onDiagCopy);
   const keys = $("optShortcuts");
@@ -3458,7 +3461,7 @@ function wire() {
 // i18n first: the override (if any) must be loaded before any string paints.
 self.YTDS_I18N.init().then(() => {
 applyI18n();
-$("feedbackLink").href = SITE_URL + "feedback.html?lang=" + uiLang() + "&src=options";
+// YTDS-DUAL: hidden (upstream link): feedbackLink is not set.
 initAbout();
 showSection(location.hash.slice(1));
 

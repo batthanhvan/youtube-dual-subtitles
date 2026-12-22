@@ -84,7 +84,67 @@
     return Object.assign(base, { mode: "gtx", cues: withEnds(line.cues) });
   }
 
-  const api = { prepareLine, activeIndex, withEnds, gtxSourceCode };
+  // ---- Google-translated lines: when to ask and what to show meanwhile ----
+  // Ideas compared with other projects in step 5 (tests/manual-videos.md);
+  // the code is this project's own.
+
+  const PENDING_ELLIPSIS_MS = 400;   // upstream's delay before "…"
+  const LOOKAHEAD_MS = 28000;        // upstream's ~28 s of prefetch, in video time
+  const LOOKAHEAD_GROUPS = 4;        // upstream's PREFETCH_GROUPS
+  const LOOKAHEAD_MAX_RATE = 4;
+  const RETRY_WAIT_MS = 10000;       // a failed sentence waits this long
+
+  /**
+   * Text for a sentence still being translated. For the first 400 ms: null
+   * (leave the line as it is) when playback just moved on to the next
+   * sentence, "" after a jump (the old sentence would sit next to the wrong
+   * line 1). Then "…". Most answers arrive within 400 ms, so the line does
+   * not flash "…".
+   * @param {number} sinceMs when the sentence became current
+   * @param {number} nowMs
+   * @param {boolean} [next] the sentence follows the one shown before
+   * @returns {string|null}
+   */
+  function pendingText(sinceMs, nowMs, next) {
+    if (nowMs - sinceMs >= PENDING_ELLIPSIS_MS) return "…";
+    return next ? null : "";
+  }
+
+  /**
+   * Groups to translate ahead of group g: those starting within 28 s of
+   * video time from now, at most 4 groups; both times the playback speed
+   * (1–4), so 2× still gets 28 s of real time. The cap matters because the
+   * worker sends gtx one sentence per 1.2 s. Always at least the next group.
+   * @param {{ start: number }[]} groups sorted by start (ms)
+   * @param {number} g current group
+   * @param {number} nowMs video time
+   * @param {number} [rate] playback speed
+   * @returns {number[]}
+   */
+  function lookaheadGroups(groups, g, nowMs, rate) {
+    const r = Math.min(Math.max(Number(rate) || 1, 1), LOOKAHEAD_MAX_RATE);
+    const until = nowMs + LOOKAHEAD_MS * r;
+    const max = Math.round(LOOKAHEAD_GROUPS * r);
+    const out = [];
+    for (let k = g + 1; k < groups.length && out.length < max; k++) {
+      if (out.length && groups[k].start > until) break;
+      out.push(k);
+    }
+    return out;
+  }
+
+  /**
+   * Whether a sentence may be asked for again: never failed, or failed at
+   * least 10 s ago. Stops a burst of requests while offline.
+   * @param {number|undefined} failedAtMs
+   * @param {number} nowMs
+   */
+  function retryReady(failedAtMs, nowMs) {
+    return failedAtMs === undefined || nowMs - failedAtMs >= RETRY_WAIT_MS;
+  }
+
+  const api = { prepareLine, activeIndex, withEnds, gtxSourceCode,
+    pendingText, lookaheadGroups, retryReady };
   root.YTDS_dualLines = api;
   if (typeof module === "object" && module.exports) module.exports = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

@@ -2,7 +2,8 @@
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { prepareLine, activeIndex, withEnds, gtxSourceCode } = require("../dual-lines.js");
+const { prepareLine, activeIndex, withEnds, gtxSourceCode,
+  pendingText, lookaheadGroups, retryReady } = require("../dual-lines.js");
 
 const cue = (start, dur, text) => ({ start, dur, text, lastOff: start });
 const track = (languageCode, kind) => ({ languageCode, kind: kind || "manual", vssId: "." + languageCode });
@@ -71,4 +72,51 @@ test("gtxSourceCode: YouTube codes to Google's", () => {
   assert.equal(gtxSourceCode("zh-Hant"), "zh-TW");
   assert.equal(gtxSourceCode("zh"), "");
   assert.equal(gtxSourceCode(""), "");
+});
+
+test("pendingText: the next sentence keeps the line for 400 ms, then an ellipsis", () => {
+  assert.equal(pendingText(1000, 1000, true), null);
+  assert.equal(pendingText(1000, 1399, true), null);
+  assert.equal(pendingText(1000, 1400, true), "…");
+});
+
+test("pendingText: after a jump the line is empty for 400 ms, then an ellipsis", () => {
+  assert.equal(pendingText(1000, 1200, false), "");
+  assert.equal(pendingText(1000, 1400, false), "…");
+});
+
+test("lookaheadGroups: 28 s of video ahead at normal speed", () => {
+  const groups = [0, 7000, 14000, 21000, 28000, 35000, 42000].map((start) => ({ start }));
+  assert.deepEqual(lookaheadGroups(groups, 0, 1000, 1), [1, 2, 3, 4]);
+});
+
+test("lookaheadGroups: the window grows with playback speed, capped at 4x", () => {
+  const groups = Array.from({ length: 30 }, (_, i) => ({ start: i * 7000 }));
+  assert.equal(lookaheadGroups(groups, 0, 0, 2).length, 8);     // 56 s
+  assert.equal(lookaheadGroups(groups, 0, 0, 0.5).length, 4);   // never below 1x
+  assert.equal(lookaheadGroups(groups, 0, 0, 10).length, 16);   // 4x cap: 112 s
+});
+
+test("lookaheadGroups: short sentences stop at 4 groups times the speed", () => {
+  const groups = Array.from({ length: 60 }, (_, i) => ({ start: i * 2000 }));
+  assert.equal(lookaheadGroups(groups, 0, 0, 1).length, 4);
+  assert.equal(lookaheadGroups(groups, 0, 0, 2).length, 8);
+});
+
+test("lookaheadGroups: long sentences stop at 28 s times the speed", () => {
+  const groups = Array.from({ length: 20 }, (_, i) => ({ start: i * 15000 }));
+  assert.deepEqual(lookaheadGroups(groups, 0, 0, 1), [1]);      // 15 s; 30 s is past 28 s
+  assert.deepEqual(lookaheadGroups(groups, 0, 0, 2), [1, 2, 3]);
+});
+
+test("lookaheadGroups: always the next group, nothing past the end", () => {
+  const groups = [{ start: 0 }, { start: 90000 }, { start: 200000 }];
+  assert.deepEqual(lookaheadGroups(groups, 0, 0, 1), [1]);
+  assert.deepEqual(lookaheadGroups(groups, 2, 200000, 1), []);
+});
+
+test("retryReady: a failed sentence waits 10 s", () => {
+  assert.equal(retryReady(undefined, 0), true);
+  assert.equal(retryReady(5000, 14999), false);
+  assert.equal(retryReady(5000, 15000), true);
 });

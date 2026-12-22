@@ -66,4 +66,9 @@ Also seen earlier, step 3 and step 4:
      - The "Offline: timedtext" case did recover, because there both fetches failed.
    - Not reproduced: a second visit, and a T07 → T08 navigation that repeated the first order, both worked.
    - Goes back to step 2: retry `produceDual` later on its own when a line's source fetch fails.
-2. Upstream's subtitle data can contain raw ASS override tags (`{\pos(1193.5,223.4)}` on `hVfBTUF4cHM`, line 1). They are shown as text. This is upstream behaviour and was not changed.
+2. Changes made after this report, after looking at how other subtitle extensions time and translate their lines. Only general ideas were used; the code is this project's own.
+   - "…" appears only after 400 ms (upstream's delay). Line 2 keeps its sentence meanwhile only when playback moves on to the next one; after a seek it is empty, so the old sentence never sits next to the new line 1. Measured on `hVfBTUF4cHM` after a seek: the old sentence was gone in about 100 ms, the new one appeared at about 200 ms, and there was no "…".
+   - Prefetch covers 28 s and at most 4 sentences, both × playback speed (1–4). Before, it was 4 sentences at any speed. The cap stays because `background.js` sends gtx one sentence per 1.2 s; on `hVfBTUF4cHM`, whose sentences are about 2 s long, 28 s alone meant 10–27 requests per jump.
+   - A failed sentence waits 10 s before it is asked again, also while it is still on screen. Measured on `hVfBTUF4cHM` with gtx failing: 9 requests in 8 s of playback, against about 15 in 6 s before; each new sentence is still asked once. A sentence held on a paused frame was asked again once, 10 s after it failed, and then showed.
+   - Kept as is: the 120 ms draw loop. `timeupdate` and `onVideoProgress` both fire about every 265 ms (measured), so polling every 120 ms is faster.
+3. Upstream's subtitle data can contain raw ASS override tags (`{\pos(1193.5,223.4)}` on `hVfBTUF4cHM`, line 1). They are shown as text. This is upstream behaviour and was not changed.

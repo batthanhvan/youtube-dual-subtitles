@@ -1,8 +1,9 @@
 @startuml dual-render-sequence
 ' Drawing the two lines (content.js, isolated world; background.js).
-' Added in step 3. Green = new or changed (// YTDS-DUAL: in the code);
-' the rest is upstream @5657c8a.
-title Drawing the two lines (roadmap step 3)
+' Added in step 3; the gtx branch changed after step 5 (blue: pending
+' delay, prefetch by time and speed, retry wait). Green = new or changed
+' (// YTDS-DUAL: in the code); the rest is upstream @5657c8a.
+title Drawing the two lines (roadmap step 3; blue = changed after step 5)
 
 skinparam sequenceMessageAlign left
 skinparam responseMessageBelowArrow true
@@ -50,16 +51,31 @@ loop every 120 ms (dualTick)
       else "as-is" or "tlang"
         D -> O : the cue's text
       else "gtx"
-        alt sentence already translated
-          D -> O : the sentence
-        else
-          D -> O : "…"
-          D ->> B : translate { text, targetLang: line's language,\nsourceLang, urgent }\n+ the next 4 sentences, not urgent
+        opt a new sentence became current
+          D -> L : <color:blue>lookaheadGroups(groups, g, currentTime, playbackRate)</color>
+          L --> D : <color:blue>the sentences starting within 28 s x speed (1-4),</color>\n<color:blue>at most 4 x speed, at least the next one</color>
+          D ->> B : translate this sentence (urgent) + those ahead (not urgent),\n<color:blue>each skipped while retryReady(failedAt) is false</color>
           B -> B : cache key: sourceLang > targetLang | text
           B -> G : GET translate_a/single?client=gtx\n&sl=<color:green>sourceLang (was auto)</color>&tl=...
           G --> B : translation
           B -->> D : { ok, translated }
-          note right of D : stored per sentence;\nthe next tick paints it
+          note right of D
+            stored per sentence; the next tick paints it.
+            <color:blue>Failed: failedAt = now; asked again only after 10 s</color>
+            <color:blue>(also while it is still the current sentence)</color>
+          end note
+        end
+        alt sentence already translated
+          D -> O : the sentence
+        else still on its way
+          D -> L : <color:blue>pendingText(since, now, next)</color>
+          alt <color:blue>under 400 ms, played on into the next sentence</color>
+            D -> O : <color:blue>nothing changes (no "…" flash)</color>
+          else <color:blue>under 400 ms, after a jump (seek)</color>
+            D -> O : <color:blue>empty (the old sentence would pair with the wrong line 1)</color>
+          else
+            D -> O : "…"
+          end
         end
       end
     end

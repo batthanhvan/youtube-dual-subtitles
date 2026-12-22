@@ -2155,7 +2155,10 @@
         L.cueToGroup = built.cueToGroup;
         L.trans = new Map();      // group index -> translated sentence
         L.inflight = new Set();
+        L.failedAt = new Map();   // group index -> when its last request failed
         L.lastGroup = -1;
+        L.groupSince = 0;         // when lastGroup became current
+        L.groupNext = false;      // lastGroup directly follows the one before
       }
       dual.lines[which] = L;
     }
@@ -2194,29 +2197,39 @@
       return;
     }
     const t = video.currentTime * 1000;
-    for (const which of DUAL_WHICH) dualShow(which, dualTextAt(dual.lines[which], t));
+    const now = performance.now();
+    for (const which of DUAL_WHICH) {
+      const text = dualTextAt(dual.lines[which], t, now, video.playbackRate);
+      if (text !== null) dualShow(which, text);
+    }
   }
 
-  function dualTextAt(L, t) {
+  // null = leave the line as it is (a sentence just started translating).
+  function dualTextAt(L, t, now, rate) {
     if (!L) return "";
     const i = DL.activeIndex(L.cues, t);
     if (i < 0) return "";
     if (L.mode !== "gtx") return L.cues[i].text;
     const g = L.cueToGroup[i];
     if (g !== L.lastGroup) {
+      L.groupNext = g === L.lastGroup + 1;
       L.lastGroup = g;
-      dualTranslate(L, g, true);
-      for (let k = g + 1; k <= g + PREFETCH_GROUPS; k++) dualTranslate(L, k, false);
+      L.groupSince = now;
+      dualTranslate(L, g, true, now);
+      for (const k of DL.lookaheadGroups(L.groups, g, t, rate)) dualTranslate(L, k, false, now);
+    } else if (!L.trans.has(g)) {
+      dualTranslate(L, g, true, now);     // a failed sentence, once its wait is over
     }
-    // The sentence may still be on its way; the next tick paints it.
-    return L.trans.has(g) ? L.trans.get(g) : "…";
+    if (L.trans.has(g)) return L.trans.get(g);
+    return DL.pendingText(L.groupSince, now, L.groupNext);
   }
 
   // Google translates one sentence group of a line from its source language
   // into the line's language; the worker caches it per source and target.
-  function dualTranslate(L, g, urgent) {
+  function dualTranslate(L, g, urgent, now) {
     if (!L.groups || g < 0 || g >= L.groups.length) return;
     if (L.trans.has(g) || L.inflight.has(g)) return;
+    if (!DL.retryReady(L.failedAt.get(g), now)) return;
     const text = L.groups[g].text;
     if (!text) { L.trans.set(g, ""); return; }
     L.inflight.add(g);
@@ -2227,14 +2240,15 @@
         const failed = chrome.runtime.lastError;
         if (epoch !== dualEpoch) return;
         L.inflight.delete(g);
-        // On failure it is asked again when the sentence next comes up, not
-        // on the next tick (that would retry every 120 ms while offline).
         if (!failed && resp && resp.ok && typeof resp.translated === "string") {
           L.trans.set(g, resp.translated);
+          L.failedAt.delete(g);
+        } else {
+          L.failedAt.set(g, performance.now());   // asked again after 10 s
         }
       }
     ));
-    if (!sent) L.inflight.delete(g);
+    if (!sent) { L.inflight.delete(g); L.failedAt.set(g, now); }
   }
 
   // ---- read-aloud playback --------------------------------------------------

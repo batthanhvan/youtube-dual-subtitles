@@ -122,7 +122,7 @@ Use upstream's `DEFAULTS` object (`content.js:59`; a copy lives in `popup.js` an
 | F02 | Automatic source choice for both lines | Rules 1.1–1.3 for each line | **New** (`language-resolver.js`) |
 | F03 | Load existing captions | Fetch json3 for up to two different source tracks (like EN manual and VI manual) | Changed (`inject.js`) |
 | F04 | YouTube translation | YouTube auto-translate (`tlang`) for each line that needs it | Changed: two targets |
-| F05 | Google Translate fallback | When `tlang` fails or is rate-limited: free `gtx`, ASR cues grouped into sentences, prefetch | Upstream (+ pass `sl`) |
+| F05 | Google Translate fallback | When `tlang` fails or is rate-limited: free `gtx`, ASR cues grouped into sentences, prefetch 28 s and at most 4 sentences, both × playback speed, "…" only after 400 ms, a failed sentence waits 10 s | Upstream (+ pass `sl`; per line in `dual-lines.js`) |
 | F06 | Two lines | Line 1 on top, line 2 below, each timed independently, hidden when it has no cue | Changed (`content.js`) |
 | F07 | Hide YouTube's captions / nothing without captions | Turn CC on to obtain `pot` and restore the previous state afterwards | Upstream |
 | F08 | **Toggle button on the player** | In `.ytp-right-controls`; state kept in `chrome.storage.sync`. The ▾ menu stays without "Read aloud" and "Summary" (1.8) | Changed, small (`content.js:1689`, `:1885`) |
@@ -357,7 +357,7 @@ Do not request new permissions without asking the maintainer.
   |---|---|---|
   | `docs/diagrams/resolver-rules.puml` | how `resolveDualTracks()` picks each line's source (1.1–1.3) | step 1 |
   | `docs/diagrams/dual-fetch-sequence.puml` | how `inject.js` fetches both lines' sources next to upstream's single track | step 2, changed in steps 3 and 4 |
-  | `docs/diagrams/dual-render-sequence.puml` | how `content.js` draws each line on its own timing, gtx with `sl` in `background.js` | step 3 |
+  | `docs/diagrams/dual-render-sequence.puml` | how `content.js` draws each line on its own timing, gtx with `sl` in `background.js` | step 3, changed after step 5 |
   | `docs/diagrams/line-languages.puml` | how the popup's two pickers set the pair and the video picks it up | step 4 |
 - Write resolver tests before resolver code. `captionTracks` fixtures must look like YouTube's (`vssId`, `kind`, `isTranslatable`, `baseUrl`); they are hand-written, never copied from GPL/AGPL projects.
 - Do not guess YouTube's behaviour. Verify a new fact (reference code or a real video) and add it to section 3 with a source.

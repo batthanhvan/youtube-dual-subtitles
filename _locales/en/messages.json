@@ -1,9 +1,9 @@
 {
   "extName": {
-    "message": "Dual Subtitles for YouTube™"
+    "message": "Dual Subtitles for YouTube - Auto Translate"
   },
   "extDesc": {
-    "message": "Bilingual subtitles for YouTube — original and translation in one non-overlapping layer."
+    "message": "Two subtitle lines on YouTube: English on top, Vietnamese below. YouTube captions first, then YouTube or Google translation."
   },
   "headerSub": {
     "message": "YouTube™ · single layer"

@@ -1,9 +1,6 @@
 {
   "extName": {
-    "message": "Dual Subtitles for YouTube™"
-  },
-  "extDesc": {
-    "message": "YouTube 雙語字幕——原文與譯文單層顯示，互不重疊。"
+    "message": "Dual Subtitles for YouTube - Auto Translate"
   },
   "headerSub": {
     "message": "YouTube™ · 單層字幕"

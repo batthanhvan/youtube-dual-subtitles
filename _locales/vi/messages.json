@@ -1,9 +1,9 @@
 {
   "extName": {
-    "message": "Dual Subtitles for YouTube™"
+    "message": "Dual Subtitles for YouTube - Auto Translate"
   },
   "extDesc": {
-    "message": "Phụ đề song ngữ cho YouTube — bản gốc và bản dịch trong một lớp không chồng lên nhau."
+    "message": "Hai dòng phụ đề trên YouTube: tiếng Anh ở trên, tiếng Việt ở dưới. Ưu tiên phụ đề của YouTube, sau đó dịch bằng YouTube hoặc Google."
   },
   "headerSub": {
     "message": "YouTube™ · một lớp"

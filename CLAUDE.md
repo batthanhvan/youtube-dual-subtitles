@@ -341,6 +341,18 @@ Do not request new permissions without asking the maintainer.
 ## 7. Working in this repository
 
 - A change to source selection or display updates section 1 and the acceptance table **in the same change**, with tests.
+- **Every change or addition of logic comes with a PlantUML diagram in the same change**, in `docs/diagrams/` (one `.puml` per flow, English, `@startuml <file-name>`): a sequence diagram for messages and requests between files, the player and YouTube; an activity diagram for decision rules. Update the existing diagram when the flow it shows changes, instead of adding a new one. Mark what is new or changed (a `box` or colour, with a legend or note saying so) and keep upstream's unchanged steps visible for context. Check that it renders before committing:
+
+  ```powershell
+  java -jar "$env:USERPROFILE\.vscode\extensions\jebbs.plantuml-2.18.1\plantuml.jar" -tpng -failfast2 -o "$env:TEMP\uml" docs/diagrams/*.puml
+  ```
+
+  (any `plantuml.jar` works; sequence and activity diagrams need no Graphviz). Commit only the `.puml` sources, not rendered images.
+
+  | Diagram | Shows | Since |
+  |---|---|---|
+  | `docs/diagrams/resolver-rules.puml` | how `resolveDualTracks()` picks each line's source (1.1–1.3) | step 1 |
+  | `docs/diagrams/dual-fetch-sequence.puml` | how `inject.js` fetches both lines' sources next to upstream's single track | step 2 |
 - Write resolver tests before resolver code. `captionTracks` fixtures must look like YouTube's (`vssId`, `kind`, `isTranslatable`, `baseUrl`); they are hand-written, never copied from GPL/AGPL projects.
 - Do not guess YouTube's behaviour. Verify a new fact (reference code or a real video) and add it to section 3 with a source.
 - Before calling a feature done: `npm test`, load unpacked, try it on real YouTube, and say which cases of 1.4 were tried for real and which were not.

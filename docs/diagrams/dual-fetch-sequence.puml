@@ -1,0 +1,73 @@
+@startuml dual-fetch-sequence
+' Fetching both lines' sources (inject.js, MAIN world). Added in step 2.
+' Blue = new (// YTDS-DUAL: in the code); the rest is upstream @5657c8a.
+title Fetching the sources of both lines (roadmap step 2)
+
+skinparam sequenceMessageAlign left
+skinparam responseMessageBelowArrow true
+
+participant "content.js\n(isolated world)" as C
+participant "YouTube player" as P
+participant "inject.js\nhooks + produceCuesOnce\n(upstream)" as I
+box "new in step 2" #E3F2FD
+  participant "inject.js\nproduceDual()" as D
+  participant "language-resolver.js" as R
+  participant "dual-sources.js" as S
+end box
+participant "youtube.com\n/api/timedtext" as Y
+
+C -> I : postMessage **config**\n{ targetLang, mode, nonce,\n  <color:blue>primaryLanguage, secondaryLanguage</color> }
+note right of I #E3F2FD
+  missing (content.js sends them from step 4)
+  -> "en" / "vi"
+end note
+C -> P : turn captions on (if needed)
+P -> Y : GET timedtext (player's own request:\nlang, kind + pot, potc, c, cver, xorb, ...)
+I <-- P : seen by XHR / fetch hook\nor Resource Timing
+note right of I
+  noteTimedtext() ignores:
+  * URLs of another video
+  * our own requests (selfUrls)
+  * <color:blue>every URL produceDual fetched (dualUrls)</color>
+end note
+
+== upstream: the player's selected track (unchanged) ==
+I -> Y : json3 of that track (+ tlang into targetLang)
+Y --> I : cues
+I -> C : **cues** { cues, tcues, ... }
+note right of C : step 2: still what is drawn
+
+== new: one source per line ==
+I ->> D : produceDual(vid, capturedUrl, nonce)\n(not awaited)
+D -> P : getPlayerResponse()\n.captions...captionTracks
+D -> R : resolveDualTracks(tracks,\n{ primary, secondary, spokenLang })
+R --> D : plan { primary, secondary }\neach { track, target, translate, via }
+alt no tracks (plan = null)
+  D -> C : **dualcues** { primary: null, secondary: null }
+else same video, nonce, languages, mode and sources\nas the last clean produce
+  D -> D : skip (no refetch)
+else
+  D -> S : fetchJobs(plan, capturedUrl, { mode })
+  note right of S
+    trackUrl(): the track's baseUrl
+    + every param of the player's request it lacks
+    (pot, potc, c, cver, cplayer, xorb, ...),
+    never lang / kind / name / tlang / fmt.
+    baseUrl + pot alone comes back EMPTY.
+    tlang only if translate, isTranslatable
+    and mode != "gtx".
+  end note
+  S --> D : { primary: { orig, tlang }, secondary: { orig, tlang } }
+  loop each distinct URL, fetched once (both lines may share a track)
+    D -> Y : GET json3 (orig, or orig + tlang)
+    Y --> D : events -> cues
+  end
+  alt video changed or a newer produce started
+    D -> D : drop the result
+  else
+    D -> C : **dualcues** { primary, secondary }\neach { target, via, translate, track,\ncues, tcues, aligned, status, tlangStatus }
+    note right of C : step 2: not drawn yet\n(step 3 draws from it)
+    D -> D : console.info "[YTDS-DUAL] ..."\n(plan + cue counts per line)
+  end
+end
+@enduml

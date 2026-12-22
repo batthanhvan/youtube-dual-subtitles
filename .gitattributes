@@ -1,4 +1,5 @@
 # Not part of the extension package — keep the store zip to what runs.
 .github/ export-ignore
+docs/ export-ignore
 .gitignore export-ignore
 .gitattributes export-ignore

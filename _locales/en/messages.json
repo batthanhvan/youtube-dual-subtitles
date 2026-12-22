@@ -1343,5 +1343,8 @@
         "content": "$1"
       }
     }
+  },
+  "fontYoutube": {
+    "message": "YouTube (default)"
   }
 }

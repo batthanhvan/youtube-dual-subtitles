@@ -179,6 +179,10 @@
   // the popup shows while it is still the stored value.
   const SYSTEM_STACK = 'system-ui, -apple-system, "Segoe UI", sans-serif';
   const LEGACY = {
+    // YTDS-DUAL: the default; the stack YouTube's own captions use (measured
+    // 2026-12-22). "YouTube Noto" is loaded by youtube.com itself.
+    youtube: { stack: '"YouTube Noto", Roboto, Arial, Helvetica, Verdana, "PT Sans Caption", sans-serif',
+      i18n: "fontYoutube", label: "YouTube" },
     system:  { stack: SYSTEM_STACK, i18n: "fontSystem", label: "System default" },
     roboto:  { stack: 'Roboto, "YouTube Noto", sans-serif', label: "Roboto" },
     noto:    { stack: '"Noto Sans", "YouTube Noto", sans-serif', label: "Noto Sans" },

@@ -54,20 +54,20 @@ const DEFAULTS = {
   posYpct: 90,
   // original line
   showOriginal: true,
-  origFont: "system",
-  origSize: 22,
+  origFont: "youtube",         // YTDS-DUAL: YouTube's caption font (fonts.js)
+  origSize: 100,               // YTDS-DUAL: % (caption-size.js)
   origColor: "#ffffff",
   origBg: "#080808",
-  origBgOpacity: 0.6,
+  origBgOpacity: 0.75,         // YTDS-DUAL: YouTube's
   origStroke: "#000000",
   origStrokeOpacity: 0,
   // translation line
   showTranslation: true,
-  transFont: "system",
-  transSize: 24,
+  transFont: "youtube",        // YTDS-DUAL: YouTube's caption font
+  transSize: 100,              // YTDS-DUAL: %
   transColor: "#ffe98a",
   transBg: "#080808",
-  transBgOpacity: 0.6,
+  transBgOpacity: 0.75,        // YTDS-DUAL: YouTube's
   transStroke: "#000000",
   transStrokeOpacity: 0
 };
@@ -284,7 +284,7 @@ function paintPreview() {
 
   // scale font sizes to the compact preview strip (~half of player px)
   o.style.fontFamily = fontStack(state.origFont);
-  o.style.fontSize = Math.max(9, Math.round(state.origSize / 2)) + "px";
+  o.style.fontSize = previewPx(state.origSize, "origSize");   // YTDS-DUAL: %
   o.style.color = state.origColor;
   o.style.background = rgba(state.origBg, state.origBgOpacity);
   o.style.textShadow = outlineShadow(state.origStroke, state.origStrokeOpacity);
@@ -304,7 +304,7 @@ function paintPreview() {
   if (next) t.textContent = next;
 
   t.style.fontFamily = fontStack(state.transFont);
-  t.style.fontSize = Math.max(9, Math.round(state.transSize / 2)) + "px";
+  t.style.fontSize = previewPx(state.transSize, "transSize");   // YTDS-DUAL: %
   t.style.color = state.transColor;
   t.style.background = rgba(state.transBg, state.transBgOpacity);
   t.style.textShadow = outlineShadow(state.transStroke, state.transStrokeOpacity);
@@ -1371,6 +1371,7 @@ function paintFontOptions() {
     if (disabled) o.disabled = true;
     sel.appendChild(o);
   };
+  add("youtube", t("fontYoutube", "YouTube"), "", false);   // YTDS-DUAL: the default
   add("system", t("fontSystem", "系统默认"), "", false);
   const ids = keptFontIds();
   // A font that cannot draw THIS line is not offered on this line — the
@@ -1401,7 +1402,7 @@ function paintFontOptions() {
   } else {
     sel.removeAttribute("aria-description");
   }
-  if (cur !== "system" && !(F.isFont(cur) && ids.indexOf(F.idOf(cur)) >= 0)) {
+  if (cur !== "system" && cur !== "youtube" && !(F.isFont(cur) && ids.indexOf(F.idOf(cur)) >= 0)) {
     // The stored value is not on offer — one of the keys that shipped through
     // 3.6, or a font synced from a computer that has it. It stays selected
     // and labelled as itself, so the dropdown shows what is really in force.
@@ -2410,14 +2411,23 @@ function wireTablistKeys(listEl, tabSelector) {
   });
 }
 
+// YTDS-DUAL: the preview is a 320 px wide sample, about half a 640×360
+// player, so 100% shows at 8 px × 1.25 for legibility.
+function previewPx(stored, key) {
+  const pct = self.YTDS_captionSize.sizePct(stored, key);
+  return Math.max(9, Math.round(10 * pct / 100)) + "px";
+}
+
 function bindLineControls() {
   const m = LINE[activeLine];
   $("lineShowLabel").textContent =
     t("lineShow", activeLine === "trans" ? "显示译文" : "显示原文");
   $("lineShow").checked = !!state[m.show];
   paintFontOptions();
-  $("lineSize").value = state[m.size];
-  $("lineSizeV").textContent = state[m.size] + "px";
+  // YTDS-DUAL: a percentage of YouTube's caption size; old px values convert.
+  const pct = self.YTDS_captionSize.sizePct(state[m.size], m.size);
+  $("lineSize").value = pct;
+  $("lineSizeV").textContent = pct + "%";
   $("lineColor").value = state[m.color];
   $("lineBg").value = state[m.bg];
   $("lineStroke").value = state[m.stroke];
@@ -2726,7 +2736,7 @@ function wire() {
   });
   guardArrows($("lineFont"));
   $("lineSize").addEventListener("input", (e) => {
-    $("lineSizeV").textContent = e.target.value + "px";
+    $("lineSizeV").textContent = e.target.value + "%";   // YTDS-DUAL
     setKey(LINE[activeLine].size, +e.target.value);
   });
   $("lineColor").addEventListener("input", (e) => setKey(LINE[activeLine].color, e.target.value));

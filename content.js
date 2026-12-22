@@ -107,20 +107,20 @@
     posYpct: 90,                 // % of player height (overlay center y) when custom
     // original line
     showOriginal: true,
-    origFont: "system",
-    origSize: 22,
+    origFont: "youtube",         // YTDS-DUAL: YouTube's caption font (fonts.js)
+    origSize: 100,               // YTDS-DUAL: % of YouTube's caption size (caption-size.js); was 22 px
     origColor: "#ffffff",
     origBg: "#080808",
-    origBgOpacity: 0.6,
+    origBgOpacity: 0.75,         // YTDS-DUAL: YouTube's; was 0.6
     origStroke: "#000000",
     origStrokeOpacity: 0,        // 0 => no outline
     // translation line
     showTranslation: true,
-    transFont: "system",
-    transSize: 24,
+    transFont: "youtube",        // YTDS-DUAL: YouTube's caption font
+    transSize: 100,              // YTDS-DUAL: % of YouTube's caption size; was 24 px
     transColor: "#ffe98a",
     transBg: "#080808",
-    transBgOpacity: 0.6,
+    transBgOpacity: 0.75,        // YTDS-DUAL: YouTube's; was 0.6
     transStroke: "#000000",
     transStrokeOpacity: 0
   };
@@ -1173,6 +1173,25 @@
     }
   }
 
+  // YTDS-DUAL: font size like YouTube's captions, redone when the player
+  // changes size (theater mode and fullscreen fire no window resize).
+  // Flow: docs/diagrams/caption-size.puml.
+  const CS = self.YTDS_captionSize;
+  let sizeWatch = null;           // { player, observer }
+  function applyCaptionSize() {
+    if (!overlay || !CS) return;
+    const player = overlay.parentElement;
+    if (player && (!sizeWatch || sizeWatch.player !== player) && typeof ResizeObserver === "function") {
+      if (sizeWatch) sizeWatch.observer.disconnect();
+      const observer = new ResizeObserver(() => applyCaptionSize());
+      observer.observe(player);
+      sizeWatch = { player, observer };
+    }
+    const r = player ? player.getBoundingClientRect() : { width: 0, height: 0 };
+    origEl.style.fontSize = CS.captionPx(r.width, r.height, CS.sizePct(settings.origSize, "origSize")) + "px";
+    transEl.style.fontSize = CS.captionPx(r.width, r.height, CS.sizePct(settings.transSize, "transSize")) + "px";
+  }
+
   function styleOverlay() {
     if (!overlay) return;
     applySelectText();
@@ -1189,14 +1208,13 @@
     ensureImportFont(settings.origFont);
     ensureImportFont(settings.transFont);
     origEl.style.fontFamily = fontStack(settings.origFont);
-    origEl.style.fontSize = settings.origSize + "px";
+    applyCaptionSize();               // YTDS-DUAL: sizes follow the player
     origEl.style.color = settings.origColor;
     origEl.style.background = rgba(settings.origBg, settings.origBgOpacity);
     origEl.style.textShadow = outlineShadow(settings.origStroke, settings.origStrokeOpacity);
 
     // translation line
     transEl.style.fontFamily = fontStack(settings.transFont);
-    transEl.style.fontSize = settings.transSize + "px";
     transEl.style.color = settings.transColor;
     transEl.style.background = rgba(settings.transBg, settings.transBgOpacity);
     transEl.style.textShadow = outlineShadow(settings.transStroke, settings.transStrokeOpacity);

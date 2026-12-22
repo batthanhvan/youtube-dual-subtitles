@@ -47,7 +47,7 @@ function uiLang() {
 }
 
 let state = { byoProvider: "", byoModel: "", byoBaseUrl: "", targetLang: "zh-CN",
-              ttsProvider: "local-speech", ttsVoice: "", origFont: "system", transFont: "system" };
+              ttsProvider: "local-speech", ttsVoice: "", origFont: "youtube", transFont: "youtube" };   // YTDS-DUAL: default font
 // Which provider's panel is on screen. Deliberately NOT state.byoProvider:
 // clicking a name in the list means "let me set this one up", and it used to
 // switch the whole extension over to it on the spot — even with no key saved,
@@ -1582,8 +1582,8 @@ function paintMirrorFonts() {
   const o = $("fontPrevOrig"), tr = $("fontPrevTrans");
   if (!F || !o || !tr) return;
   const tried = fontPreviewId ? F.valueOf(fontPreviewId) : "";
-  const white = tried || String(state.origFont || "system");
-  const yellow = (tried && checkLang() === fontTargetLang()) ? tried : String(state.transFont || "system");
+  const white = tried || String(state.origFont || "youtube");
+  const yellow = (tried && checkLang() === fontTargetLang()) ? tried : String(state.transFont || "youtube");
   o.style.fontFamily = F.css(white);
   tr.style.fontFamily = F.css(yellow);
   for (const v of [white, yellow]) {
@@ -1694,12 +1694,13 @@ async function dropImport(id) {
     persistFonts();
   }
   for (const l of Object.keys(fontCov)) delete fontCov[l][id];
-  // A line that was set to it goes back to System default: the copy is gone.
+  // A line that was set to it goes back to the default font: the copy is gone.
+  // YTDS-DUAL: the default is "youtube" (was "system").
   try {
-    chrome.storage.sync.get({ origFont: "system", transFont: "system" }, (g) => {
+    chrome.storage.sync.get({ origFont: "youtube", transFont: "youtube" }, (g) => {
       const upd = {};
-      if (F.isFont(g.origFont) && F.idOf(g.origFont) === id) upd.origFont = "system";
-      if (F.isFont(g.transFont) && F.idOf(g.transFont) === id) upd.transFont = "system";
+      if (F.isFont(g.origFont) && F.idOf(g.origFont) === id) upd.origFont = "youtube";
+      if (F.isFont(g.transFont) && F.idOf(g.transFont) === id) upd.transFont = "youtube";
       if (Object.keys(upd).length) chrome.storage.sync.set(upd);
     });
   } catch (_e) { /* ignore */ }

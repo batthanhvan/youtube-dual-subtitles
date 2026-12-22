@@ -41,6 +41,7 @@
         "fonts.js",
         "dual-lines.js",
         "line-languages.js",
+        "caption-size.js",
         "content.js"
       ],
       "css": [

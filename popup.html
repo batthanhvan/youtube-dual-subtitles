@@ -332,13 +332,14 @@
                Only the first option is static so the label is localised
                before the first paint. -->
           <select id="lineFont">
-            <option value="system" data-i18n="fontSystem">系统默认</option>
+            <option value="youtube" data-i18n="fontYoutube">YouTube</option>
           </select>
         </div>
 
         <div class="row">
-          <label for="lineSize"><span data-i18n="sizeLabel">字号</span> <b id="lineSizeV">24px</b></label>
-          <input type="range" id="lineSize" min="12" max="48" step="1" />
+          <label for="lineSize"><span data-i18n="sizeLabel">字号</span> <b id="lineSizeV">100%</b></label>
+          <!-- YTDS-DUAL: % of YouTube's caption size (caption-size.js); was 12–48 px -->
+          <input type="range" id="lineSize" min="50" max="300" step="5" />
         </div>
 
         <div class="grid3">
@@ -496,6 +497,7 @@
 
   <script src="languages.js"></script>
   <script src="line-languages.js"></script>
+  <script src="caption-size.js"></script>
   <script src="fonts.js"></script>
   <script src="providers.js"></script>
   <script src="provider-icons.js"></script>

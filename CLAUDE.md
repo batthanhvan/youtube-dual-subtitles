@@ -159,6 +159,7 @@ Surveyed in `popup.html`, `options.html`, `content.js` (`MENU_ROWS`, `ensureTogg
 | Menu: "Read aloud" | text-to-speech | **A** | Remove from `MENU_ROWS` |
 | Menu: "Select text" | lets the user select subtitle text | B | Keep |
 | Menu: "Summary" | LLM video summary | **A** | Remove from `MENU_ROWS` |
+| Menu: "Download SRT" | — | new | Added: both lines as one SRT file, progress over the player (`docs/diagrams/export-srt.puml`) |
 | Menu: "Reset position" | — | new | Added: puts the subtitles back after a drag, like double-clicking the grip or the popup's "Reset position" (`docs/diagrams/reset-position.puml`) |
 | Menu: "Settings" | opens the options page | B | Keep |
 | Two-line overlay, drag handle, double-click reset, first-run hints | | B | Keep (mapping 1.5) |
@@ -178,7 +179,7 @@ Surveyed in `popup.html`, `options.html`, `content.js` (`MENU_ROWS`, `ensureTogg
 | "Read aloud" card | | **A** | Hide |
 | Layout: line order, position, drag hint, reset, line spacing, select text | | B | Keep |
 | Line style: tabs "Translation" / "Original"; show, font, **font size**, text/background/outline colour, opacity | Font size: `lineSize` slider 12–48 px (`popup.html:323`), one value per line: `origSize` (default 22, EN line) and `transSize` (default 24, VI line), applied at `content.js:1162`/`:1169` | **A** (labels) / B | Relabel the tabs "Line 1" / "Line 2" (`tabOrig`, `tabTrans`); keep the controls |
-| Export SRT | built for one source + one translation, offers BYO | **A** | Hide the section; rebuild in step 7 |
+| Export SRT | built for one source + one translation, offers BYO | **A** | Rebuilt for the two lines (`exportDualSrt` in `content.js`, `docs/diagrams/export-srt.puml`): Both lines / Line 1 / Line 2; the own-key row stays hidden |
 | Footer: Feedback, Site, GitHub, Rate | point to upstream's site, repo and store listing | **A** | Hide, or point to this project once it has them |
 | Bottom: reset all settings, version, "Open release notes after updates" (`updateNotes`), "Not affiliated with YouTube or Google" | | B / **A** | Keep reset, version and disclaimer. **Hide `updateNotes`** (it opens upstream's site) |
 
@@ -373,6 +374,7 @@ Do not request new permissions without asking the maintainer.
   | `docs/diagrams/line-languages.puml` | how the popup's two pickers set the pair and the video picks it up | step 4 |
 | `docs/diagrams/pack.puml` | how `npm run pack` builds the zip | step 6 |
 | `docs/diagrams/reset-position.puml` | the three ways to put the subtitles back after a drag | step 6 |
+| `docs/diagrams/export-srt.puml` | how the two lines become one SRT file | step 6 |
 - Write resolver tests before resolver code. `captionTracks` fixtures must look like YouTube's (`vssId`, `kind`, `isTranslatable`, `baseUrl`); they are hand-written, never copied from GPL/AGPL projects.
 - Do not guess YouTube's behaviour. Verify a new fact (reference code or a real video) and add it to section 3 with a source.
 - Before calling a feature done: `npm test`, load unpacked, try it on real YouTube, and say which cases of 1.4 were tried for real and which were not.
@@ -409,6 +411,6 @@ flowchart TD
 | 5 | Manual tests: T01–T16 (record a sample video ID per case in `tests/manual-videos.md`), seek, speed, SPA, Shorts, fullscreen, ads, 429, offline | — | A report per case: pass / fail / not tried. Failures go back to step 2 or 3 |
 | 5a | Both lines from one source track (1.1, decided after step 5): resolver, `inject.js` fetches one track, tests for T01, T08, T11, T14; on dubbed videos only the ASR of the audio being played counts (T17–T19), and the plan is made again when that audio changes | `language-resolver.js`, `inject.js`, `dual-sources.js`, `tests/` | `npm test` passes; T01, T08, T11, T14 and a dubbed video pass on real YouTube |
 | 6 | `npm test`; zip (`npm run pack`); README (usage, privacy); rewrite `PRIVACY.md`; check `THIRD_PARTY_NOTICES.md`; remove upstream's issue templates | `README.md`, `PRIVACY.md`, `scripts/pack.js`, `tests/package.test.js` | A zip; complete notices |
-| 7 (after v1) | Remove category C and dead code (`providers.js`, `provider-icons.js`, `tts*`, `sum*`, BYO, extra locales); SRT export for two lines; source tooltip on the button (uses `via`); consider removing popup/options for a single player button — **if the popup goes, the font size control and the two language pickers move to the ▾ menu**; font size that scales with the player and fullscreen (today fixed px; write it yourself, do not copy GPL code); new icons | many | As decided then |
+| 7 (after v1) | Remove category C and dead code (`providers.js`, `provider-icons.js`, `tts*`, `sum*`, BYO, extra locales); source tooltip on the button (uses `via`); consider removing popup/options for a single player button — **if the popup goes, the font size control and the two language pickers move to the ▾ menu**; font size that scales with the player and fullscreen (today fixed px; write it yourself, do not copy GPL code); new icons | many | As decided then |
 
 Steps 0, 4 and 6 touch licensing, branding and the manifest: re-check section 4 after them.

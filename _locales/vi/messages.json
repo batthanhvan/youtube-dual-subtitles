@@ -230,13 +230,13 @@
     "message": "Nội dung"
   },
   "exportBi": {
-    "message": "Song ngữ"
+    "message": "Cả hai dòng"
   },
   "exportOrig": {
-    "message": "Bản gốc"
+    "message": "Dòng 1"
   },
   "exportTrans": {
-    "message": "Bản dịch"
+    "message": "Dòng 2"
   },
   "exportSrt": {
     "message": "Tải SRT"
@@ -254,7 +254,7 @@
     "message": "YouTube đang giới hạn tốc độ dịch toàn bộ phụ đề — thử lại sau một phút. Khi chuyển Công cụ sang Khóa của bạn, thẻ xuất sẽ có ô chọn để vượt qua giới hạn này."
   },
   "exportNoCues": {
-    "message": "Không có phụ đề để tải — phát vài giây để phụ đề tải xong, rồi thử lại."
+    "message": "Chưa có phụ đề để tải — phát vài giây cho phụ đề tải xong rồi thử lại."
   },
   "exportNotYoutube": {
     "message": "Mở trang video YouTube để xuất."
@@ -1331,5 +1331,13 @@
   },
   "swapLines": {
     "message": "Đổi chỗ hai ngôn ngữ"
+  },
+  "exportUntranslated": {
+    "message": "$N$ câu không dịch được, để trống",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
   }
 }

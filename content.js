@@ -1707,6 +1707,8 @@
     ttsEnabled: '<svg class="ytds-mi-icon" ' + MENU_SVG_ATTRS + '><path d="M4.5 10v4h3l4.5 3.8V6.2L7.5 10h-3z"/><path d="M15.2 9.6a3.6 3.6 0 0 1 0 4.8M17.6 7.6a6.6 6.6 0 0 1 0 8.8"/></svg>',
     selectText: '<svg class="ytds-mi-icon" ' + MENU_SVG_ATTRS + '><rect x="3.2" y="6.6" width="13.6" height="4.8" rx="1.4"/><path d="M6 9h8M6 16.4h12"/></svg>',
     summary: '<svg class="ytds-mi-icon" ' + MENU_SVG_ATTRS + '><rect x="5" y="4" width="14" height="16" rx="2"/><path d="M8.5 9h7M8.5 12.5h7M8.5 16h4.5"/></svg>',
+    // YTDS-DUAL: arrow down into a tray, for the download row.
+    exportSrt: '<svg class="ytds-mi-icon" ' + MENU_SVG_ATTRS + '><path d="M12 4.5v10M7.8 10.6L12 14.8l4.2-4.2"/><path d="M5 15.5v3h14v-3"/></svg>',
     // YTDS-DUAL: arrow going back round, for the reset row.
     resetPos: '<svg class="ytds-mi-icon" ' + MENU_SVG_ATTRS + '><path d="M5.5 12a6.5 6.5 0 1 0 2-4.7"/><path d="M5 4.5v3.6h3.6"/></svg>',
     openOptions: '<svg class="ytds-mi-icon" ' + MENU_SVG_ATTRS + '><circle cx="12" cy="12" r="3.1"/><path d="M12 4.6v2.2M12 17.2v2.2M4.6 12h2.2M17.2 12h2.2M6.9 6.9l1.5 1.5M15.6 15.6l1.5 1.5M17.1 6.9l-1.5 1.5M8.4 15.6l-1.5 1.5"/></svg>'
@@ -1724,6 +1726,9 @@
     // name, and the sentence wrapped to two lines and read as an action.
     { key: "selectText", label: () => ct("menuSelectText", "选中复制") },
     // YTDS-DUAL: hidden (AI): the "Summary" row.
+    // YTDS-DUAL: download both lines as one SRT file.
+    { key: "exportSrt", label: () => ct("exportSrt", "下载 SRT"), action: true, noGo: true,
+      run: () => { exportDualFromMenu(); } },
     // YTDS-DUAL: put the subtitles back where they were before any drag.
     { key: "resetPos", label: () => ct("resetPos", "重置位置"), action: true, noGo: true,
       run: () => resetSubtitlePosition() },
@@ -1744,7 +1749,7 @@
     if (!menuEl) return;
     for (const el of menuEl.querySelectorAll(".ytds-mi[data-key]")) {
       const k = el.getAttribute("data-key");
-      if (k === "openOptions" || k === "summary" || k === "resetPos") continue;   // action rows, not switches  // YTDS-DUAL: + resetPos
+      if (k === "openOptions" || k === "summary" || k === "resetPos" || k === "exportSrt") continue;   // action rows, not switches  // YTDS-DUAL: + resetPos
       el.setAttribute("aria-pressed", settings[k] ? "true" : "false");
     }
   }
@@ -4957,7 +4962,7 @@
       return;                                               // sync reply
     }
     if (msg.type !== "exportSrt") return;                   // not ours — ignore
-    handleExport(msg.variant, msg.byo)
+    (DUAL_LINES ? exportDualSrt(msg.variant) : handleExport(msg.variant, msg.byo))   // YTDS-DUAL
       .then(sendResponse)
       .catch(() => sendResponse({ ok: false, reason: "nocues" }));
     return true;                                            // async reply
@@ -5078,11 +5083,11 @@
     return (document.title || "").replace(/\s*-\s*YouTube\s*$/i, "").trim();
   }
 
-  function srtFilename(variant) {
+  function srtFilename(variant, dualTag) {   // YTDS-DUAL: + dualTag
     const vid = cueVideoId || currentVideoId || "";
     let title = videoTitle() || vid || "youtube";
     title = title.replace(/[\\/:*?"<>|\n\r\t]+/g, "_").replace(/\s+/g, " ").trim().slice(0, 80);
-    const tag = variant === "orig" ? "orig"
+    const tag = dualTag ? dualTag : variant === "orig" ? "orig"   // YTDS-DUAL
               : variant === "trans" ? settings.targetLang
               : settings.targetLang + "+orig";
     return title + (vid ? " [" + vid + "]" : "") + "." + tag + ".srt";
@@ -5479,6 +5484,126 @@
     return triggerDownload(built.text, srtFilename(v))
       ? { ok: true, count: built.count, variant: v }
       : { ok: false, reason: "notrans" };
+  }
+
+  // ---- YTDS-DUAL: SRT of the two lines ---------------------------------------
+  // "bi" = both lines, "orig" = line 1, "trans" = line 2. Sentences of a
+  // Google-translated line not yet translated are translated first, one by
+  // one; the popup shows the progress through exportRun.
+  // Flow: docs/diagrams/export-srt.puml.
+  // One Google request; resolves with the translation or null.
+  function gtxAsk(L, text) {
+    return new Promise((resolve) => {
+      const sent = extCall(() => chrome.runtime.sendMessage(
+        { type: "translate", text, targetLang: L.target, sourceLang: L.sourceLang },
+        (resp) => {
+          const failed = chrome.runtime.lastError;
+          resolve(!failed && resp && resp.ok && typeof resp.translated === "string"
+            ? resp.translated : null);
+        }));
+      if (!sent) resolve(null);
+    });
+  }
+
+  // A pack of sentences in one request (DL.exportBatches); when the answer
+  // does not split into one line per sentence, each is asked on its own.
+  async function dualTranslatePack(L, idx, run) {
+    const lines = DL.splitBatch(
+      await gtxAsk(L, idx.map((g) => DL.oneLine(L.groups[g].text)).join("\n")), idx.length);
+    let failed = 0;
+    for (let k = 0; k < idx.length; k++) {
+      if (run.cancel) break;
+      const t = lines ? lines[k] : await gtxAsk(L, L.groups[idx[k]].text);
+      if (t !== null) { L.trans.set(idx[k], t); L.failedAt.delete(idx[k]); } else failed++;
+      run.done++;
+    }
+    return failed;
+  }
+
+  async function exportDualSrt(variant) {
+    const v = (variant === "orig" || variant === "trans") ? variant : "bi";
+    if (!dual || dual.vid !== currentVideoId) return { ok: false, reason: "nocues" };
+    const which = v === "bi" ? DUAL_WHICH : [v === "orig" ? "primary" : "secondary"];
+    const epoch = dualEpoch;
+    const jobs = [];               // [line, sentence indexes of one pack]
+    let total = 0;
+    for (const w of which) {
+      const L = dual.lines[w];
+      if (!L || L.mode !== "gtx") continue;
+      const todo = [];
+      L.groups.forEach((g, i) => { if (g.text && !L.trans.has(i)) todo.push(i); });
+      total += todo.length;
+      for (const pack of DL.exportBatches(todo.map((i) => L.groups[i].text))) {
+        jobs.push([L, pack.map((k) => todo[k])]);
+      }
+    }
+    const run = { total, done: 0, cancel: false, waitUntil: 0 };
+    exportRun = run;
+    exportLast = null;
+    let untranslated = 0;
+    let result;
+    try {
+      for (const [L, pack] of jobs) {
+        if (run.cancel || exportRun !== run) return (result = { ok: false, reason: "cancelled" });
+        if (epoch !== dualEpoch) return (result = { ok: false, reason: "nocues" });   // the video changed
+        untranslated += await dualTranslatePack(L, pack, run);
+        if (menuNotice) menuNotice.textContent = tsub("exportProgress",
+          [String(run.done), String(run.total)], "Translating… " + run.done + "/" + run.total);
+      }
+      if (run.cancel) return (result = { ok: false, reason: "cancelled" });
+      const one = DL.lineEntries(dual.lines.primary);
+      const two = DL.lineEntries(dual.lines.secondary);
+      const cues = v === "bi" ? DL.pairForSrt(one, two)
+        : v === "orig" ? one.map((e) => ({ start: e.start, end: e.end, text: e.text }))
+        : two.map((e) => ({ start: e.start, end: e.end, trans: e.text }));
+      const built = buildSrt(cues, v);
+      if (!built.count) return (result = { ok: false, reason: "nocues" });
+      const tag = v === "bi" ? dual.targets.primary + "+" + dual.targets.secondary
+        : dual.targets[which[0]];
+      result = triggerDownload(built.text, srtFilename(v, tag))
+        ? { ok: true, count: built.count, variant: v, untranslated }
+        : { ok: false, reason: "nocues" };
+      return result;
+    } finally {
+      if (exportRun === run) { exportRun = null; exportLast = result || null; }
+    }
+  }
+
+  // The ▾ menu's download: both lines, with the progress over the player.
+  let menuNotice = null;
+  async function exportDualFromMenu() {
+    if (exportRun) return;                        // one download at a time
+    menuNotice = playerNotice(ct("exportWorking", "正在生成…"), 0);
+    let r;
+    try { r = await exportDualSrt("bi"); } finally { dropNotice(menuNotice); menuNotice = null; }
+    if (r.ok) {
+      let msg = ct("exportDone", "已下载字幕") + " (" + r.count + ")";
+      if (r.untranslated) msg += " · " + tsub("exportUntranslated", [String(r.untranslated)],
+        r.untranslated + " sentences not translated");
+      playerNotice(msg);
+    } else if (r.reason !== "cancelled") {
+      playerNotice(ct("exportNoCues", "No subtitles to download yet."));
+    }
+  }
+
+  // A notice over the player; ms = 0 keeps it until dropNotice.
+  function playerNotice(text, ms) {
+    const player = getPlayer();
+    if (!player) return null;
+    const el = document.createElement("div");
+    el.className = "ytds-toast";
+    el.setAttribute("role", "status");
+    el.textContent = text;
+    player.appendChild(el);
+    requestAnimationFrame(() => el.classList.add("ytds-toast-show"));
+    if (ms !== 0) setTimeout(() => dropNotice(el), ms || 5000);
+    return el;
+  }
+
+  function dropNotice(el) {
+    if (!el) return;
+    el.classList.remove("ytds-toast-show");
+    setTimeout(() => { try { el.remove(); } catch (_e) { /* ignore */ } }, 400);
   }
 
   // ---- one-shot in-player notice (auto-dub caption mismatch) ---------------

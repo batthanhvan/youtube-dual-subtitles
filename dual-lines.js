@@ -143,8 +143,97 @@
     return failedAtMs === undefined || nowMs - failedAtMs >= RETRY_WAIT_MS;
   }
 
+  // ---- SRT export (docs/diagrams/export-srt.puml) ----
+
+  /**
+   * A line as SRT entries. A Google-translated line gives one entry per
+   * sentence, empty where the sentence has no translation.
+   * @param {object|null} L a prepared line; gtx lines carry groups and trans
+   * @returns {{start:number,end:number,text:string}[]}
+   */
+  function lineEntries(L) {
+    if (!L) return [];
+    if (L.mode !== "gtx") {
+      return L.cues.map((c) => ({ start: c.start, end: c.end, text: String(c.text || "").trim() }));
+    }
+    return (L.groups || []).map((g, i) => ({ start: g.start, end: g.end,
+      text: String((L.trans && L.trans.get(i)) || "").trim() }));
+  }
+
+  /**
+   * Pairs line 1 and line 2 for one SRT file. The line with fewer entries
+   * sets the timing; each entry of the other joins the entry its middle falls
+   * in (or the nearest one), so no text is lost or written twice.
+   * @param {{start:number,end:number,text:string}[]} one line 1
+   * @param {{start:number,end:number,text:string}[]} two line 2
+   * @returns {{start:number,end:number,text:string,trans:string}[]} text = line 1, trans = line 2
+   */
+  function pairForSrt(one, two) {
+    const oneIsBase = two.length === 0 || (one.length > 0 && one.length <= two.length);
+    const base = oneIsBase ? one : two;
+    const rest = oneIsBase ? two : one;
+    const joined = base.map(() => []);
+    for (const e of rest) {
+      if (!e.text) continue;
+      const mid = (e.start + e.end) / 2;
+      let best = -1, bestGap = Infinity;
+      for (let i = 0; i < base.length; i++) {
+        const b = base[i];
+        const gap = mid < b.start ? b.start - mid : mid >= b.end ? mid - b.end : 0;
+        if (gap < bestGap) { bestGap = gap; best = i; }
+        if (gap === 0) break;
+      }
+      if (best >= 0) joined[best].push(e.text);
+    }
+    return base.map((b, i) => {
+      const other = joined[i].join(" ");
+      return { start: b.start, end: b.end,
+        text: oneIsBase ? b.text : other, trans: oneIsBase ? other : b.text };
+    });
+  }
+
+  const BATCH_MAX = 20;          // sentences per Google request when exporting
+  const BATCH_MAX_CHARS = 1500;  // keeps the GET address short
+
+  /**
+   * Splits sentences into packs for one Google request each, one sentence
+   * per line. The worker sends one request per 1.2 s, so one request per
+   * sentence would take minutes for a long video.
+   * @param {string[]} texts
+   * @returns {number[][]} indexes into texts
+   */
+  function exportBatches(texts) {
+    const out = [];
+    let cur = [], chars = 0;
+    texts.forEach((t, i) => {
+      const n = oneLine(t).length + 1;
+      if (cur.length && (cur.length >= BATCH_MAX || chars + n > BATCH_MAX_CHARS)) {
+        out.push(cur); cur = []; chars = 0;
+      }
+      cur.push(i); chars += n;
+    });
+    if (cur.length) out.push(cur);
+    return out;
+  }
+
+  /** A sentence on one line, so a pack can be split back by line. */
+  function oneLine(t) { return String(t || "").replace(/\s*\n\s*/g, " ").trim(); }
+
+  /**
+   * The translations of a pack, or null when Google did not give back one
+   * line per sentence (then each sentence is asked on its own).
+   * @param {string} translated
+   * @param {number} n sentences in the pack
+   * @returns {string[]|null}
+   */
+  function splitBatch(translated, n) {
+    const lines = String(translated || "").split("\n").map((l) => l.trim());
+    return lines.length === n && lines.every(Boolean) ? lines : null;
+  }
+
   const api = { prepareLine, activeIndex, withEnds, gtxSourceCode,
-    pendingText, lookaheadGroups, retryReady };
+    pendingText, lookaheadGroups, retryReady, lineEntries, pairForSrt,
+    exportBatches, oneLine, splitBatch };
   root.YTDS_dualLines = api;
   if (typeof module === "object" && module.exports) module.exports = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

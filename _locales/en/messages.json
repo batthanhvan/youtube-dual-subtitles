@@ -255,13 +255,13 @@
     "message": "Content"
   },
   "exportBi": {
-    "message": "Bilingual"
+    "message": "Both lines"
   },
   "exportOrig": {
-    "message": "Original"
+    "message": "Line 1"
   },
   "exportTrans": {
-    "message": "Translation"
+    "message": "Line 2"
   },
   "exportSrt": {
     "message": "Download SRT"
@@ -279,7 +279,7 @@
     "message": "YouTube is rate-limiting whole-track translation right now — try again in a minute. Switch Engine to Your own key and the export card offers a tick that goes around it."
   },
   "exportNoCues": {
-    "message": "No downloadable subtitles — play a few seconds so captions load, then try again."
+    "message": "No subtitles to download yet — play a few seconds so they load, then try again."
   },
   "exportNotYoutube": {
     "message": "Open a YouTube video page to export."
@@ -1335,5 +1335,13 @@
   },
   "swapLines": {
     "message": "Swap the two languages"
+  },
+  "exportUntranslated": {
+    "message": "$N$ sentence(s) could not be translated and are empty",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
   }
 }

@@ -13,7 +13,7 @@ The extension has **no account, no analytics, no tracking, no ads and no server 
 | What | Sent to | When |
 |---|---|---|
 | Requests for the captions of the video you are watching, and for YouTube's translation of them | **YouTube** (`www.youtube.com/api/timedtext`), the same service the YouTube player already talks to | While a video with captions plays and the extension is on |
-| Sentences of those captions, with their language and the language to translate into | **Google Translate** (`translate.googleapis.com`) | Only when YouTube cannot translate a line itself (for example it answers "too many requests") |
+| Sentences of those captions, with their language and the language to translate into | **Google Translate** (`translate.googleapis.com`) | Only when YouTube cannot translate a line itself (for example it answers "too many requests"). Then, if you press **Download SRT**, all sentences of that line not yet translated are sent, about 20 per request |
 
 Nothing else leaves your browser. The caption text is used only to show the two subtitle lines, and is not stored or sent anywhere else. Google handles these requests under its own policy: https://policies.google.com/privacy
 
@@ -23,6 +23,7 @@ The extension uses **no AI service** and **no API key**.
 
 ## What is stored in your browser
 
+- **Downloaded SRT files** are made in the page and saved by Chrome to your downloads folder; nothing is uploaded.
 - **Your settings** (the two languages, on/off, position, fonts, colours, sizes) in `chrome.storage.sync`. Chrome may sync them between your own devices through your Chrome account; they never go to the developer.
 - **Small local notes** in `chrome.storage.local`, on this computer only: how many times a first-use hint was shown, your list of chosen fonts, which fonts can draw which language, and the caption languages of the last few videos (so the font settings can start on them).
 - **A font file you import** (settings page) is copied into the extension's own storage (IndexedDB) on this computer, used only to draw subtitles, and deleted when you remove it there.
@@ -45,7 +46,7 @@ The extension does not ask for your tabs, your browsing history or any other web
 
 ## Diagnostic info
 
-The **"Copy diagnostic info"** button copies a short technical report (settings, extension version, the video id of open YouTube tabs) to your **clipboard**. Nothing is sent; you decide whether to paste it anywhere.
+The **"Copy diagnostic info"** button copies a short technical report (settings, extension version, browser version, the video id of open YouTube tabs) to your **clipboard**. Nothing is sent; you decide whether to paste it anywhere.
 
 ---
 

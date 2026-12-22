@@ -1,0 +1,59 @@
+@startuml export-srt
+' SRT of the two lines (content.js exportDualSrt, dual-lines.js). New in blue
+' (// YTDS-DUAL:); buildSrt, srtFilename and triggerDownload are upstream's.
+title Download the two lines as SRT
+
+actor Viewer as U
+participant "popup.js\nExport card" as PP
+participant "▾ menu" as M #E3F2FD
+box "content.js (YouTube tab)" #F5F5F5
+  participant "exportDualSrt()" as X #E3F2FD
+  participant "dual-lines.js" as DL #E3F2FD
+  participant "buildSrt / triggerDownload\n(upstream)" as B
+end box
+participant "background.js\n(gtx)" as BG
+
+alt popup
+  U -> PP : choose Both lines / Line 1 / Line 2,\nDownload SRT
+  PP -> X : exportSrt {variant}
+  loop every 700 ms while it runs
+    PP -> X : exportStatus
+    X --> PP : done / total
+  end
+else <color:blue>▾ menu (both lines)</color>
+  U -> M : Download SRT
+  M -> X : variant = "bi"
+end
+
+group <color:blue>Google-translated line: sentences not yet translated</color>
+  X -> DL : exportBatches: packs of ≤ 20 sentences, ≤ 1500 characters
+  loop each pack (stops on cancel or video change)
+    X -> BG : translate {one sentence per line, sl, tl}
+    note right of BG : the worker sends\none request per 1.2 s
+    BG --> X : translation
+    alt splitBatch: one line back per sentence
+      X -> X : keep each line
+    else line count differs, or failed
+      X -> BG : each sentence of the pack on its own
+      BG --> X : translation, or a failure\n(the sentence stays empty and is counted)
+    end
+    X -> M : progress "Translating… done/total"\n(menu download)
+  end
+end
+
+X -> DL : lineEntries(line 1), lineEntries(line 2)
+note right of DL
+  as is / YouTube translation: one entry per cue
+  Google: one entry per sentence
+end note
+X -> DL : pairForSrt (both lines only)
+note right of DL
+  the line with fewer entries sets the timing;
+  each entry of the other joins the entry its
+  middle falls in (or the nearest)
+end note
+X -> B : buildSrt (line order from the "order" setting),\nfile "<title> [<id>].en+vi.srt"
+B -> U : file download
+X --> PP : ok, count, untranslated
+M -> U : notice over the player (count, sentences left empty)
+@enduml

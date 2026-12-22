@@ -3,7 +3,8 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { prepareLine, activeIndex, withEnds, gtxSourceCode,
-  pendingText, lookaheadGroups, retryReady } = require("../dual-lines.js");
+  pendingText, lookaheadGroups, retryReady, lineEntries, pairForSrt,
+  exportBatches, oneLine, splitBatch } = require("../dual-lines.js");
 
 const cue = (start, dur, text) => ({ start, dur, text, lastOff: start });
 const track = (languageCode, kind) => ({ languageCode, kind: kind || "manual", vssId: "." + languageCode });
@@ -119,4 +120,60 @@ test("retryReady: a failed sentence waits 10 s", () => {
   assert.equal(retryReady(undefined, 0), true);
   assert.equal(retryReady(5000, 14999), false);
   assert.equal(retryReady(5000, 15000), true);
+});
+
+// ---- SRT export ----
+
+const e = (start, end, text) => ({ start, end, text });
+
+test("lineEntries: as-is cues, and one entry per Google-translated sentence", () => {
+  assert.deepEqual(lineEntries({ mode: "as-is", cues: [{ start: 0, end: 900, text: " Hi " }] }),
+    [e(0, 900, "Hi")]);
+  const gtx = { mode: "gtx", groups: [{ start: 0, end: 2000, text: "a b" }, { start: 2000, end: 3000, text: "c" }],
+    trans: new Map([[0, "Xin chào"]]) };
+  assert.deepEqual(lineEntries(gtx), [e(0, 2000, "Xin chào"), e(2000, 3000, "")]);
+  assert.deepEqual(lineEntries(null), []);
+});
+
+test("pairForSrt: same timing pairs one to one", () => {
+  const out = pairForSrt([e(0, 1000, "Hello"), e(1000, 2000, "Bye")],
+    [e(0, 1000, "Xin chào"), e(1000, 2000, "Tạm biệt")]);
+  assert.deepEqual(out, [
+    { start: 0, end: 1000, text: "Hello", trans: "Xin chào" },
+    { start: 1000, end: 2000, text: "Bye", trans: "Tạm biệt" }]);
+});
+
+test("pairForSrt: a sentence over three fragments keeps the sentence's timing", () => {
+  // line 1 = ASR fragments as is, line 2 = one Google-translated sentence
+  const out = pairForSrt([e(0, 500, "so"), e(500, 1200, "today we"), e(1200, 2000, "cook")],
+    [e(0, 2000, "Hôm nay ta nấu ăn")]);
+  assert.deepEqual(out, [{ start: 0, end: 2000, text: "so today we cook", trans: "Hôm nay ta nấu ăn" }]);
+});
+
+test("pairForSrt: an entry in a gap joins the nearest; nothing is lost or repeated", () => {
+  const out = pairForSrt([e(0, 1000, "A"), e(5000, 6000, "B")],
+    [e(0, 1000, "a"), e(1200, 1400, "x"), e(5000, 6000, "b")]);
+  assert.deepEqual(out.map((o) => o.trans), ["a x", "b"]);
+});
+
+test("pairForSrt: one line empty still gives the other line", () => {
+  assert.deepEqual(pairForSrt([], [e(0, 1000, "Chào")]), [{ start: 0, end: 1000, text: "", trans: "Chào" }]);
+  assert.deepEqual(pairForSrt([e(0, 1000, "Hi")], []), [{ start: 0, end: 1000, text: "Hi", trans: "" }]);
+});
+
+test("exportBatches: at most 20 sentences and 1500 characters per request", () => {
+  const packs = exportBatches(Array.from({ length: 45 }, (_, i) => "s" + i));
+  assert.deepEqual(packs.map((p) => p.length), [20, 20, 5]);
+  assert.deepEqual(packs[2], [40, 41, 42, 43, 44]);
+  const long = exportBatches(["x".repeat(1000), "y".repeat(600), "z"]);
+  assert.deepEqual(long, [[0], [1, 2]]);
+  assert.deepEqual(exportBatches([]), []);
+});
+
+test("oneLine / splitBatch: one line per sentence, or null to ask one by one", () => {
+  assert.equal(oneLine(" a\n b "), "a b");
+  assert.deepEqual(splitBatch("Một\nHai", 2), ["Một", "Hai"]);
+  assert.equal(splitBatch("Một Hai", 2), null);
+  assert.equal(splitBatch("Một\n\nHai", 2), null);
+  assert.equal(splitBatch(null, 1), null);
 });

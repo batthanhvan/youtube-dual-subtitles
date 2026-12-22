@@ -2293,6 +2293,11 @@ async function runExport(useByo) {
       let msg = t("exportDone", "已下载字幕") + " (" + (resp.count || 0) + ")";
       // A partial fall back to YouTube's lines changes what is in the file, so
       // it is reported rather than quietly accepted.
+      // YTDS-DUAL: sentences Google could not translate stay empty in the file.
+      if (resp.untranslated) {
+        msg += " · " + tsub("exportUntranslated", [String(resp.untranslated)],
+          resp.untranslated + " sentences not translated");
+      }
       if (resp.failedChunks) {
         msg += " · " + tsub("exportPartial", [String(resp.failedChunks)],
           resp.failedChunks + " 段回落到 YouTube 译文");

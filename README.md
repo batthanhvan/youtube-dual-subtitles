@@ -14,7 +14,11 @@ A Chrome extension that shows **two subtitle lines on YouTube**, each in a langu
 - **Popup** (the extension's toolbar icon): pick the language of line 1 and line 2; the ⇄ button
   swaps them. Changes apply to the video at once. Style, size, colours and position are there too.
 - **Player button** (next to YouTube's settings): turns the subtitles on or off; its ▾ menu has
-  "Select text", "Reset position" and "Settings". "Reset position" is in the popup too.
+  "Select text", "Download SRT", "Reset position" and "Settings". "Download SRT" and
+  "Reset position" are in the popup too.
+- **Download SRT**: saves the subtitles of the video as an `.srt` file: both lines, or only
+  line 1 or line 2 (the popup lets you choose). Sentences that need Google Translate are
+  translated first, about 20 per request.
 - **Keyboard shortcuts**: "Subtitles on or off" and "Show or hide line 2". They have no keys by
   default; set them at `chrome://extensions/shortcuts`.
 

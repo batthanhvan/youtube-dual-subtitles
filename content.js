@@ -2126,8 +2126,17 @@
   let dualTimer = null;
   let dualEpoch = 0;        // bumped per dualcues and teardown; drops late replies
 
+  // A seek or play redraws at once instead of waiting up to 120 ms for the
+  // next tick. Media events do not bubble, so listen in the capture phase on
+  // the document: that also covers a <video> the player swaps in.
+  const DUAL_NOW_EVENTS = ["seeking", "play"];
+  function onDualMediaEvent(e) {
+    if (e.target === getVideo()) dualTick();
+  }
+
   function stopDualLoop() {
     if (dualTimer) { clearInterval(dualTimer); dualTimer = null; }
+    for (const t of DUAL_NOW_EVENTS) document.removeEventListener(t, onDualMediaEvent, true);
   }
 
   function dualShow(which, text) {
@@ -2166,6 +2175,7 @@
     paintLineLangs();
     ensureOverlay();
     dualTimer = setInterval(dualTick, 120);
+    for (const t of DUAL_NOW_EVENTS) document.addEventListener(t, onDualMediaEvent, true);
     dualTick();
   }
 

@@ -39,6 +39,11 @@ end
 D -> C : a 429 on a line's tlang -> upstream's\nrate-limit gate (next produce asks for gtx)
 D -> O : lang attribute of each line = its language
 
+note over D, O #E3F2FD
+  <color:blue>Also on the video's "seeking" and "play" events (capture listener</color>
+  <color:blue>on the document): dualTick runs at once, not up to 120 ms later.</color>
+  <color:blue>Removed with the loop (stopDualLoop).</color>
+end note
 loop every 120 ms (dualTick)
   alt an ad is showing
     D -> O : both lines empty

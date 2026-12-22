@@ -515,6 +515,9 @@
         scheduleTlangReproduce(normKey(src), tlangStatus);
       }
       checkTrackMismatch(vid, src);
+      // YTDS-DUAL: not awaited, so the produce lock is not held during its
+      // downloads; produceDual discards its own stale results.
+      produceDual(vid, src, myNonce);
     } catch (_e) {
       // could not fetch/parse — let content.js fall back to scraping, but only
       // if we are still on the same video the fetch was started for.
@@ -570,6 +573,120 @@
     } catch (_e) {
       post("exportdata", { ok: false, exportId });
     }
+  }
+
+  // ---- YTDS-DUAL: two independent lines ------------------------------------
+  // Upstream (above) uses the one track the player selected. Here each line
+  // gets its own source from language-resolver.js; each distinct track is
+  // fetched once, plus YouTube's translation (tlang) where a line needs one.
+  // Posted as "dualcues" next to upstream's "cues"; content.js draws from it
+  // in roadmap step 3. Flow: docs/diagrams/dual-fetch-sequence.puml.
+  //
+  // URLs fetched for the lines of the current video.
+  const dualUrls = new Set();
+  // Bumped by each produce and video change; an older produce drops its result.
+  let dualSeq = 0;
+  // Inputs of the last error-free produce. Upstream re-produces when the
+  // player loads another track or retries tlang; skip if these are unchanged.
+  let lastDualKey = "";
+
+  function trackSummary(t) {
+    return {
+      languageCode: t.languageCode,
+      kind: t.kind,
+      vssId: t.vssId,
+      name: t.name,
+      isTranslatable: t.isTranslatable
+    };
+  }
+
+  async function produceDual(vid, src, nonce) {
+    const R = window.YTDS_resolver;
+    const D = window.YTDS_dualSources;
+    if (!R || !D || !cfg) return;
+    const seq = ++dualSeq;
+    // Read once: the settings may change while the fetches run.
+    const primary = cfg.primary;
+    const secondary = cfg.secondary;
+    const mode = cfg.mode;
+    const stale = () => seq !== dualSeq || vid !== currentVideoId;
+    try {
+      const pr = playerResponseFor(vid);
+      const r = pr && pr.captions && pr.captions.playerCaptionsTracklistRenderer;
+      const tracks = r && Array.isArray(r.captionTracks) ? r.captionTracks : [];
+      const plan = R.resolveDualTracks(tracks, {
+        primary, secondary, spokenLang: R.spokenLanguageOf(tracks, r)
+      });
+      if (!plan) {
+        post("dualcues", { primary: null, secondary: null, nonce });
+        console.info("[YTDS-DUAL] " + vid + ": no caption tracks, nothing to show");
+        return;
+      }
+      const key = [vid, nonce, primary, secondary, mode,
+        plan.primary.track.vssId, plan.secondary.track.vssId].join("|");
+      if (key === lastDualKey) return;
+      const jobs = D.fetchJobs(plan, src, { mode });
+
+      // One request per URL (both lines may use the same track).
+      const memo = new Map();
+      const get = (url, retry429) => {
+        if (!memo.has(url)) {
+          dualUrls.add(url);
+          memo.set(url, fetchJson3Retry(url, vid, retry429).then(parseJson3));
+        }
+        return memo.get(url);
+      };
+      const line = async (which) => {
+        const L = plan[which];
+        const J = jobs[which];
+        const out = {
+          target: L.target,
+          translate: L.translate,
+          via: L.via,
+          track: trackSummary(L.track),
+          cues: null,           // the source track's cues
+          tcues: null,          // YouTube's translation, when one was asked for
+          aligned: null,        // tcues pair with cues event by event
+          status: 0,            // HTTP status when the source fetch failed
+          tlangStatus: 0        // HTTP status when the translation fetch failed
+        };
+        try {
+          out.cues = await get(J.orig, true);
+        } catch (err) {
+          out.status = (err && err.status) || -1;
+          return out;
+        }
+        if (J.tlang) {
+          try {
+            out.tcues = await get(J.tlang, false);
+            out.aligned = out.tcues.length === out.cues.length;
+          } catch (err) {
+            out.tlangStatus = (err && err.status) || -1;
+          }
+        }
+        return out;
+      };
+      const [p1, p2] = await Promise.all([line("primary"), line("secondary")]);
+      if (stale()) return;
+      post("dualcues", { primary: p1, secondary: p2, nonce });
+      // After a failure, let the next produce try again.
+      const clean = (l) => !l.status && !l.tlangStatus;
+      if (clean(p1) && clean(p2)) lastDualKey = key;
+
+      // Log the plan and cue counts of each line (roadmap step 2 check).
+      const show = (l) => {
+        const src2 = l.track.languageCode + (l.track.kind === "asr" ? " (asr)" : "");
+        const what = l.translate ? src2 + " -> " + l.target : src2;
+        const how = !l.translate ? "" :
+          l.tcues ? ", tlang " + l.tcues.length + (l.aligned ? " aligned" : " NOT aligned") :
+          l.tlangStatus ? ", tlang failed (" + l.tlangStatus + ") -> needs Google" :
+          ", no tlang -> needs Google";
+        const got = l.cues ? l.cues.length + " cues" : "source failed (" + l.status + ")";
+        return what + " [" + l.via + "]: " + got + how;
+      };
+      console.info("[YTDS-DUAL] " + vid + "\n  line 1 (" + primary + "): " + show(p1) +
+        "\n  line 2 (" + secondary + "): " + show(p2));
+    } catch (_e) { /* never throw */ }
   }
 
   // ---- auto-dub caption mismatch (checked once per video) ------------------
@@ -646,6 +763,11 @@
     try {
       if (!isTimedtext(url)) return;
       if (selfUrls.has(url)) return;         // this exact request is ours
+      // YTDS-DUAL: so are the tracks fetched for the two lines. selfUrls
+      // forgets a URL 5 s after its headers; Resource Timing reports it after
+      // the body, which for a large track can be later and would look like
+      // the player switching track.
+      if (dualUrls.has(url)) return;
       // Only this page's video. A preview player hovered on the home page, or
       // another player on the page, fetches its own track through the same
       // hook; letting it replace the source made exports fail and language
@@ -769,6 +891,9 @@
         sourceKey = "";
         producedForUrl = "";
         clearNocuesTimer();
+        dualSeq++;                // YTDS-DUAL: cancel a dual produce in flight
+        dualUrls.clear();
+        lastDualKey = "";
         // The latch itself is keyed by track, so the next video gets its own
         // second chance without resetting anything; this just stops a pending
         // timer from waking up for a video nobody is watching.
@@ -1186,7 +1311,11 @@
         cfg = {
           targetLang: d.targetLang,
           // "auto" | "tlang" | "gtx" — anything unrecognized lands on auto.
-          mode: (d.mode === "tlang" || d.mode === "gtx") ? d.mode : "auto"
+          mode: (d.mode === "tlang" || d.mode === "gtx") ? d.mode : "auto",
+          // YTDS-DUAL: the two line languages; "en"/"vi" until content.js
+          // sends them (roadmap step 4).
+          primary: typeof d.primaryLanguage === "string" && d.primaryLanguage ? d.primaryLanguage : "en",
+          secondary: typeof d.secondaryLanguage === "string" && d.secondaryLanguage ? d.secondaryLanguage : "vi"
         };
         // Adopt the content-supplied nonce so our posts correlate to THIS
         // sendConfig(); content.js drops any reply with an older nonce.

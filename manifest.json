@@ -50,6 +50,8 @@
         "https://www.youtube.com/*"
       ],
       "js": [
+        "language-resolver.js",
+        "dual-sources.js",
         "inject.js"
       ],
       "run_at": "document_start",

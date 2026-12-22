@@ -1,0 +1,118 @@
+"use strict";
+
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const { trackUrl, fetchJobs, tlangCode } = require("../dual-sources.js");
+const { resolveDualTracks } = require("../language-resolver.js");
+const { track, asr, VIDEO_ID } = require("./fixtures/caption-tracks.js");
+
+// A player request: the track's parameters plus the client's (names as seen
+// on youtube.com, 2026-12-22; values made up).
+function playerRequest(baseUrl) {
+  const u = new URL(baseUrl);
+  const extra = {
+    potc: "1",
+    pot: "FIXTUREPOTTOKEN",
+    fmt: "json3",
+    xorb: "2",
+    xobt: "3",
+    xovt: "3",
+    cbr: "Chrome",
+    cbrver: "156.0.0.0",
+    c: "WEB",
+    cver: "2.20261220.00.00",
+    cplayer: "UNIPLAYER",
+    cos: "Windows",
+    cosver: "10.0",
+    cplatform: "DESKTOP"
+  };
+  for (const [k, v] of Object.entries(extra)) u.searchParams.set(k, v);
+  return u.toString();
+}
+
+const params = (url) => Object.fromEntries(new URL(url).searchParams);
+
+test("trackUrl keeps the track's own signed parameters", () => {
+  const ja = track("ja");
+  const captured = playerRequest(asr("en").baseUrl);
+  const p = params(trackUrl(ja.baseUrl, captured));
+  const own = params(ja.baseUrl);
+  for (const k of Object.keys(own)) assert.equal(p[k], own[k], k);
+  assert.equal(p.v, VIDEO_ID);
+});
+
+test("trackUrl copies the player's client parameters, pot included", () => {
+  const captured = playerRequest(track("en").baseUrl);
+  const p = params(trackUrl(track("vi").baseUrl, captured));
+  for (const k of ["pot", "potc", "c", "cver", "cplayer", "xorb", "xobt", "xovt", "cbr", "cbrver", "cos", "cosver", "cplatform"]) {
+    assert.equal(p[k], params(captured)[k], k);
+  }
+  assert.equal(p.fmt, "json3");
+});
+
+test("trackUrl never borrows the captured track's identity", () => {
+  // Player loaded an ASR track; we want a manual one (no kind param).
+  const captured = playerRequest(asr("en").baseUrl) + "&name=Foo&tlang=fr";
+  const p = params(trackUrl(track("vi").baseUrl, captured));
+  assert.equal(p.lang, "vi");
+  assert.equal("kind" in p, false, "a manual track must not become ASR");
+  assert.equal("name" in p, false);
+  assert.equal("tlang" in p, false);
+  // Reverse case: an ASR track keeps kind=asr.
+  const q = params(trackUrl(asr("ja").baseUrl, playerRequest(track("en").baseUrl)));
+  assert.equal(q.kind, "asr");
+  assert.equal(q.lang, "ja");
+});
+
+test("trackUrl adds tlang, with YouTube's codes for Chinese", () => {
+  const captured = playerRequest(track("en").baseUrl);
+  assert.equal(params(trackUrl(track("ja").baseUrl, captured, "vi")).tlang, "vi");
+  assert.equal(params(trackUrl(track("en").baseUrl, captured, "zh-CN")).tlang, "zh-Hans");
+  assert.equal(params(trackUrl(track("en").baseUrl, captured, "zh-TW")).tlang, "zh-Hant");
+  assert.equal(tlangCode("en"), "en");
+});
+
+test("trackUrl without a baseUrl gives an empty string", () => {
+  assert.equal(trackUrl("", playerRequest(track("en").baseUrl)), "");
+});
+
+test("fetchJobs: EN-only video (T02) fetches EN once, asks tlang only for VI", () => {
+  const captured = playerRequest(track("en").baseUrl);
+  const plan = resolveDualTracks([track("en")], { primary: "en", secondary: "vi" });
+  const jobs = fetchJobs(plan, captured, { mode: "auto" });
+  assert.equal(jobs.primary.orig, jobs.secondary.orig, "same source URL, fetched once");
+  assert.equal(jobs.primary.tlang, "");
+  assert.equal(params(jobs.secondary.tlang).tlang, "vi");
+  assert.equal(params(jobs.secondary.tlang).lang, "en");
+});
+
+test("fetchJobs: EN + VI video (T01) fetches two tracks, no tlang", () => {
+  const captured = playerRequest(track("en").baseUrl);
+  const plan = resolveDualTracks([track("en"), track("vi")], { primary: "en", secondary: "vi" });
+  const jobs = fetchJobs(plan, captured);
+  assert.equal(params(jobs.primary.orig).lang, "en");
+  assert.equal(params(jobs.secondary.orig).lang, "vi");
+  assert.equal(jobs.primary.tlang + jobs.secondary.tlang, "");
+});
+
+test("fetchJobs: JA-only video (T04) translates JA directly into both languages", () => {
+  const captured = playerRequest(track("ja").baseUrl);
+  const plan = resolveDualTracks([track("ja")], { primary: "en", secondary: "vi" });
+  const jobs = fetchJobs(plan, captured);
+  assert.equal(params(jobs.primary.tlang).lang, "ja");
+  assert.equal(params(jobs.primary.tlang).tlang, "en");
+  assert.equal(params(jobs.secondary.tlang).lang, "ja");
+  assert.equal(params(jobs.secondary.tlang).tlang, "vi");
+});
+
+test("fetchJobs: no tlang in gtx mode or for an untranslatable track", () => {
+  const captured = playerRequest(track("ja").baseUrl);
+  const plan = resolveDualTracks([track("ja")], { primary: "en", secondary: "vi" });
+  const gtx = fetchJobs(plan, captured, { mode: "gtx" });
+  assert.equal(gtx.primary.tlang + gtx.secondary.tlang, "");
+  assert.notEqual(gtx.primary.orig, "");
+
+  const locked = resolveDualTracks([track("ja", { translatable: false })], { primary: "en", secondary: "vi" });
+  const jobs = fetchJobs(locked, captured);
+  assert.equal(jobs.primary.tlang + jobs.secondary.tlang, "");
+});

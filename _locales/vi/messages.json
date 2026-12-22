@@ -3,7 +3,7 @@
     "message": "Dual Subtitles for YouTube - Auto Translate"
   },
   "extDesc": {
-    "message": "Hai dòng phụ đề trên YouTube: tiếng Anh ở trên, tiếng Việt ở dưới. Ưu tiên phụ đề của YouTube, sau đó dịch bằng YouTube hoặc Google."
+    "message": "Hai dòng phụ đề trên YouTube bằng hai ngôn ngữ bạn chọn (mặc định Anh và Việt), lấy từ phụ đề YouTube hoặc bản dịch."
   },
   "headerSub": {
     "message": "YouTube™ · một lớp"
@@ -798,7 +798,7 @@
     "message": "Bật hoặc tắt đọc to"
   },
   "cmdToggleTransLine": {
-    "message": "Hiện hoặc ẩn dòng dịch"
+    "message": "Hiện hoặc ẩn dòng 2"
   },
   "optShortcutsLabel": {
     "message": "Phím tắt"

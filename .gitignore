@@ -6,3 +6,6 @@ desktop.ini
 
 # Personal, machine-local files (CLAUDE.local.md, notes, archives): never committed
 *.local.md
+
+# Built zips (npm run pack)
+dist/

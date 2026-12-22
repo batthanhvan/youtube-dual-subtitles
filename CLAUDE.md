@@ -316,7 +316,7 @@ Requirements: Node.js ≥ 22 (tests only), Chrome ≥ 111 (`"world": "MAIN"` con
 npm test
 ```
 
-`npm test` runs `node --test "tests/**/*.test.js"`. There is no build step and no runtime dependency. To see which source each line uses, run `localStorage.ytdsDebug = "1"` in the console of a youtube.com tab and reload: `inject.js` then logs a `[YTDS-DUAL]` line per video. To try the extension: `chrome://extensions` → Developer mode → **Load unpacked** → choose this folder.
+`npm test` runs `node --test "tests/**/*.test.js"`. There is no build step and no runtime dependency. `npm run pack` (`scripts/pack.js`) zips the committed files the extension needs into `dist/` (refuses while they have uncommitted edits); `tests/package.test.js` checks the manifest's permissions and what the zip ships. To see which source each line uses, run `localStorage.ytdsDebug = "1"` in the console of a youtube.com tab and reload: `inject.js` then logs a `[YTDS-DUAL]` line per video. To try the extension: `chrome://extensions` → Developer mode → **Load unpacked** → choose this folder.
 
 Upstream is available as a git remote for merging fixes:
 
@@ -370,6 +370,7 @@ Do not request new permissions without asking the maintainer.
   | `docs/diagrams/dual-fetch-sequence.puml` | how `inject.js` fetches the lines' source next to upstream's single track, and plans again when the audio changes | step 2, changed in steps 3, 4 and 5a |
   | `docs/diagrams/dual-render-sequence.puml` | how `content.js` draws each line on its own timing, gtx with `sl` in `background.js` | step 3, changed after step 5 |
   | `docs/diagrams/line-languages.puml` | how the popup's two pickers set the pair and the video picks it up | step 4 |
+| `docs/diagrams/pack.puml` | how `npm run pack` builds the zip | step 6 |
 - Write resolver tests before resolver code. `captionTracks` fixtures must look like YouTube's (`vssId`, `kind`, `isTranslatable`, `baseUrl`); they are hand-written, never copied from GPL/AGPL projects.
 - Do not guess YouTube's behaviour. Verify a new fact (reference code or a real video) and add it to section 3 with a source.
 - Before calling a feature done: `npm test`, load unpacked, try it on real YouTube, and say which cases of 1.4 were tried for real and which were not.
@@ -405,7 +406,7 @@ flowchart TD
 | 4 | Lock engine `auto`, force TTS off, add `primaryLanguage`/`secondaryLanguage` with the two pickers in the popup, drop `targetLang` (1.6); every **category A** item of 1.8 | `content.js`, `popup.*`, `options.*`, `background.js`, `manifest.json`, `_locales/` | No path to AI, TTS or upstream's site in the UI; no `optional_host_permissions` |
 | 5 | Manual tests: T01–T16 (record a sample video ID per case in `tests/manual-videos.md`), seek, speed, SPA, Shorts, fullscreen, ads, 429, offline | — | A report per case: pass / fail / not tried. Failures go back to step 2 or 3 |
 | 5a | Both lines from one source track (1.1, decided after step 5): resolver, `inject.js` fetches one track, tests for T01, T08, T11, T14; on dubbed videos only the ASR of the audio being played counts (T17–T19), and the plan is made again when that audio changes | `language-resolver.js`, `inject.js`, `dual-sources.js`, `tests/` | `npm test` passes; T01, T08, T11, T14 and a dubbed video pass on real YouTube |
-| 6 | `npm test`; zip; README (usage, privacy); rewrite `PRIVACY.md` (still upstream's); check `THIRD_PARTY_NOTICES.md` | `README.md`, `PRIVACY.md` | A zip; complete notices |
+| 6 | `npm test`; zip (`npm run pack`); README (usage, privacy); rewrite `PRIVACY.md`; check `THIRD_PARTY_NOTICES.md`; remove upstream's issue templates | `README.md`, `PRIVACY.md`, `scripts/pack.js`, `tests/package.test.js` | A zip; complete notices |
 | 7 (after v1) | Remove category C and dead code (`providers.js`, `provider-icons.js`, `tts*`, `sum*`, BYO, extra locales); SRT export for two lines; source tooltip on the button (uses `via`); consider removing popup/options for a single player button — **if the popup goes, the font size control and the two language pickers move to the ▾ menu**; font size that scales with the player and fullscreen (today fixed px; write it yourself, do not copy GPL code); new icons | many | As decided then |
 
 Steps 0, 4 and 6 touch licensing, branding and the manifest: re-check section 4 after them.

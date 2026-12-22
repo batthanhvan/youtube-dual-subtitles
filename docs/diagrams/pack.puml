@@ -1,0 +1,30 @@
+@startuml pack
+' scripts/pack.js (npm run pack). Added in step 6.
+title npm run pack: building the extension zip
+
+start
+:git ls-files (committed files only);
+:drop what the extension does not need:
+tests/, docs/, scripts/, .github/, .git*,
+package.json, CLAUDE.md, CONTRIBUTING.md
+(*.local.md are never committed);
+if (any of those files has uncommitted edits?) then (yes)
+  :stop with the list
+  "commit these first";
+  stop
+else (no)
+endif
+:sort by name;
+:deflate each file, fixed date 2026-01-01
+(the same commit gives the same zip);
+:write dist/dual-subtitles-for-youtube-auto-translate-<version>.zip
+(version from manifest.json);
+stop
+
+legend right
+  Checked by tests/package.test.js: manifest permissions,
+  every file the manifest names is shipped, license files in,
+  tests/docs/notes out, no fontSettings.set/clear,
+  store name and description lengths.
+endlegend
+@enduml

@@ -1,34 +1,52 @@
 # Dual Subtitles for YouTube - Auto Translate
 
-A Chrome extension (Manifest V3) that shows two subtitle lines on YouTube, whatever language
-the video is in: **English on top and Vietnamese below by default**. You can choose the language
-of each line.
+A Chrome extension that shows **two subtitle lines on YouTube**, each in a language you choose:
+**English on top and Vietnamese below by default**, whatever language the video is in.
 
-- Uses YouTube's own captions when they exist (manual first, then auto-generated).
-- Translates only the line that is missing: from the other target language if it exists,
-  otherwise directly from the video's caption language (never through a third language as a relay).
-- Translation order: YouTube's own auto-translate, then the free Google Translate endpoint.
-  No API key, no AI service.
+- Uses YouTube's own captions, and translates only what is missing.
+- Both lines come from **one** caption track, so they always change together.
+- Translation: YouTube's own auto-translate first, then the free Google Translate endpoint.
+  **No AI service, no API key, no account.**
 - Shows nothing when the video has no captions.
 
-> **Status: early development (v0.1.0). The features listed above are not implemented yet.**
->
-> So far only the name, the license files and the version number have changed. The extension
-> still behaves exactly like upstream `yt-dual-subs` v3.7.0:
->
-> - Line 1: the caption track the YouTube player has selected, in whatever language it is.
-> - Line 2: a translation of line 1 into **one** language, chosen in the popup (on install it
->   is guessed from the browser's language).
->
-> Example: on a Japanese video you currently get Japanese + your browser's language, not
-> the two languages you chose (English + Vietnamese by default).
+## Use
 
-## Install (development)
+- **Popup** (the extension's toolbar icon): pick the language of line 1 and line 2; the ⇄ button
+  swaps them. Changes apply to the video at once. Style, size, colours and position are there too.
+- **Player button** (next to YouTube's settings): turns the subtitles on or off; its ▾ menu has
+  "Select text" and "Settings".
+- **Keyboard shortcuts**: "Subtitles on or off" and "Show or hide line 2". They have no keys by
+  default; set them at `chrome://extensions/shortcuts`.
+- **Move the subtitles**: hover over the player, then drag the small six-dot grip that appears
+  above the subtitles' top-left corner. Double-click the grip to put them back in place.
+
+## Install
+
+Requires Chrome 111 or later. Not on the Chrome Web Store yet.
 
 1. Open `chrome://extensions` and turn on **Developer mode**.
-2. Click **Load unpacked** and choose this folder.
+2. Click **Load unpacked** and choose this folder (or a folder unpacked from the release zip).
 
-Requires Chrome 111 or later.
+## Privacy
+
+Caption requests go to YouTube; sentences go to Google Translate only when YouTube cannot translate
+them. Nothing goes to the developer. Details: [`PRIVACY.md`](PRIVACY.md).
+
+## Development
+
+Requires Node.js 22 or later (tests and packaging only; no dependencies, no build step).
+
+```powershell
+npm test
+```
+
+```powershell
+npm run pack
+```
+
+`npm run pack` writes `dist/dual-subtitles-for-youtube-auto-translate-<version>.zip` with the
+committed files the extension needs (no tests, docs or notes). How the code works and the rules
+for changing it: [`CLAUDE.md`](CLAUDE.md).
 
 ## License
 

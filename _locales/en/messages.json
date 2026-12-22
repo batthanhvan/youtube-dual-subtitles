@@ -3,7 +3,7 @@
     "message": "Dual Subtitles for YouTube - Auto Translate"
   },
   "extDesc": {
-    "message": "Two subtitle lines on YouTube: English on top, Vietnamese below. YouTube captions first, then YouTube or Google translation."
+    "message": "Two subtitle lines on YouTube in languages you choose (English and Vietnamese by default), from YouTube captions or translation."
   },
   "headerSub": {
     "message": "YouTube™ · single layer"
@@ -609,7 +609,7 @@
     "message": "Read aloud on or off"
   },
   "cmdToggleTransLine": {
-    "message": "Show or hide the translation line"
+    "message": "Show or hide line 2"
   },
   "optShortcutsLabel": {
     "message": "Keyboard shortcuts"

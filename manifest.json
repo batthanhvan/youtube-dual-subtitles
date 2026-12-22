@@ -64,6 +64,7 @@
       ],
       "js": [
         "fonts.js",
+        "dual-lines.js",
         "content.js"
       ],
       "css": [

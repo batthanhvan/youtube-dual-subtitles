@@ -1121,6 +1121,16 @@
 
   function paintLineLangs() {
     if (!origEl || !transEl) return;
+    // YTDS-DUAL: each line is in its own chosen language.
+    if (DUAL_LINES) {
+      const tags = dual ? dual.targets : {};
+      [[origEl, tags.primary], [transEl, tags.secondary]].forEach(([el, code]) => {
+        const v = langTag(code);
+        if (el.getAttribute("lang") === v) return;
+        if (v) el.setAttribute("lang", v); else el.removeAttribute("lang");
+      });
+      return;
+    }
     // Only write when it changes: this runs on every settings change and on
     // every track switch, and an attribute write invalidates style.
     const o = trackLang();
@@ -2071,6 +2081,7 @@
 
   function startCueLoop() {
     stopCueLoop();
+    if (DUAL_LINES) return;           // YTDS-DUAL: lines come from dualcues
     activeCueIdx = -1;
     activeGroupIdx = -1;
     clearPendingTimer();
@@ -2087,6 +2098,129 @@
   function stopCueLoop() {
     if (cueTimer) { clearInterval(cueTimer); cueTimer = null; }
     activeCueIdx = -1;
+  }
+
+  // ---- YTDS-DUAL: two independent lines ------------------------------------
+  // Drawn from inject.js's "dualcues": line 1 (primary) in the orig element,
+  // line 2 (secondary) in the trans element, each with its own cues and
+  // timing (CLAUDE.md 1.5). Upstream's single-track loop above stays off.
+  // Flow: docs/diagrams/dual-render-sequence.puml.
+  const DUAL_LINES = true;
+  const DL = self.YTDS_dualLines;
+  const DUAL_WHICH = ["primary", "secondary"];
+  let dual = null;          // { vid, targets, lines, shown }
+  let dualTimer = null;
+  let dualEpoch = 0;        // bumped per dualcues and teardown; drops late replies
+
+  function stopDualLoop() {
+    if (dualTimer) { clearInterval(dualTimer); dualTimer = null; }
+  }
+
+  function dualShow(which, text) {
+    if (!dual || dual.shown[which] === text) return;
+    dual.shown[which] = text;
+    if (which === "primary") setOriginal(text);
+    else setTranslation(text, text);
+  }
+
+  function onDualCues(d) {
+    if (d.videoId && d.videoId !== currentVideoId) return;
+    if (typeof d.nonce === "number" && d.nonce !== configNonce) return;
+    if (!DL) return;
+    stopDualLoop();
+    dualEpoch++;
+    dual = { vid: d.videoId || currentVideoId, targets: {}, lines: {},
+      shown: { primary: null, secondary: null } };
+    for (const which of DUAL_WHICH) {
+      const m = d[which];
+      dual.targets[which] = (m && m.target) || "";
+      const L = DL.prepareLine(m);
+      if (L && L.mode === "gtx") {
+        const built = computeSentenceGroups(L.cues);
+        L.groups = built.groups;
+        L.cueToGroup = built.cueToGroup;
+        L.trans = new Map();      // group index -> translated sentence
+        L.inflight = new Set();
+        L.lastGroup = -1;
+      }
+      dual.lines[which] = L;
+    }
+    dualNoteTlang(d);
+    paintLineLangs();
+    ensureOverlay();
+    dualTimer = setInterval(dualTick, 120);
+    dualTick();
+  }
+
+  // Same rate-limit gate as upstream's onCues: a 429 on a line's tlang makes
+  // the next produce ask for no tlang (injectMode -> "gtx").
+  function dualNoteTlang(d) {
+    const lines = DUAL_WHICH.map((w) => d[w]).filter(Boolean);
+    if (lines.some((l) => l.tlangStatus === 429)) {
+      tlangGated = true;
+      tlangGateEra++;
+      extCall(() => chrome.runtime.sendMessage({ type: "tlangLimited" }, () => {
+        if (chrome.runtime.lastError) { /* worker asleep: the flag still holds */ }
+      }));
+    } else if (tlangGated && lines.some((l) => l.tcues && l.tcues.length)) {
+      tlangGated = false;
+      extCall(() => chrome.runtime.sendMessage({ type: "tlangCleared" }, () => {
+        if (chrome.runtime.lastError) { /* ignore */ }
+      }));
+    }
+  }
+
+  function dualTick() {
+    if (!settings.enabled || !dual || dual.vid !== currentVideoId) return;
+    const video = getVideo();
+    if (!video) return;
+    // An ad is not this video: show nothing over it.
+    if (isAdShowing()) {
+      for (const which of DUAL_WHICH) dualShow(which, "");
+      return;
+    }
+    const t = video.currentTime * 1000;
+    for (const which of DUAL_WHICH) dualShow(which, dualTextAt(dual.lines[which], t));
+  }
+
+  function dualTextAt(L, t) {
+    if (!L) return "";
+    const i = DL.activeIndex(L.cues, t);
+    if (i < 0) return "";
+    if (L.mode !== "gtx") return L.cues[i].text;
+    const g = L.cueToGroup[i];
+    if (g !== L.lastGroup) {
+      L.lastGroup = g;
+      dualTranslate(L, g, true);
+      for (let k = g + 1; k <= g + PREFETCH_GROUPS; k++) dualTranslate(L, k, false);
+    }
+    // The sentence may still be on its way; the next tick paints it.
+    return L.trans.has(g) ? L.trans.get(g) : "…";
+  }
+
+  // Google translates one sentence group of a line from its source language
+  // into the line's language; the worker caches it per source and target.
+  function dualTranslate(L, g, urgent) {
+    if (!L.groups || g < 0 || g >= L.groups.length) return;
+    if (L.trans.has(g) || L.inflight.has(g)) return;
+    const text = L.groups[g].text;
+    if (!text) { L.trans.set(g, ""); return; }
+    L.inflight.add(g);
+    const epoch = dualEpoch;
+    const sent = extCall(() => chrome.runtime.sendMessage(
+      { type: "translate", text, targetLang: L.target, sourceLang: L.sourceLang, urgent: !!urgent },
+      (resp) => {
+        const failed = chrome.runtime.lastError;
+        if (epoch !== dualEpoch) return;
+        L.inflight.delete(g);
+        // On failure it is asked again when the sentence next comes up, not
+        // on the next tick (that would retry every 120 ms while offline).
+        if (!failed && resp && resp.ok && typeof resp.translated === "string") {
+          L.trans.set(g, resp.translated);
+        }
+      }
+    ));
+    if (!sent) L.inflight.delete(g);
   }
 
   // ---- read-aloud playback --------------------------------------------------
@@ -4592,6 +4726,9 @@
   }
 
   function startFallback() {
+    // YTDS-DUAL: scraping would show the player's language, which may be
+    // neither line's (CLAUDE.md 1.1).
+    if (DUAL_LINES) return;
     if (pollTimer) return;
     ensureOverlay();
     fallbackEmptyRun = 0;
@@ -5351,6 +5488,7 @@
       return;
     }
     if (d.type === "cues") onCues(d);
+    else if (d.type === "dualcues") onDualCues(d);     // YTDS-DUAL
     else if (d.type === "nocues") onNoCues(d);
     else if (d.type === "trackwarn") {
       if (!d.videoId || d.videoId === currentVideoId) showTrackWarn();
@@ -5439,6 +5577,9 @@
     transInflight.clear();
     cueEpoch++;                       // invalidate any in-flight gtx callbacks
     ttsStop();                        // a spoken line belongs to the video it came from
+    stopDualLoop();                   // YTDS-DUAL: the lines belong to this video
+    dual = null;
+    dualEpoch++;
   }
 
   function applyStateToDom() {

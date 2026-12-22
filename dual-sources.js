@@ -72,7 +72,23 @@
     return { primary: job(plan.primary), secondary: job(plan.secondary) };
   }
 
-  const api = { trackUrl, fetchJobs, tlangCode, TRACK_PARAMS };
+  /**
+   * True when two timedtext URLs ask for the same track of the same video
+   * (v, lang, kind, name); pot, client parameters and fmt do not matter.
+   * A translation (tlang) never counts as the track itself.
+   */
+  function sameTrack(a, b) {
+    try {
+      const x = new URL(a, "https://www.youtube.com").searchParams;
+      const y = new URL(b, "https://www.youtube.com").searchParams;
+      if (x.get("tlang") || y.get("tlang")) return false;
+      return ["v", "lang", "kind", "name"].every((k) => (x.get(k) || "") === (y.get(k) || ""));
+    } catch (_e) {
+      return false;
+    }
+  }
+
+  const api = { trackUrl, fetchJobs, tlangCode, sameTrack, TRACK_PARAMS };
   root.YTDS_dualSources = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

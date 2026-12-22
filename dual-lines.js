@@ -1,0 +1,90 @@
+// dual-lines.js — turns one line of inject.js's "dualcues" into what the
+// overlay draws, and finds the cue to show at a given time.
+//
+// Copyright (C) 2026 batthanhvan. Dual-licensed under GPLv3 or a commercial
+// license; see README.md. withEnds() and activeIndex() follow computeCueEnds()
+// and activeCueIdxAt() in Gythiro/yt-dual-subs @5657c8a content.js (MIT); see
+// THIRD_PARTY_NOTICES.md.
+//
+// Pure functions (no DOM, chrome.* or network). Used by content.js
+// (globalThis.YTDS_dualLines) and by the Node tests (module.exports).
+
+(function (root) {
+  "use strict";
+
+  // Shortest time a zero-length last cue stays up (upstream's value).
+  const ZERO_DUR_FLOOR_MS = 1000;
+
+  /**
+   * Start-sorted copy of a cue list, each cue with `end`. A cue without a
+   * duration lasts until the next one starts.
+   * @param {Array<{start:number, dur:number, text:string}>} list
+   */
+  function withEnds(list) {
+    const out = list.map((c) => Object.assign({}, c)).sort((a, b) => a.start - b.start);
+    for (let i = 0; i < out.length; i++) {
+      const c = out[i];
+      let end = c.start + (c.dur > 0 ? c.dur : 0);
+      if (!(c.dur > 0)) {
+        end = i + 1 < out.length ? out[i + 1].start : c.start + ZERO_DUR_FLOOR_MS;
+        if (end <= c.start) end = c.start + ZERO_DUR_FLOOR_MS;
+      }
+      c.end = end;
+    }
+    return out;
+  }
+
+  /**
+   * Index of the cue showing at time `t` (ms) in a withEnds() list, or -1.
+   * Overlapping cues (ASR) are allowed: an earlier, longer cue still counts.
+   */
+  function activeIndex(list, t) {
+    if (!list || !list.length) return -1;
+    let lo = 0, hi = list.length - 1, at = -1;
+    while (lo <= hi) {
+      const mid = (lo + hi) >> 1;
+      if (list[mid].start <= t) { at = mid; lo = mid + 1; } else hi = mid - 1;
+    }
+    for (let i = at; i >= 0 && at - i <= 8; i--) {
+      if (t < list[i].end) return i;
+    }
+    return -1;
+  }
+
+  /**
+   * Google's `sl` code for a YouTube track language; "" lets Google detect it.
+   * A bare "zh" does not say which script, so it is left to detection.
+   */
+  function gtxSourceCode(code) {
+    const c = String(code || "").trim();
+    if (!c) return "";
+    const lower = c.toLowerCase();
+    if (lower === "zh-hans" || lower === "zh-cn" || lower === "zh-sg") return "zh-CN";
+    if (lower === "zh-hant" || lower === "zh-tw" || lower === "zh-hk") return "zh-TW";
+    const base = lower.split("-")[0];
+    return base === "zh" ? "" : base;
+  }
+
+  /**
+   * What one line draws, from one side of a "dualcues" message.
+   *   "as-is": the track is already in the line's language;
+   *   "tlang": YouTube's translation, with its own timings;
+   *   "gtx":   source cues, translated by Google sentence by sentence.
+   * null when there is nothing to draw (no source, or its fetch failed).
+   */
+  function prepareLine(line) {
+    if (!line || !Array.isArray(line.cues) || !line.cues.length) return null;
+    const sourceLang = gtxSourceCode(line.track && line.track.languageCode);
+    const base = { target: line.target, via: line.via, sourceLang };
+    if (!line.translate) return Object.assign(base, { mode: "as-is", cues: withEnds(line.cues) });
+    // An empty translation is a failed one (YouTube answers 200 with no body).
+    if (Array.isArray(line.tcues) && line.tcues.length) {
+      return Object.assign(base, { mode: "tlang", cues: withEnds(line.tcues) });
+    }
+    return Object.assign(base, { mode: "gtx", cues: withEnds(line.cues) });
+  }
+
+  const api = { prepareLine, activeIndex, withEnds, gtxSourceCode };
+  root.YTDS_dualLines = api;
+  if (typeof module === "object" && module.exports) module.exports = api;
+})(typeof globalThis !== "undefined" ? globalThis : this);

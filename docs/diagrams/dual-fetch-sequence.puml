@@ -1,7 +1,8 @@
 @startuml dual-fetch-sequence
-' Fetching both lines' sources (inject.js, MAIN world). Added in step 2.
-' Blue = new (// YTDS-DUAL: in the code); the rest is upstream @5657c8a.
-title Fetching the sources of both lines (roadmap step 2)
+' Fetching both lines' sources (inject.js, MAIN world). Added in step 2,
+' changed in step 3. Blue = new in step 2, green = changed in step 3
+' (both // YTDS-DUAL: in the code); the rest is upstream @5657c8a.
+title Fetching the sources of both lines (roadmap steps 2-3)
 
 skinparam sequenceMessageAlign left
 skinparam responseMessageBelowArrow true
@@ -31,14 +32,18 @@ note right of I
   * <color:blue>every URL produceDual fetched (dualUrls)</color>
 end note
 
-== upstream: the player's selected track (unchanged) ==
-I -> Y : json3 of that track (+ tlang into targetLang)
+== upstream: the player's selected track ==
+I -> Y : json3 of that track\n<color:green>(no tlang any more: each line asks for its own)</color>
 Y --> I : cues
-I -> C : **cues** { cues, tcues, ... }
-note right of C : step 2: still what is drawn
+I -> C : **cues** { cues, ... }
+note right of C #E8F5E9
+  not drawn (upstream's loop is off);
+  still drives upstream's checks
+  (nocues, blank recovery)
+end note
 
 == new: one source per line ==
-I ->> D : produceDual(vid, capturedUrl, nonce)\n(not awaited)
+I ->> D : produceDual(vid, capturedUrl, nonce,\n<color:green>cues of the player's track</color>)\n(not awaited)
 D -> P : getPlayerResponse()\n.captions...captionTracks
 D -> R : resolveDualTracks(tracks,\n{ primary, secondary, spokenLang })
 R --> D : plan { primary, secondary }\neach { track, target, translate, via }
@@ -59,15 +64,19 @@ else
   end note
   S --> D : { primary: { orig, tlang }, secondary: { orig, tlang } }
   loop each distinct URL, fetched once (both lines may share a track)
-    D -> Y : GET json3 (orig, or orig + tlang)
-    Y --> D : events -> cues
+    alt <color:green>same track as the player's (sameTrack)</color>
+      D -> D : <color:green>reuse upstream's cues, no request</color>
+    else
+      D -> Y : GET json3 (orig, or orig + tlang)
+      Y --> D : events -> cues
+    end
   end
   alt video changed or a newer produce started
     D -> D : drop the result
   else
     D -> C : **dualcues** { primary, secondary }\neach { target, via, translate, track,\ncues, tcues, aligned, status, tlangStatus }
-    note right of C : step 2: not drawn yet\n(step 3 draws from it)
-    D -> D : console.info "[YTDS-DUAL] ..."\n(plan + cue counts per line)
+    note right of C #E8F5E9 : drawn by content.js\n(dual-render-sequence.puml)
+    D -> D : console.info "[YTDS-DUAL] ..."\n(plan + cue counts per line)\n<color:green>only when localStorage ytdsDebug = "1"</color>
   end
 end
 @enduml

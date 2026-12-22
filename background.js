@@ -376,7 +376,9 @@ const gtxLane = makeLane({
   maxBatch: 1,
   maxBatchChars: Infinity,
   persistKey: "ytdsGtxGate",
-  send: (texts, targetLang) => gtxFetch(texts[0], targetLang).then((out) => [out])
+  // YTDS-DUAL: passes the source language on.
+  send: (texts, targetLang, sourceLang) =>
+    gtxFetch(texts[0], targetLang, 0, sourceLang).then((out) => [out])
 });
 
 // byo: the user pays per call, so batch. A short coalescing window lets the
@@ -615,7 +617,9 @@ function takeBatch(lane, only) {
       // kinds on this queue in the same breath — a single-cue group as a plain
       // translate, a multi-cue group as translateAligned — so the collision is
       // the ordinary case rather than a corner.
+      // YTDS-DUAL: one batch has one source language too.
       if (job.solo || job.targetLang !== head.targetLang ||
+          (job.sourceLang || "") !== (head.sourceLang || "") ||
           chars + job.text.length > lane.maxBatchChars) {
         i++;
         continue;
@@ -677,7 +681,8 @@ async function pump(lane, only) {
         const nsBefore = cacheNs();
         const outs = batch[0].send
           ? await batch[0].send()
-          : await lane.send(batch.map((j) => j.text), batch[0].targetLang);
+          : await lane.send(batch.map((j) => j.text), batch[0].targetLang,
+            batch[0].sourceLang);       // YTDS-DUAL: source language
         // Recovered — but only if this reply is news. A request that left
         // before a refusal was recorded says nothing about the state the
         // refusal put the lane in, and with two pumps the look-ahead's 200
@@ -743,15 +748,18 @@ async function pump(lane, only) {
 // behaviour the shedding exists to prevent. A worker is killed after thirty
 // seconds idle and a deep backoff outlasts that, so this is the ordinary case
 // rather than a corner of one.
-async function translate(text, targetLang, urgent) {
+// YTDS-DUAL: sourceLang (Google's code, "" = detect) is sent as gtx's `sl` and
+// keys the cache with the target.
+async function translate(text, targetLang, urgent, sourceLang) {
   await cfgReady;
   await hydrated;
   const lane = laneFor();
-  const cacheKey = `${cacheNs()}|${targetLang}|${text}`;
+  const sl = sourceLang || "";
+  const cacheKey = `${cacheNs()}|${sl ? sl + ">" : ""}${targetLang}|${text}`;
   const cached = cacheGet(cacheKey);
   if (cached !== undefined) return Promise.resolve(cached);  // hits skip the gate
   return new Promise((resolve, reject) =>
-    enqueue(lane, { text, targetLang, cacheKey, urgent: !!urgent, resolve, reject }));
+    enqueue(lane, { text, targetLang, sourceLang: sl, cacheKey, urgent: !!urgent, resolve, reject }));
 }
 
 // ---------------------------------------------------------------------------
@@ -773,10 +781,10 @@ function looksPartial(out, text, targetLang) {
 // Rate-limit style statuses mark the error so the pump can grow the backoff; a
 // thrown fetch (endpoint unreachable — blocked network, offline) is marked
 // netfail so content.js can fall back to YouTube's own translation.
-async function gtxFetch(text, targetLang, attempt) {
+async function gtxFetch(text, targetLang, attempt, sourceLang) {
   const url =
     "https://translate.googleapis.com/translate_a/single" +
-    "?client=gtx&sl=auto" +
+    "?client=gtx&sl=" + encodeURIComponent(sourceLang || "auto") +   // YTDS-DUAL: was sl=auto
     "&tl=" + encodeURIComponent(targetLang) +
     "&dt=t&q=" + encodeURIComponent(text);
 
@@ -808,7 +816,7 @@ async function gtxFetch(text, targetLang, attempt) {
   if (out && !attempt && looksPartial(out, text, targetLang)) {
     // one paced retry; if it is still partial, serve it (honest degrade)
     await sleep(400);
-    return gtxFetch(text, targetLang, 1);
+    return gtxFetch(text, targetLang, 1, sourceLang);
   }
   return out;
 }
@@ -2775,7 +2783,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     return false;
   }
   if (msg && msg.type === "translate") {
-    translate(msg.text, msg.targetLang, msg.urgent)
+    translate(msg.text, msg.targetLang, msg.urgent, msg.sourceLang)   // YTDS-DUAL: sourceLang
       .then((translated) => sendResponse({ ok: true, translated }))
       .catch((err) => sendResponse({
         ok: false,

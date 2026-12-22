@@ -2,7 +2,7 @@
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { trackUrl, fetchJobs, tlangCode } = require("../dual-sources.js");
+const { trackUrl, fetchJobs, tlangCode, sameTrack } = require("../dual-sources.js");
 const { resolveDualTracks } = require("../language-resolver.js");
 const { track, asr, VIDEO_ID } = require("./fixtures/caption-tracks.js");
 
@@ -115,4 +115,18 @@ test("fetchJobs: no tlang in gtx mode or for an untranslatable track", () => {
   const locked = resolveDualTracks([track("ja", { translatable: false })], { primary: "en", secondary: "vi" });
   const jobs = fetchJobs(locked, captured);
   assert.equal(jobs.primary.tlang + jobs.secondary.tlang, "");
+});
+
+test("sameTrack: the player's request and our URL for the same track match", () => {
+  const en = track("en");
+  const captured = playerRequest(en.baseUrl);
+  assert.equal(sameTrack(trackUrl(en.baseUrl, captured, ""), captured), true);
+});
+
+test("sameTrack: another language, the ASR twin or a translation do not match", () => {
+  const captured = playerRequest(track("en").baseUrl);
+  assert.equal(sameTrack(trackUrl(track("vi").baseUrl, captured, ""), captured), false);
+  assert.equal(sameTrack(trackUrl(asr("en").baseUrl, captured, ""), captured), false);
+  assert.equal(sameTrack(trackUrl(track("en").baseUrl, captured, "vi"), captured), false);
+  assert.equal(sameTrack("not a url ::", captured), false);
 });

@@ -437,7 +437,9 @@
     // back labelled with the new one, and was believed.
     const forLang = cfg.targetLang;
     const sameLang = isSameLang(trackLangOf(sourceUrl), forLang);
-    const wantTlang = !sameLang && cfg.mode !== "gtx";
+    // YTDS-DUAL: was `!sameLang && cfg.mode !== "gtx"`. This translation is
+    // no longer drawn (produceDual fetches one per line), so skip the request.
+    const wantTlang = false;
     // Pin ONE pot-bearing URL for both legs: sourceUrl is refreshed on every
     // pot rotation, so reading it twice could pair an original fetched with one
     // token against a translation fetched with the next.
@@ -517,7 +519,7 @@
       checkTrackMismatch(vid, src);
       // YTDS-DUAL: not awaited, so the produce lock is not held during its
       // downloads; produceDual discards its own stale results.
-      produceDual(vid, src, myNonce);
+      produceDual(vid, src, myNonce, cues);
     } catch (_e) {
       // could not fetch/parse — let content.js fall back to scraping, but only
       // if we are still on the same video the fetch was started for.
@@ -600,7 +602,14 @@
     };
   }
 
-  async function produceDual(vid, src, nonce) {
+  // The [YTDS-DUAL] console lines, on when the page's localStorage has
+  // ytdsDebug = "1".
+  function dualDebug() {
+    try { return localStorage.getItem("ytdsDebug") === "1"; } catch (_e) { return false; }
+  }
+
+  // srcCues: the cues upstream just fetched from src, reused for that track.
+  async function produceDual(vid, src, nonce, srcCues) {
     const R = window.YTDS_resolver;
     const D = window.YTDS_dualSources;
     if (!R || !D || !cfg) return;
@@ -619,7 +628,7 @@
       });
       if (!plan) {
         post("dualcues", { primary: null, secondary: null, nonce });
-        console.info("[YTDS-DUAL] " + vid + ": no caption tracks, nothing to show");
+        if (dualDebug()) console.info("[YTDS-DUAL] " + vid + ": no caption tracks, nothing to show");
         return;
       }
       const key = [vid, nonce, primary, secondary, mode,
@@ -631,8 +640,12 @@
       const memo = new Map();
       const get = (url, retry429) => {
         if (!memo.has(url)) {
-          dualUrls.add(url);
-          memo.set(url, fetchJson3Retry(url, vid, retry429).then(parseJson3));
+          if (srcCues && srcCues.length && D.sameTrack(url, src)) {
+            memo.set(url, Promise.resolve(srcCues));
+          } else {
+            dualUrls.add(url);
+            memo.set(url, fetchJson3Retry(url, vid, retry429).then(parseJson3));
+          }
         }
         return memo.get(url);
       };
@@ -673,7 +686,8 @@
       const clean = (l) => !l.status && !l.tlangStatus;
       if (clean(p1) && clean(p2)) lastDualKey = key;
 
-      // Log the plan and cue counts of each line (roadmap step 2 check).
+      if (!dualDebug()) return;
+      // Log the plan and cue counts of each line.
       const show = (l) => {
         const src2 = l.track.languageCode + (l.track.kind === "asr" ? " (asr)" : "");
         const what = l.translate ? src2 + " -> " + l.target : src2;

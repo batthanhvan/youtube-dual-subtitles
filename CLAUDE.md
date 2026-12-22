@@ -217,6 +217,7 @@ Do not add: speech recognition (Whisper or similar), paid APIs, LLMs, new UI pag
 | `providers.js`, `provider-icons.js` | | AI | keep the files (popup/options load them) but unreachable; delete in step 7 |
 | `language-resolver.js` | MAIN world (before `inject.js`); Node tests | which track each line comes from | **New**, pure functions (2.2) |
 | `dual-sources.js` | MAIN world (before `inject.js`); Node tests | the timedtext URLs to fetch for each line (section 3, `pot`) | **New**, pure functions |
+| `dual-lines.js` | isolated world (before `content.js`); Node tests | what each line draws from `dualcues` (as is / YouTube's translation / gtx) and which cue shows at a time | **New**, pure functions |
 
 Messaging already exists: MAIN → isolated through `window.postMessage` with `source: "ytds-inject"` / `"ytds-content"` and a `nonce`; isolated → worker through `chrome.runtime.sendMessage({ type })`. Extend that protocol; do not add a new one.
 
@@ -248,7 +249,7 @@ yt-navigate-finish / new videoId                                (upstream)
   → resolveDualTracks → plan {line 1, line 2}                   (new)
   → fetch json3 for each distinct source: baseUrl + the player's client params incl. pot  (new, dual-sources.js + fetchJson3Retry)
   → each translated line: tlang on the source URL → on failure gtx per sentence  (upstream, per line)
-  → content.js: two cue lists, binary search per line on currentTime → two lines (changed)
+  → content.js: two cue lists, binary search per line on currentTime → two lines (changed; dual-lines.js)
 ```
 
 ---
@@ -260,6 +261,7 @@ These describe YouTube's behaviour, not anyone's code, so they may be relied on 
 - **Track list**: `player.getPlayerResponse().captions.playerCaptionsTracklistRenderer.captionTracks`, or `window.ytInitialPlayerResponse` (first page load only; compare `videoDetails.videoId`). Each track has `baseUrl`, `languageCode`, `kind` (`"asr"` or absent), `vssId` (`".en"` manual, `"a.en"` ASR), `name`, `isTranslatable`; `translationLanguages` sits next to `captionTracks`. See `inject.js:586` (`playerResponseFor`) and `:601` (`checkTrackMismatch`).
 - **`pot` (proof-of-origin token)**: `/api/timedtext` without `pot` usually answers empty. A token is valid only for the video it was issued for, and during a pre-roll ad the player's track belongs to the ad. Upstream captures `pot` with hooks (`inject.js:1218-1273`). `player.getAudioTrack().captionTracks[i].url` also carries `pot` once the player has set up its audio track. To fetch a track **other** than the selected one, take that track's `baseUrl` and add **every** parameter of the player's own timedtext request that `baseUrl` lacks — `pot`, `potc` and the client parameters `c`, `cver`, `cplayer`, `cos`, `cosver`, `cplatform`, `cbr`, `cbrver`, `xorb`, `xobt`, `xovt` — but never the track-identifying `lang`, `kind`, `name`, nor `tlang`/`fmt`. Checked on a real video (2026-12-22, `iG9CE55wbtY`, 65 tracks): `baseUrl` + only `pot` + `potc` answers 200 with an **empty** body; with the client parameters too it returns the track, manual or ASR, and `tlang` on it works. The same `pot` stayed valid for the whole session (over 3 minutes). Implemented in `dual-sources.js` (`trackUrl`).
 - **Our own requests echo back**: Resource Timing reports a request only after its body has downloaded, which for a large ASR track can be later than upstream's `selfUrls` remembers it; every URL fetched for the two lines is therefore remembered for the whole video (`dualUrls` in `inject.js`), or its echo would look like the player switching tracks.
+- **A manual track can be mistimed by YouTube's data itself.** On `iG9CE55wbtY` (2026-12-22) the VI track runs about 21 s early through the whole video ("Xin chào" at 3.5 s, "Good morning" at 27.1 s), while EN matches the audio. Each line keeps its own track's timing; such tracks are shown as they are (not handled, by decision).
 - **`tlang` cue counts can differ** from the source track (seen 243 vs 244, 1089 vs 1151). Upstream then drops the YouTube translation; with two independent lines it is still usable, because a translated line keeps its own timings.
 - **The player fetches captions only when its captions module is on.** Upstream handles this in `nudgeCaptions` (`inject.js:818`) and `ensureCaptionsOn` / `restoreCaptionsIfWeEnabled` (`content.js:1994`, `:2022`).
 - **`pot` rotates** for the same track. Track identity must ignore `pot` / `fmt` / `tlang` (`inject.js:107`, `normKey`).
@@ -301,7 +303,7 @@ Requirements: Node.js ≥ 22 (tests only), Chrome ≥ 111 (`"world": "MAIN"` con
 npm test
 ```
 
-`npm test` runs `node --test "tests/**/*.test.js"`. There is no build step and no runtime dependency. To try the extension: `chrome://extensions` → Developer mode → **Load unpacked** → choose this folder.
+`npm test` runs `node --test "tests/**/*.test.js"`. There is no build step and no runtime dependency. To see which source each line uses, run `localStorage.ytdsDebug = "1"` in the console of a youtube.com tab and reload: `inject.js` then logs a `[YTDS-DUAL]` line per video. To try the extension: `chrome://extensions` → Developer mode → **Load unpacked** → choose this folder.
 
 Upstream is available as a git remote for merging fixes:
 
@@ -352,7 +354,8 @@ Do not request new permissions without asking the maintainer.
   | Diagram | Shows | Since |
   |---|---|---|
   | `docs/diagrams/resolver-rules.puml` | how `resolveDualTracks()` picks each line's source (1.1–1.3) | step 1 |
-  | `docs/diagrams/dual-fetch-sequence.puml` | how `inject.js` fetches both lines' sources next to upstream's single track | step 2 |
+  | `docs/diagrams/dual-fetch-sequence.puml` | how `inject.js` fetches both lines' sources next to upstream's single track | step 2, changed in step 3 |
+  | `docs/diagrams/dual-render-sequence.puml` | how `content.js` draws each line on its own timing, gtx with `sl` in `background.js` | step 3 |
 - Write resolver tests before resolver code. `captionTracks` fixtures must look like YouTube's (`vssId`, `kind`, `isTranslatable`, `baseUrl`); they are hand-written, never copied from GPL/AGPL projects.
 - Do not guess YouTube's behaviour. Verify a new fact (reference code or a real video) and add it to section 3 with a source.
 - Before calling a feature done: `npm test`, load unpacked, try it on real YouTube, and say which cases of 1.4 were tried for real and which were not.

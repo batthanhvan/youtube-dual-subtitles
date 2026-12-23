@@ -2384,6 +2384,7 @@
         L.lastGroup = -1;
         L.groupSince = 0;         // when lastGroup became current
         L.groupNext = false;      // lastGroup directly follows the one before
+        L.loaded = trLoad(L);     // kept translations first: no request for them
       }
       dual.lines[which] = L;
     }
@@ -2393,6 +2394,7 @@
     dualTimer = setInterval(dualTick, 120);
     for (const t of DUAL_NOW_EVENTS) document.addEventListener(t, onDualMediaEvent, true);
     dualTick();
+    dualPretranslate(dualEpoch);
   }
 
   // Same rate-limit gate as upstream's onCues: a 429 on a line's tlang makes
@@ -2454,7 +2456,7 @@
   // into the line's language; the worker caches it per source and target.
   function dualTranslate(L, g, urgent, now) {
     if (!L.groups || g < 0 || g >= L.groups.length) return;
-    if (L.trans.has(g) || L.inflight.has(g)) return;
+    if (L.trans.has(g) || L.inflight.has(g) || L.loading) return;
     if (!DL.retryReady(L.failedAt.get(g), now)) return;
     const text = L.groups[g].text;
     if (!text) { L.trans.set(g, ""); return; }
@@ -2469,12 +2471,93 @@
         if (!failed && resp && resp.ok && typeof resp.translated === "string") {
           L.trans.set(g, resp.translated);
           L.failedAt.delete(g);
+          trSaveSoon(L);
         } else {
           L.failedAt.set(g, performance.now());   // asked again after 10 s
         }
       }
     ));
     if (!sent) { L.inflight.delete(g); L.failedAt.set(g, now); }
+  }
+
+  // ---- YTDS-DUAL: a Google line translated ahead, kept per video ------------
+  // In packs from where the video plays, so a download is ready at once and
+  // playback asks Google far less; kept in storage.local under a hash of the
+  // sentences (no video id). Flow: docs/diagrams/pretranslate.puml.
+  const TR_INDEX = "ytdsTrIndex";
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+  function trLoad(L) {
+    L.storeKey = DL.storeKey(L.sourceLang, L.target, L.groups);
+    L.loading = true;
+    return new Promise((resolve) => {
+      const sent = extCall(() => chrome.storage.local.get(L.storeKey, (got) => {
+        const v = !chrome.runtime.lastError && got && got[L.storeKey];
+        if (v && v.n === L.groups.length && Array.isArray(v.t)) {
+          v.t.forEach((t, i) => { if (typeof t === "string" && t && !L.trans.has(i)) L.trans.set(i, t); });
+        }
+        L.loading = false;
+        resolve();
+      }));
+      if (!sent) { L.loading = false; resolve(); }
+    });
+  }
+
+  // At most one write per line every 2 s.
+  function trSaveSoon(L) {
+    if (!L.storeKey || L.saveTimer) return;
+    L.saveTimer = setTimeout(() => { L.saveTimer = null; trSave(L); }, 2000);
+  }
+
+  function trSave(L) {
+    const t = L.groups.map((_g, i) => (L.trans.has(i) ? L.trans.get(i) : null));
+    if (!t.some((x) => x)) return;
+    extCall(() => chrome.storage.local.get(TR_INDEX, (got) => {
+      if (chrome.runtime.lastError) return;
+      const index = Object.assign({}, got && got[TR_INDEX]);
+      index[L.storeKey] = Date.now();
+      const drop = DL.storeOverflow(index);
+      for (const k of drop) delete index[k];
+      extCall(() => chrome.storage.local.set(
+        { [L.storeKey]: { n: t.length, t }, [TR_INDEX]: index }, () => {
+          if (chrome.runtime.lastError) return;     // full: the next save tries again
+          if (drop.length) extCall(() => chrome.storage.local.remove(drop));
+        }));
+    }));
+  }
+
+  // One pack at a time for each Google line, in turn; the watched sentence
+  // still goes first (urgent). Stops on a new video, after 3 failed packs or
+  // DL.PRE_MAX_PACKS packs; waits while a download translates.
+  async function dualPretranslate(epoch) {
+    const shown = (w) => (w === "primary" ? settings.showOriginal : settings.showTranslation) !== false;
+    const lines = DUAL_WHICH.filter((w) => shown(w)).map((w) => dual.lines[w])
+      .filter((L) => L && L.mode === "gtx" && L.groups && L.groups.length);
+    if (!lines.length) return;
+    await Promise.all(lines.map((L) => L.loaded));
+    let packs = 0, failures = 0;
+    while (epoch === dualEpoch && packs < DL.PRE_MAX_PACKS) {
+      if (exportRun || !settings.enabled) { await wait(1000); continue; }
+      let sent = false;
+      for (const L of lines) {
+        if (epoch !== dualEpoch) return;
+        const idx = DL.nextPack(L.groups, L.trans, L.inflight, L.lastGroup);
+        if (!idx.length) continue;
+        sent = true;
+        packs++;
+        for (const i of idx) L.inflight.add(i);
+        let failed;
+        try { failed = await dualTranslatePack(L, idx, { cancel: false, done: 0 }); }
+        finally { for (const i of idx) L.inflight.delete(i); }
+        if (epoch !== dualEpoch) return;
+        trSaveSoon(L);
+        if (failed) {
+          if (++failures >= 3) return;
+          await wait(10000);
+        }
+      }
+      if (!sent) return;
+    }
   }
 
   // ---- read-aloud playback --------------------------------------------------
@@ -5713,10 +5796,12 @@
   // sentence. Returns how many stayed untranslated.
   async function dualTranslatePack(L, idx, run) {
     if (run.cancel) return 0;
-    const lines = idx.length === 1
-      ? [await gtxAsk(L, L.groups[idx[0]].text)]
-      : DL.splitBatch(await gtxAsk(L, idx.map((g) => DL.oneLine(L.groups[g].text)).join("\n")), idx.length);
-    if (!lines && idx.length > 1) {
+    const raw = await gtxAsk(L, idx.length === 1 ? L.groups[idx[0]].text
+      : idx.map((g) => DL.oneLine(L.groups[g].text)).join("\n"));
+    // No answer at all (offline, limited): halving would only ask more.
+    const lines = raw === null ? idx.map(() => null)
+      : idx.length === 1 ? [raw] : DL.splitBatch(raw, idx.length);
+    if (!lines) {
       const half = Math.ceil(idx.length / 2);
       return (await dualTranslatePack(L, idx.slice(0, half), run)) +
         (await dualTranslatePack(L, idx.slice(half), run));
@@ -5775,6 +5860,7 @@
         if (run.cancel || exportRun !== run) return (result = { ok: false, reason: "cancelled" });
         if (epoch !== dualEpoch) return (result = { ok: false, reason: "nocues" });   // the video changed
         untranslated += await dualTranslatePack(L, pack, run);
+        trSaveSoon(L);
         if (menuNotice) menuNotice.textContent = tsub("exportProgress",
           [String(run.done), String(run.total)], "Translating… " + run.done + "/" + run.total);
       }

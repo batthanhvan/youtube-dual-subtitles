@@ -4,7 +4,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const { prepareLine, activeIndex, withEnds, gtxSourceCode,
   pendingText, lookaheadGroups, retryReady, lineEntries,
-  exportBatches, oneLine, splitBatch } = require("../dual-lines.js");
+  exportBatches, oneLine, splitBatch, nextPack, storeKey, storeOverflow } = require("../dual-lines.js");
 
 const cue = (start, dur, text) => ({ start, dur, text, lastOff: start });
 const track = (languageCode, kind) => ({ languageCode, kind: kind || "manual", vssId: "." + languageCode });
@@ -150,4 +150,33 @@ test("oneLine / splitBatch: one line per sentence, or null to ask one by one", (
   assert.equal(splitBatch("Một Hai", 2), null);
   assert.equal(splitBatch("Một\n\nHai", 2), null);
   assert.equal(splitBatch(null, 1), null);
+});
+
+test("nextPack: untranslated sentences from where it plays, then from the start", () => {
+  const groups = Array.from({ length: 8 }, (_, i) => ({ text: "s" + i }));
+  groups[3].text = "";
+  const trans = new Map([[5, "x"]]);
+  assert.deepEqual(nextPack(groups, trans, new Set([6]), 4), [4, 7, 0, 1, 2]);
+  assert.deepEqual(nextPack(groups, new Map(), new Set(), 99), [0, 1, 2, 4, 5, 6, 7]);
+  const many = Array.from({ length: 120 }, (_, i) => ({ text: "s" + i }));
+  assert.equal(nextPack(many, new Map(), new Set(), 0).length, 50);
+  const long = [{ text: "x".repeat(4000) }, { text: "y".repeat(1500) }];
+  assert.deepEqual(nextPack(long, new Map(), new Set(), 0), [0]);
+  assert.deepEqual(nextPack([], new Map(), new Set(), 0), []);
+});
+
+test("storeKey: same languages and sentences give the same key, no video id", () => {
+  const g = [{ text: "Hello\nworld" }, { text: "Bye" }];
+  const k = storeKey("en", "vi", g);
+  assert.match(k, /^ytdsTr:[0-9a-f]{16}$/);
+  assert.equal(k, storeKey("en", "vi", [{ text: "Hello world" }, { text: "Bye" }]));
+  assert.notEqual(k, storeKey("en", "ja", g));
+  assert.notEqual(k, storeKey("", "vi", g));
+  assert.notEqual(k, storeKey("en", "vi", [{ text: "Hello world" }]));
+});
+
+test("storeOverflow: drops the oldest beyond the cap", () => {
+  assert.deepEqual(storeOverflow({ a: 3, b: 1, c: 2 }, 2), ["b"]);
+  assert.deepEqual(storeOverflow({ a: 1 }, 2), []);
+  assert.deepEqual(storeOverflow(null, 2), []);
 });

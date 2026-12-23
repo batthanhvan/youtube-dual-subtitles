@@ -1,0 +1,44 @@
+@startuml pretranslate
+title A Google line translated ahead, kept per video
+' New since step 6 (blue). Upstream's per-sentence playback request stays.
+skinparam sequenceMessageAlign left
+
+participant "content.js" as C
+participant "dual-lines.js" as DL
+database "storage.local" as S
+participant "background.js\n(gtx lane, 1 request / 1.2 s)" as BG
+participant "Google gtx" as G
+
+C -> C : onDualCues: a line has no YouTube translation (gtx)
+group <color:blue>kept translations</color>
+  C -> DL : <color:blue>storeKey(sl, tl, sentences)</color>
+  note right of DL : hash of the languages and the text:\nthe same subtitles find it again,\nno video id is stored
+  C -> S : <color:blue>get(key)</color>
+  S --> C : <color:blue>{ n, t[] } when kept before</color>
+  note right of C : until this answers, no sentence\nis asked (a few ms)
+end
+
+group <color:blue>translate ahead (shown lines only)</color>
+  loop <color:blue>until done, a new video, 3 failed packs or 60 packs</color>
+    alt a download is translating
+      C -> C : wait 1 s
+    else
+      C -> DL : <color:blue>nextPack: ≤ 50 sentences, ≤ 5000 chars,</color>\n<color:blue>not translated, not being asked,</color>\n<color:blue>from where it plays, then from the start</color>
+      C -> BG : translate {pack, one sentence per line, noShed}
+      BG -> G : POST (over 1500 chars)
+      G --> BG : one line per sentence
+      BG --> C : translation
+      note right of C : lines differ: ask the halves again;\nno answer: wait 10 s
+      C -> S : <color:blue>set(key, { n, t[] }) at most every 2 s;</color>\n<color:blue>keep 30 videos, drop the oldest</color>
+    end
+  end
+end
+
+C -> BG : the watched sentence, one by one (urgent),\nonly when not yet translated
+note right of BG : urgent goes before the packs
+C -> C : Download: every sentence already translated\n→ the .zip at once (export-srt.puml)
+
+legend right
+  blue = new: whole line ahead, kept per video
+endlegend
+@enduml

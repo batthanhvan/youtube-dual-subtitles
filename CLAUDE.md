@@ -129,7 +129,7 @@ Use upstream's `DEFAULTS` object (`content.js:59`; a copy lives in `popup.js` an
 | F02 | Automatic source choice | Rules 1.1–1.3: one source track; each line shows it as is or translated | **New** (`language-resolver.js`) |
 | F03 | Load existing captions | Fetch json3 for the source track, which may differ from the track the player selected | Changed (`inject.js`) |
 | F04 | YouTube translation | YouTube auto-translate (`tlang`) for each line that needs it | Changed: two targets |
-| F05 | Google Translate fallback | When `tlang` fails or is rate-limited: free `gtx`, ASR cues grouped into sentences, prefetch 28 s and at most 4 sentences, both × playback speed, "…" only after 400 ms, a failed sentence waits 10 s | Upstream (+ pass `sl`; per line in `dual-lines.js`) |
+| F05 | Google Translate fallback | When `tlang` fails or is rate-limited: free `gtx`, ASR cues grouped into sentences, prefetch 28 s and at most 4 sentences, both × playback speed, "…" only after 400 ms, a failed sentence waits 10 s. Changed: the whole line is also translated ahead in packs of 50 sentences from where it plays, and kept in `storage.local` for 30 videos under a hash of the text, so a download is ready at once and a video opened again asks nothing (`docs/diagrams/pretranslate.puml`) | Upstream (+ pass `sl`; per line in `dual-lines.js`) |
 | F06 | Two lines | Line 1 on top, line 2 below, each timed independently, hidden when it has no cue | Changed (`content.js`) |
 | F07 | Hide YouTube's captions / nothing without captions | Turn CC on to obtain `pot` and restore the previous state afterwards | Upstream |
 | F08 | **Toggle button on the player** | In `.ytp-right-controls`; state kept in `chrome.storage.sync`. The ▾ menu stays without "Read aloud" and "Summary" (1.8) | Changed, small (`content.js:1689`, `:1885`) |
@@ -380,6 +380,7 @@ Do not request new permissions without asking the maintainer.
 | `docs/diagrams/drag-text.puml` | select the text (default) or drag it to move the subtitles | step 6 |
 | `docs/diagrams/export-srt.puml` | how the two lines become one .zip (SRT, TXT, HTML per line) | step 6 |
 | `docs/diagrams/export-line-source.puml` | where line 2's text comes from at download: YouTube's translation, asked again when the 429 gate is open, or Google | step 6 |
+| `docs/diagrams/pretranslate.puml` | a Google line translated ahead in packs and kept per video | step 6 |
 | `docs/diagrams/export-partial-google.puml` | download of a line played from Google: all done, partly done, or YouTube's translation when the 429 gate is open | step 6 |
 | `docs/diagrams/options-pane.puml` | Settings → Options: the popup's settings inside the options page | step 6 |
 | `docs/diagrams/font-mirror.puml` | Settings → Subtitle fonts: the preview follows the two lines' languages and look | step 6 |

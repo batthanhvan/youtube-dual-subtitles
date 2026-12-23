@@ -202,9 +202,73 @@
     return lines.length === n && lines.every(Boolean) ? lines : null;
   }
 
+  // ---- whole line ahead, kept per video (docs/diagrams/pretranslate.puml) ----
+
+  const PRE_MAX_PACKS = 60;      // ≈ 3000 sentences, a 3-hour video; longer: as played
+  const STORE_MAX = 30;          // videos whose translations are kept
+
+  /**
+   * The next pack to translate ahead: sentences not translated and not being
+   * asked, from group `from` to the end, then from the start; same caps as a
+   * download pack.
+   * @param {{text:string}[]} groups
+   * @param {Map<number,string>} trans
+   * @param {Set<number>} busy
+   * @param {number} from
+   * @returns {number[]}
+   */
+  function nextPack(groups, trans, busy, from) {
+    const out = [];
+    let chars = 0;
+    const n = groups.length;
+    const start = Math.min(Math.max(from | 0, 0), n);
+    for (let k = 0; k < n && out.length < BATCH_MAX; k++) {
+      const i = (start + k) % n;
+      const t = oneLine(groups[i].text);
+      if (!t || trans.has(i) || busy.has(i)) continue;
+      if (out.length && chars + t.length + 1 > BATCH_MAX_CHARS) break;
+      out.push(i);
+      chars += t.length + 1;
+    }
+    return out;
+  }
+
+  // FNV-1a, 32 bits, from a given seed.
+  function fnv(str, seed) {
+    let h = seed >>> 0;
+    for (let i = 0; i < str.length; i++) {
+      h ^= str.charCodeAt(i);
+      h = Math.imul(h, 0x01000193) >>> 0;
+    }
+    return h.toString(16).padStart(8, "0");
+  }
+
+  /**
+   * Where a line's translations are kept: a hash of the languages and the
+   * sentences, so the same subtitles find them again and no video id is stored.
+   * @param {string} sl source language ("" = detect)
+   * @param {string} tl target language
+   * @param {{text:string}[]} groups
+   */
+  function storeKey(sl, tl, groups) {
+    const s = (sl || "") + ">" + tl + "\n" + groups.map((g) => oneLine(g.text)).join("\n");
+    return "ytdsTr:" + fnv(s, 0x811c9dc5) + fnv(s, 0x9747b28c);
+  }
+
+  /**
+   * The keys to drop so that at most STORE_MAX are kept, oldest first.
+   * @param {Object<string,number>} index key -> when it was last saved
+   * @returns {string[]}
+   */
+  function storeOverflow(index, max) {
+    const keys = Object.keys(index || {}).sort((a, b) => index[a] - index[b]);
+    return keys.slice(0, Math.max(0, keys.length - (max || STORE_MAX)));
+  }
+
   const api = { prepareLine, activeIndex, withEnds, gtxSourceCode,
     pendingText, lookaheadGroups, retryReady, lineEntries,
-    exportBatches, oneLine, splitBatch };
+    exportBatches, oneLine, splitBatch,
+    nextPack, storeKey, storeOverflow, PRE_MAX_PACKS, STORE_MAX };
   root.YTDS_dualLines = api;
   if (typeof module === "object" && module.exports) module.exports = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

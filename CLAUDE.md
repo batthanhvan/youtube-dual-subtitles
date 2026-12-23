@@ -192,7 +192,7 @@ Surveyed in `popup.html`, `options.html`, `content.js` (`MENU_ROWS`, `ensureTogg
 | Translation languages | which languages the `targetLang` list offers | B | Keep: it now narrows both language pickers (1.6) |
 | Subtitle fonts | system fonts, font import | B | Keep (needs the `fontSettings` permission) |
 | Read aloud | voices, TTS keys | **A** | Hide from the navigation |
-| About | UI language, appearance (skins), shortcuts, diagnostics, upstream links | B / **A** | Keep; **hide the upstream links** |
+| About | UI language, appearance (skins), shortcuts, diagnostics, upstream links | B / **A** | Keep; **hide the upstream links**. "Report a problem" now opens this project's GitHub Issues |
 
 #### Background and manifest
 

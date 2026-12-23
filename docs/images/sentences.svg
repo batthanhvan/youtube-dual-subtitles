@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 300" width="800" height="300" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif">
+  <title>Rolling automatic captions become short whole sentences</title>
+  <rect width="800" height="300" rx="16" fill="#f6f8fa"/>
+
+  <!-- before -->
+  <text x="40" y="42" font-size="13" font-weight="700" fill="#cf222e">BEFORE · automatic captions roll word by word</text>
+  <g font-size="16" fill="#fff">
+    <rect x="40" y="58" width="300" height="34" rx="4" fill="#24292f"/>
+    <text x="54" y="81">so today we're going to</text>
+    <rect x="40" y="98" width="300" height="34" rx="4" fill="#24292f"/>
+    <text x="54" y="121">going to make a simple</text>
+    <rect x="40" y="138" width="300" height="34" rx="4" fill="#24292f"/>
+    <text x="54" y="161">simple bread and it only</text>
+    <rect x="40" y="178" width="300" height="34" rx="4" fill="#24292f"/>
+    <text x="54" y="201">only needs four things</text>
+  </g>
+  <text x="40" y="240" font-size="14" fill="#57606a">Cut mid-sentence · repeats · hard to translate</text>
+
+  <path d="M370 140 H430" stroke="#8c959f" stroke-width="3" marker-end="url(#a)"/>
+
+  <!-- after -->
+  <text x="460" y="42" font-size="13" font-weight="700" fill="#1a7f37">AFTER · short whole sentences</text>
+  <g font-size="16">
+    <rect x="460" y="58" width="300" height="70" rx="6" fill="#24292f"/>
+    <text x="474" y="84" fill="#fff">So today we're going to make</text>
+    <text x="474" y="110" fill="#fff">a simple bread,</text>
+    <rect x="460" y="138" width="300" height="70" rx="6" fill="#24292f"/>
+    <text x="474" y="164" fill="#fff">and it only needs</text>
+    <text x="474" y="190" fill="#fff">four things.</text>
+  </g>
+  <text x="460" y="240" font-size="14" fill="#57606a">≤ 2 subtitle lines · ≤ 7 s · cut at . , pauses, speakers</text>
+
+  <text x="40" y="280" font-size="14" fill="#57606a">Captions made by the uploader: the pieces of one sentence are joined the same way.</text>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+      <path d="M0 0 L10 5 L0 10 Z" fill="#8c959f"/>
+    </marker>
+  </defs>
+</svg>

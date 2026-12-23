@@ -1,100 +1,155 @@
+<div align="center">
+
+<img src="docs/images/logo.svg" alt="" width="88" height="88">
+
 # Dual Subtitles for YouTube - Auto Translate
 
-A Chrome extension that shows **two subtitle lines on YouTube**, each in a language you choose:
-**English on top and Vietnamese below by default**, whatever language the video is in.
+**Two subtitle lines on YouTube, in two languages you choose.**
 
-- Uses YouTube's own captions, and translates only what is missing.
-- Both lines come from **one** caption track, so they always change together.
-- Translation: YouTube's own auto-translate first, then the free Google Translate endpoint, with Microsoft Translator (the one Edge uses) as a second translator; it can be turned off in the settings.
-  **No AI service, no API key, no account.**
-- Shows nothing when the video has no captions.
+[![Version](https://img.shields.io/badge/version-1.0.0-blue)](manifest.json)
+[![Chrome](https://img.shields.io/badge/Chrome-111%2B-4285F4?logo=googlechrome&logoColor=white)](#install)
+[![License](https://img.shields.io/badge/license-GPLv3%20%2B%20commercial-green)](#license)
+[![No AI](https://img.shields.io/badge/AI-none-lightgrey)](#privacy)
 
-## Use
+[Install](#install) · [How it works](#how-it-works) · [Download subtitles](#download-subtitles) · [FAQ](#faq) · [Support](#support)
 
-- **Popup** (the extension's toolbar icon): pick the language of line 1 and line 2; the ⇄ button
-  swaps them. Changes apply to the video at once. Style, size, colours and position are there too.
-  By default the lines look like YouTube's own captions (same font), each at 80% of YouTube's
-  caption size because two lines stand where YouTube shows one; the size grows with theater
-  mode and fullscreen.
-- **Select or move the text**: subtitle text can be selected and copied. To move the subtitles,
-  turn on **Drag subtitles** (▾ menu or popup) and drag the text; **Reset style** puts it back.
-- **Player button** (next to YouTube's settings): turns the subtitles on or off; its ▾ menu has
-  "Drag subtitles", "Download subtitles (.zip)", "Reset style" and "Settings". The download and
-  "Reset style" are in the popup too. "Reset style" puts the position, font, size and colours of
-  both lines back to the defaults.
-- **Download subtitles (.zip)**: saves one `.zip` with two files for each line, each in its
-  own language and timing: `.srt` (with timing) and `.txt` (text only); and one `.html` page
-  with both lines, where each time opens the video at that moment; the page shows the lines
-  stacked, side by side, with line 2 blurred until pointed at, or line 1 only. The files are what the screen shows: each line
-  keeps its source and the way it is cut into sentences; sentences not yet translated go to
-  Google or Microsoft first, up to 50 per request.
-- **Keyboard shortcuts**: "Subtitles on or off" and "Show or hide line 2". They have no keys by
-  default; set them at `chrome://extensions/shortcuts`.
+<img src="docs/images/overlay.svg" alt="Two subtitle lines on a video: English above, Vietnamese below" width="720">
 
-## Something not working?
+</div>
 
-1. Check that the subtitles are on (popup switch or player button).
-2. Check that the video has captions: YouTube's **CC** button. Without captions nothing is shown.
-3. Try another popular video. If only one video fails, its caption track is the likely cause.
+## Why
 
-Still not working? Press **Copy diagnostic info** and paste the result into a new issue at
-[github.com/batthanhvan/youtube-dual-subtitles/issues](https://github.com/batthanhvan/youtube-dual-subtitles/issues),
-with what you expected and what happened. The button is in
-**Settings → About → Something not working**, and in the popup next to the status line when that
-line shows a warning.
-
-It copies a short technical report to your **clipboard only**; nothing is sent:
-
-- extension version, your browser's user-agent string (browser and operating system, with their
-  versions) and interface language;
-- your settings and keyboard shortcuts;
-- translation status (for example, whether YouTube or Google is limiting requests);
-- the number of speech voices installed and the time;
-- for each open YouTube tab: only the video id (not the full address) and the caption track in use.
-
-Read it before you paste it anywhere public.
+| | |
+|---|---|
+| 🎯 **Any two languages** | English + Vietnamese by default; pick any pair |
+| 🔗 **Always in step** | Both lines come from the same captions |
+| ✂️ **Easy to read** | Short whole sentences, not rolling words |
+| 🔒 **No AI, no account** | Free, no key, nothing sent to us |
 
 ## Install
 
-Requires Chrome 111 or later. Not on the Chrome Web Store yet.
+1. On GitHub: **Code → Download ZIP**, then unzip.
+2. Open `chrome://extensions` and turn on **Developer mode**.
+3. **Load unpacked** → choose the folder with `manifest.json`.
 
-1. Open `chrome://extensions` and turn on **Developer mode**.
-2. Click **Load unpacked** and choose this folder (or a folder unpacked from the release zip).
+Open any YouTube video with captions (**CC**): the two lines appear.
+
+## How it works
+
+<img src="docs/images/how-it-works.svg" alt="Captions in line 1's language: line 1 as is, line 2 translated. In line 2's language: the opposite. In another language: both translated." width="720">
+
+<img src="docs/images/sentences.svg" alt="Rolling automatic captions become short whole sentences" width="720">
+
+## Everything on the player
+
+<img src="docs/images/menu.svg" alt="The ▾ menu: subtitles on/off, line 1 and line 2 languages with a swap button, size and bold, drag subtitles, download, reset style, settings" width="300" align="right">
+
+Click **▾** next to the extension's button on the player:
+
+- switch subtitles on or off
+- pick line 1 and line 2 — **⇄** swaps them
+- size **− / +** and **Bold**
+- **Drag subtitles** to move them
+- **Download** the subtitles
+- **Reset style**
+
+More options: the toolbar icon (popup) or **Settings**.
+
+<br clear="right">
+
+## Download subtitles
+
+<img src="docs/images/download.svg" alt="One .zip: .srt and .txt for each line, and one two-language .html page where each time opens the video" width="720">
+
+The files hold exactly what you see on screen.
+
+## What's new in this fork
+
+Based on [`yt-dual-subs`](https://github.com/Gythiro/yt-dual-subs) v3.7.0. ✨ = new here.
+
+<details>
+<summary><b>Show the full list</b></summary>
+
+| | Feature |
+|:---:|---|
+| ✨ | Choose the language of **both** lines; swap with ⇄ |
+| ✨ | One caption track for both lines; the uploader's captions first |
+| ✨ | Dubbed videos: follows the voice you hear |
+| ✨ | YouTube's translation first, then Google or Microsoft |
+| ✨ | Whole video translated ahead; last 30 videos kept |
+| ✨ | Automatic captions cut into short sentences; uploader captions joined into sentences |
+| ✨ | Size like YouTube's captions (80% by default), grows in fullscreen |
+| ✨ | Languages, size and bold in the ▾ menu |
+| ✨ | Drag the text to move the subtitles; Reset style |
+| ✨ | Download: `.srt` + `.txt` per line, one two-language `.html` page |
+| ✨ | New logo and icons |
+| | Follows seeking, speed, Shorts, embeds, live, fullscreen, ads |
+| | Colours, fonts, outline, background per line; skins |
+| | Keyboard shortcuts (`chrome://extensions/shortcuts`) |
+| | Removed: AI translation, AI summary, reading aloud |
+
+</details>
+
+## FAQ
+
+<details>
+<summary><b>Nothing shows on a video</b></summary>
+
+The video has no captions (no **CC** button). Try another video.
+</details>
+
+<details>
+<summary><b>A line is translated by Google, not YouTube</b></summary>
+
+YouTube sometimes refuses translations for a few minutes. Google or Microsoft take over, and both
+lines switch together.
+</details>
+
+<details>
+<summary><b>Subtitles too big or too small</b></summary>
+
+**▾ → − / +**. **Reset style** goes back to 80%.
+</details>
+
+<details>
+<summary><b>Still not working</b></summary>
+
+Popup or **Settings → About** → **Copy diagnostic info**, then paste it into a
+[new issue](https://github.com/batthanhvan/youtube-dual-subtitles/issues).
+It copies to your clipboard only: extension version, browser, settings, translation status,
+video ids. Read it before posting.
+</details>
 
 ## Privacy
 
-Caption requests go to YouTube; sentences go to Google Translate and Microsoft Translator only when
-YouTube cannot translate them. Nothing goes to the developer. Details: [`PRIVACY.md`](PRIVACY.md).
+Captions come from YouTube. Only sentences YouTube cannot translate go to Google Translate or
+Microsoft Translator. Nothing goes to the developer. [Details](PRIVACY.md)
 
-## Development
+## Support
 
-Requires Node.js 22 or later (tests and packaging only; no dependencies, no build step).
+If this extension helps you, please **star ⭐ the repository** so others can find it too.
 
-```powershell
-npm test
-```
+If you appreciate my work, a small gesture like buying me a coffee ☕ would mean a lot:
 
-```powershell
-npm run pack
-```
+[![GitHub Sponsors](https://img.shields.io/badge/GitHub%20Sponsors-EA4AAA?logo=githubsponsors&logoColor=white)](https://github.com/sponsors/batthanhvan)
+[![PayPal](https://img.shields.io/badge/PayPal-Buy%20me%20a%20coffee-00457C?logo=paypal&logoColor=white)](https://paypal.me/anphungvan)
 
-`npm run pack` writes `dist/dual-subtitles-for-youtube-auto-translate-<version>.zip` with the
-committed files the extension needs (no tests, docs or notes). How the code works and the rules
-for changing it: [`CLAUDE.md`](CLAUDE.md).
+Found a bug or have an idea? [Open an issue](https://github.com/batthanhvan/youtube-dual-subtitles/issues).
+Want to get in touch? Email [phunganpp@gmail.com](mailto:phunganpp@gmail.com).
+
+## Contributing
+
+Code: [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md) · Terms: [`CONTRIBUTING.md`](CONTRIBUTING.md)
 
 ## License
 
-Dual Subtitles for YouTube - Auto Translate is dual-licensed under **GPLv3** and a **commercial license**.
-
-- GPLv3: see [`LICENSE`](LICENSE).
-- Commercial license: see [`LICENSE-COMMERCIAL.md`](LICENSE-COMMERCIAL.md). Licensor: batthanhvan
-  (phunganpp@gmail.com).
-- Contributions: see [`CONTRIBUTING.md`](CONTRIBUTING.md).
-
+Dual-licensed: **GPLv3** ([`LICENSE`](LICENSE)) or a **commercial license**
+([`LICENSE-COMMERCIAL.md`](LICENSE-COMMERCIAL.md); licensor batthanhvan, phunganpp@gmail.com).
 Copyright (C) 2026 batthanhvan.
 
-This project is a fork of [`Gythiro/yt-dual-subs`](https://github.com/Gythiro/yt-dual-subs)
-(MIT, Copyright (c) 2026 Gythiro). See [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
+Fork of [`Gythiro/yt-dual-subs`](https://github.com/Gythiro/yt-dual-subs) (MIT, Copyright (c) 2026
+Gythiro) — see [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md). Logo and pictures in
+`docs/images/` were drawn for this project.
 
-YouTube is a trademark of Google LLC. This project is not affiliated with or endorsed by Google,
-by the author of `yt-dual-subs`, or by other extensions with a similar name.
+YouTube is a trademark of Google LLC. Not affiliated with or endorsed by Google, by the author of
+`yt-dual-subs`, or by other extensions with a similar name.

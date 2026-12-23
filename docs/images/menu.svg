@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 344" width="340" height="344" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif" font-size="14">
+  <title>The ▾ menu of the extension's player button</title>
+  <rect width="340" height="344" rx="12" fill="#212121"/>
+
+  <!-- Subtitles: on -->
+  <text x="20" y="36" fill="#fff">Subtitles</text>
+  <rect x="300" y="21" width="20" height="20" rx="4" fill="#3ea6ff"/>
+  <path d="M304.5 31 l3.5 3.5 6.5-7" stroke="#fff" stroke-width="2" fill="none"/>
+  <line x1="12" y1="56" x2="328" y2="56" stroke="#fff" stroke-opacity=".12"/>
+
+  <!-- languages -->
+  <rect x="20" y="70" width="128" height="32" rx="6" fill="#383838"/>
+  <text x="32" y="91" fill="#fff">English</text><path d="M130 84 l5 5 5-5" stroke="#aaa" stroke-width="1.5" fill="none"/>
+  <text x="170" y="92" fill="#fff" text-anchor="middle" font-size="18">⇄</text>
+  <rect x="192" y="70" width="128" height="32" rx="6" fill="#383838"/>
+  <text x="204" y="91" fill="#ffe98a">Tiếng Việt</text><path d="M302 84 l5 5 5-5" stroke="#aaa" stroke-width="1.5" fill="none"/>
+
+  <!-- size and bold -->
+  <rect x="20" y="116" width="32" height="30" rx="6" fill="#383838"/><text x="36" y="136" fill="#fff" text-anchor="middle" font-size="18">−</text>
+  <text x="86" y="136" fill="#fff" text-anchor="middle">80 %</text>
+  <rect x="120" y="116" width="32" height="30" rx="6" fill="#383838"/><text x="136" y="136" fill="#fff" text-anchor="middle" font-size="18">+</text>
+  <rect x="236" y="121" width="20" height="20" rx="4" fill="none" stroke="#aaa" stroke-width="1.5"/>
+  <text x="266" y="136" fill="#fff" font-weight="700">Bold</text>
+  <line x1="12" y1="162" x2="328" y2="162" stroke="#fff" stroke-opacity=".12"/>
+
+  <!-- rows -->
+  <text x="20" y="194" fill="#fff">Drag subtitles</text>
+  <rect x="300" y="179" width="20" height="20" rx="4" fill="none" stroke="#aaa" stroke-width="1.5"/>
+  <text x="20" y="234" fill="#fff">Download subtitles (.zip)</text>
+  <text x="20" y="274" fill="#fff">Reset style</text>
+  <text x="20" y="314" fill="#fff">Settings</text>
+  <path d="M302 318 l14-14 M306 304 h10 v10" stroke="#aaa" stroke-width="1.5" fill="none"/>
+</svg>

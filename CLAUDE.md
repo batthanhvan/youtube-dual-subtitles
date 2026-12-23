@@ -203,7 +203,7 @@ Surveyed in `popup.html`, `options.html`, `content.js` (`MENU_ROWS`, `ensureTogg
 | `onInstalled` on update | opens `gythiro.github.io/yt-dual-subs/updated.html` (`background.js:2617`) | **A** | Disable; keep only the badge |
 | `onInstalled` on install | opens `options.html#start`, calls `deriveTargetLang()` | B / **A** | Keep opening options; drop `deriveTargetLang()` |
 | `SITE_URL` in `background.js`, `popup.js`, `options.js` | upstream's site | **A** | Nothing may link to it any more |
-| Icons | upstream's | C | Replace later |
+| Icons | upstream's | C | Replaced 2026-12-23 by this project's logo (`docs/images/logo.svg`: a "DA" monogram (Dual, Auto Translate), white D and amber A over two subtitle lines, on a deep purple tile; deliberately unlike upstream's dark tile with two bars and other subtitle extensions' speech bubbles), drawn for the project; `icons/icon16/48/128.png` and the popup / Settings header mark |
 | `optional_host_permissions` (14 AI/TTS services) | | **A** | Remove from the manifest |
 | `commands.toggle-read-aloud` | | **A** | Remove from the manifest |
 | `commands.toggle-translation-line` | toggles the `trans` line, now line 2 | B | Keep |
@@ -398,6 +398,7 @@ Do not request new permissions without asking the maintainer.
 - Do not guess YouTube's behaviour. Verify a new fact (reference code or a real video) and add it to section 3 with a source.
 - Before calling a feature done: `npm test`, load unpacked, try it on real YouTube, and say which cases of 1.4 were tried for real and which were not.
 - Anything touching licensing (code from elsewhere, dependencies, assets) is checked against section 4 first.
+- `README.md` is for users (features, marked new in this fork or kept); `docs/DEVELOPMENT.md` is for developers (commands, architecture, rules). Update them in the same change when a feature or a rule changes.
 - Personal, machine-specific notes go in `CLAUDE.local.md` (gitignored, loaded automatically by Claude Code); never commit it.
 
 ---

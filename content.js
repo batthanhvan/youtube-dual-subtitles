@@ -113,7 +113,7 @@
     // original line
     showOriginal: true,
     origFont: "youtube",         // YTDS-DUAL: YouTube's caption font (fonts.js)
-    origSize: 100,               // YTDS-DUAL: % of YouTube's caption size (caption-size.js); was 22 px
+    origSize: 80,                // YTDS-DUAL: % of YouTube's caption size (caption-size.js); was 22 px
     origBold: false,             // YTDS-DUAL: off = 400 like YouTube (default); on = 600 like upstream
     origColor: "#ffffff",
     origBg: "#080808",
@@ -123,7 +123,7 @@
     // translation line
     showTranslation: true,
     transFont: "youtube",        // YTDS-DUAL: YouTube's caption font
-    transSize: 100,              // YTDS-DUAL: % of YouTube's caption size; was 24 px
+    transSize: 80,               // YTDS-DUAL: % of YouTube's caption size; was 24 px
     transBold: false,            // YTDS-DUAL: see origBold
     transColor: "#ffe98a",
     transBg: "#080808",
@@ -1924,8 +1924,8 @@
     const v = menuEl.querySelector(".ytds-mc-val");
     if (v) {
       const C = self.YTDS_captionSize;
-      const a = C ? C.sizePct(settings.origSize, "origSize") : 100;
-      const b = C ? C.sizePct(settings.transSize, "transSize") : 100;
+      const a = C ? C.sizePct(settings.origSize, "origSize") : 80;
+      const b = C ? C.sizePct(settings.transSize, "transSize") : 80;
       v.textContent = a === b ? a + "%" : a + "% · " + b + "%";
     }
     const bold = menuEl.querySelector(".ytds-mc-bold");

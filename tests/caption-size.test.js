@@ -20,8 +20,8 @@ test("captionPx: the percentage scales it; no player size → 640×360", () => {
 });
 
 test("sizePct: old px values move to the nearest 5%", () => {
-  assert.equal(sizePct(22, "origSize"), 100);      // old default of line 1
-  assert.equal(sizePct(24, "transSize"), 100);     // old default of line 2
+  assert.equal(sizePct(22, "origSize"), 80);       // old default of line 1 → the default
+  assert.equal(sizePct(24, "transSize"), 80);      // old default of line 2 → the default
   assert.equal(sizePct(24, "origSize"), 150);      // chosen 24 px = 16 px × 150%
   assert.equal(sizePct(12), 75);
   assert.equal(sizePct(48), 300);
@@ -31,6 +31,6 @@ test("sizePct: percentages are kept within 50–300", () => {
   assert.equal(sizePct(100), 100);
   assert.equal(sizePct(135), 135);
   assert.equal(sizePct(400), 300);
-  assert.equal(sizePct(undefined), 100);
-  assert.equal(sizePct("x"), 100);
+  assert.equal(sizePct(undefined), 80);
+  assert.equal(sizePct("x"), 80);
 });

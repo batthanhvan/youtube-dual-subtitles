@@ -12,14 +12,14 @@ box "content.js (YouTube tab)" #F5F5F5
 end box
 participant "caption-size.js" as CS #E3F2FD
 
-PP -> S : size in % (100 = YouTube's 100%)
+PP -> S : size in % (100 = YouTube's 100%; <color:blue>default 80 %</color>)
 S -> SO : onStorageChanged
 SO -> A
 A -> RO : observe the player (once per player)
 A -> CS : sizePct(stored, key)
 note right of CS
   under 50 = old px value:
-  old default (22 / 24) → 100 %,
+  old default (22 / 24) → default <color:blue>80 %</color>,
   other → nearest 5 % of 16 px
 end note
 A -> CS : captionPx(width, height, %)

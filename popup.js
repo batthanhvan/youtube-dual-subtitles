@@ -62,7 +62,7 @@ const DEFAULTS = {
   // original line
   showOriginal: true,
   origFont: "youtube",         // YTDS-DUAL: YouTube's caption font (fonts.js)
-  origSize: 100,               // YTDS-DUAL: % (caption-size.js)
+  origSize: 80,                // YTDS-DUAL: % (caption-size.js)
   origBold: false,             // YTDS-DUAL: same as content.js
   origColor: "#ffffff",
   origBg: "#080808",
@@ -72,7 +72,7 @@ const DEFAULTS = {
   // translation line
   showTranslation: true,
   transFont: "youtube",        // YTDS-DUAL: YouTube's caption font
-  transSize: 100,              // YTDS-DUAL: %
+  transSize: 80,               // YTDS-DUAL: %
   transBold: false,            // YTDS-DUAL
   transColor: "#ffe98a",
   transBg: "#080808",

@@ -1740,9 +1740,9 @@ function previewFont(id) {
 // longer stored; it mirrors line 2 here as in the popup.
 const MIRROR_LOOK = {
   primaryLanguage: "en", secondaryLanguage: "vi", order: "orig-top", rowGap: 4,
-  showOriginal: true, origSize: 100, origBold: false, origColor: "#ffffff",
+  showOriginal: true, origSize: 80, origBold: false, origColor: "#ffffff",
   origBg: "#080808", origBgOpacity: 0.75, origStroke: "#000000", origStrokeOpacity: 0,
-  showTranslation: true, transSize: 100, transBold: false, transColor: "#ffe98a",
+  showTranslation: true, transSize: 80, transBold: false, transColor: "#ffe98a",
   transBg: "#080808", transBgOpacity: 0.75, transStroke: "#000000", transStrokeOpacity: 0
 };
 function readLinePair() {

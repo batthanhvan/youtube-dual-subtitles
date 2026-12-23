@@ -291,12 +291,8 @@ a { text-underline-offset: 3px; }
 .ofont-pick { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .ofont-pick label { color: var(--muted); font-size: 13px; }
 .ofont-pick-hd { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.ofont-on {
-  padding: 2px 9px; border-radius: 999px; border: 1px solid var(--line);
-  background: transparent; color: var(--muted); font: inherit; font-size: 12px; cursor: pointer;
-}
-.ofont-on:hover { color: var(--txt); }
-.ofont-on[aria-pressed="true"] { background: rgba(62, 166, 255, .15); border-color: #3ea6ff; color: #3ea6ff; }
+.ofont-pick .ofont-on { font-size: 12px; }
+.ofont-pick .ofont-only { font-size: 12px; white-space: normal; }
 .ofont-look .ofont-pick select { max-width: none; width: 100%; flex: none; }
 .ofont-look .ochk { grid-column: 1 / -1; }
 /* Which font the mirror is trying: one muted line under it, only while a

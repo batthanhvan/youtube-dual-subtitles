@@ -191,7 +191,7 @@ Surveyed in `popup.html`, `options.html`, `content.js` (`MENU_ROWS`, `ensureTogg
 | Getting started | upstream's guide | C | Hidden: replaced by **Options**, the popup's settings in a frame (`popup.html?in=settings`, no gear, no Download card; `docs/diagrams/options-pane.puml`). First run opens `#options` |
 | Translation service | API keys for LLM/DeepL, local model | **A** | Hide from the navigation |
 | Translation languages | which languages the `targetLang` list offers | B | Keep: it now narrows both language pickers (1.6) |
-| Subtitle fonts | system fonts, font import | B | Keep (needs the `fontSettings` permission). Its preview shows the two lines as the popup does: line 1 and line 2 languages, order and look; two font pickers (Line 1, Line 2), each with "Preview here" (the line a font from the lists is tried on), replace "Check for" (`docs/diagrams/font-mirror.puml`) |
+| Subtitle fonts | system fonts, font import | B | Keep (needs the `fontSettings` permission). Its preview shows the two lines as the popup does: line 1 and line 2 languages, order and look; two font pickers (Line 1, Line 2), each with two ticks, "Preview here" (a font from the lists is tried on that line) and "Only fonts that can draw <its language>" (one or both lines), replace "Check for" (`docs/diagrams/font-mirror.puml`) |
 | Read aloud | voices, TTS keys | **A** | Hide from the navigation |
 | About | UI language, appearance (skins), shortcuts, diagnostics, upstream links | B / **A** | Keep; **hide the upstream links**. "Report a problem" now opens this project's GitHub Issues |
 

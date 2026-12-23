@@ -1238,12 +1238,41 @@ function recentLang() {
   const target = fontTargetLang();
   return fontLangsSeen.find((c) => c !== target && LANGS && LANGS.get(c)) || "";
 }
-// YTDS-DUAL: the line being looked at, chosen with its "Preview here" button
-// (line 2 at first): a font tried from the lists shows on it, and its
-// language is what "Only fonts…" and the notes check. The white line is line 1.
-let fontCheckLine = "trans";
-function checkLang() {
-  return String((fontCheckLine === "orig" ? state.primaryLanguage : state.secondaryLanguage) || recentLang() || "en");
+// YTDS-DUAL: two ticks per line. "Preview here" (line 2 at first): a font
+// tried from the lists shows on that line. "Only fonts that can draw …": the
+// lists keep fonts that can draw that line's language (both ticked: both).
+// The languages checked (the filter, the "can't draw" notes) are those of the
+// "Only" lines; with none, those of the "Preview" lines; with none, both.
+const fontCheckLines = { orig: false, trans: true };
+const fontOnlyLines = { orig: false, trans: false };
+function lineLang(line) {
+  return String((line === "orig" ? state.primaryLanguage : state.secondaryLanguage) || "en");
+}
+function checkLangs() {
+  const only = ["orig", "trans"].filter((l) => fontOnlyLines[l]);
+  const ticked = only.length ? only : ["orig", "trans"].filter((l) => fontCheckLines[l]);
+  const out = (ticked.length ? ticked : ["orig", "trans"]).map(lineLang);
+  return out.filter((l, i) => out.indexOf(l) === i);
+}
+function checkLang() { return checkLangs()[0]; }
+// One verdict per font for all those languages: false if any says no, true
+// when all say yes, absent while one is unknown.
+function checkCov() {
+  const langs = checkLangs();
+  if (!langs.some((l) => fontCov[l])) return null;
+  const out = Object.create(null);
+  const ids = new Set();
+  for (const l of langs) if (fontCov[l]) for (const id in fontCov[l]) ids.add(id);
+  for (const id of ids) {
+    const v = langs.map((l) => fontCov[l] && (id in fontCov[l]) ? fontCov[l][id] : undefined);
+    if (v.some((x) => x === false)) out[id] = false;
+    else if (v.every((x) => x === true)) out[id] = true;
+    else if (v.every((x) => x !== undefined)) out[id] = null;
+  }
+  return out;
+}
+function probeCheckLangs(only) {
+  return Promise.all(checkLangs().map((l) => probeFontsFor(l, only)));
 }
 function whiteLang() { return String(state.primaryLanguage || "en"); }
 
@@ -1459,8 +1488,8 @@ function renderFonts() {
   keptEl.textContent = "";
   moreEl.textContent = "";
   if (unavailable && !fontImports.length) { paintFontCount(); paintFontPickers(); return; }   // YTDS-DUAL: + pickers
-  const lang = checkLang();
-  const cov = fontCov[lang] || null;
+  const langs = checkLangs();   // YTDS-DUAL: every ticked line's language
+  const cov = checkCov();
   const onlyBox = $("fontOnly");
   const only = !!(onlyBox && onlyBox.checked);
   const q = $("fontSearch") ? $("fontSearch").value : "";
@@ -1469,7 +1498,9 @@ function renderFonts() {
   // font has its verdict, the ones without one stay listed.
   // (a run that came back empty — no rulers — schedules its own retries,
   // a few; this only asks the first time, or again after a press)
-  if (only && fonts.some((f) => !cov || !(f.id in cov)) && fontProbing !== lang && !(fontProbeTries[lang] > 0)) {
+  // YTDS-DUAL: one language at a time (the probe chain queues them).
+  const lang = langs.find((l) => fonts.some((f) => !fontCov[l] || !(f.id in fontCov[l])) && fontProbing !== l && !(fontProbeTries[l] > 0));
+  if (only && lang && !langs.includes(fontProbing)) {
     probeFontsFor(lang).then(renderFonts);
   }
   const byId = new Map(fonts.map((f) => [f.id, f]));
@@ -1499,7 +1530,7 @@ function renderFonts() {
   let rest = fonts.filter((f) => !keptSet.has(f.id) && fontMatches(f, q));
   // While the measurement runs, the switch shows what is known to be able
   // rather than the whole list pretending to be the answer.
-  const measuring = only && fontProbing === lang && fontProbingAll;
+  const measuring = only && langs.includes(fontProbing) && fontProbingAll;   // YTDS-DUAL
   if (only) rest = rest.filter((f) => cov && (measuring ? cov[f.id] === true : cov[f.id] !== false));
   if (!rest.length) {
     const li = document.createElement("li");
@@ -1540,7 +1571,7 @@ let fontMoreShown = 0;
 let fontFlashId = "";        // the row a press just moved; scrolled into view on the next paint
 let fontProbeStep = null;    // [done, total] of the run in progress, so a repaint keeps it
 function fontNoteFor(id, kept) {
-  const cov = fontCov[checkLang()] || null;
+  const cov = checkCov();   // YTDS-DUAL
   if (!cov || cov[id] !== false) return "";
   const only = !!($("fontOnly") && $("fontOnly").checked);
   return ((kept && only) || id === fontPreviewId) ? "· " + t("fontNoGlyphs", "显示不了") : "";
@@ -1556,7 +1587,7 @@ function paintFontCount(done, total) {
   const el = $("fontMoreN");
   if (!el) return;
   if (!fontsInstalled) { el.textContent = ""; return; }
-  if (fontProbing === checkLang() && fontProbingAll) {
+  if (checkLangs().includes(fontProbing) && fontProbingAll) {   // YTDS-DUAL
     if (total) fontProbeStep = [done, total];
     const st = fontProbeStep;
     el.textContent = t("fontsCounting", "检查中…") + (st ? " " + st[0] + "/" + st[1] : "");
@@ -1568,7 +1599,12 @@ function paintFontCount(done, total) {
 // YTDS-DUAL: names the language it checks, since there is no "Check for" any more.
 function paintFontOnlyLabel() {
   const el = $("fontOnlyLabel");
-  if (el) el.textContent = tsub("fontsOnlyFor", [fontLangName(checkLang())], "Only fonts that can draw " + fontLangName(checkLang()));
+  const names = checkLangs().map(fontLangName).join(" + ");
+  if (el) el.textContent = tsub("fontsOnlyFor", [names], "Only fonts that can draw " + names);
+  for (const [id, l] of [["fontOnlyLabelOrig", "orig"], ["fontOnlyLabelTrans", "trans"]]) {   // YTDS-DUAL: per line
+    const n = fontLangName(lineLang(l));
+    if ($(id)) $(id).textContent = tsub("fontsOnlyFor", [n], "Only fonts that can draw " + n);
+  }
 }
 
 // YTDS-DUAL: the two line font pickers: YouTube, System default, then the
@@ -1605,18 +1641,31 @@ function onFontPick(line) {
   try { chrome.storage.sync.set({ [key]: sel.value }); } catch (_e) { /* ignore */ }
   paintMirrorFonts();
 }
-function lookAtLine(line) {
-  paintFontOnButtons(line);
-  if (fontCheckLine === line) return;
-  fontCheckLine = line;
+function lookAtLine(line, on) {
+  if (fontCheckLines[line] === on) return;
+  fontCheckLines[line] = on;
   paintFontOnlyLabel();
   fontsTargetChanged();
+  if (fontPreviewId) probeCheckLangs([fontPreviewId]).then(paintFontNotes);
 }
-function paintFontOnButtons(line) {
+function paintFontOnButtons() {
   for (const [id, l] of [["fontOnOrig", "orig"], ["fontOnTrans", "trans"]]) {
     const b = $(id);
-    if (b) b.setAttribute("aria-pressed", String((line || fontCheckLine) === l));
+    if (b) b.checked = !!fontCheckLines[l];
   }
+  for (const [id, l] of [["fontOnlyOrig", "orig"], ["fontOnlyTrans", "trans"]]) {
+    const b = $(id);
+    if (b) b.checked = !!fontOnlyLines[l];
+  }
+}
+// A per-line "Only fonts…" drives the page's one switch, which the list code reads.
+function onlyForLine(line, on) {
+  fontOnlyLines[line] = on;
+  const all = $("fontOnly");
+  if (all) all.checked = fontOnlyLines.orig || fontOnlyLines.trans;
+  for (const l of checkLangs()) fontProbeTries[l] = 0;   // a press is a fresh ask
+  paintFontOnlyLabel();
+  fontsTargetChanged();
 }
 
 // The language dropdown: the translation language first, then the original
@@ -1655,7 +1704,7 @@ function onFontLangChange() {
   paintFontOnlyLabel();
   paintFontSample();
   renderFonts();   // measures when the switch is on (renderFonts asks for it)
-  if (fontPreviewId) probeFontsFor(checkLang(), [fontPreviewId]).then(paintFontNotes);
+  if (fontPreviewId) probeCheckLangs([fontPreviewId]).then(paintFontNotes);   // YTDS-DUAL: every checked language
 }
 
 // Pressing a name tries it in the mirror — on the lines whose language is
@@ -1682,7 +1731,7 @@ function previewFont(id) {
   paintFontPrevName();
   // The verdict for this one font in the language looked at, if not known
   // yet: one measurement, not the whole list.
-  if (fontPreviewId) probeFontsFor(checkLang(), [fontPreviewId]).then(paintFontNotes);
+  if (fontPreviewId) probeCheckLangs([fontPreviewId]).then(paintFontNotes);   // YTDS-DUAL: every checked language
 }
 
 // YTDS-DUAL: the mirror shows the two lines as the popup's preview does —
@@ -1743,8 +1792,8 @@ function paintMirrorFonts() {
   if (!F || !o || !tr) return;
   const tried = fontPreviewId ? F.valueOf(fontPreviewId) : "";
   // YTDS-DUAL: a tried font shows on the line being looked at only.
-  const white = (tried && fontCheckLine === "orig") ? tried : String(state.origFont || "youtube");
-  const yellow = (tried && fontCheckLine === "trans") ? tried : String(state.transFont || "youtube");
+  const white = (tried && fontCheckLines.orig) ? tried : String(state.origFont || "youtube");
+  const yellow = (tried && fontCheckLines.trans) ? tried : String(state.transFont || "youtube");
   o.style.fontFamily = F.css(white);
   tr.style.fontFamily = F.css(yellow);
   paintMirrorLook();   // YTDS-DUAL
@@ -1843,7 +1892,7 @@ async function importFontFile(file) {
   renderFonts();
   showFontMsg(tsub("fontsImported", [r.name], "已导入「" + r.name + "」"), "ok");
   previewFont(r.id);
-  if ($("fontOnly") && $("fontOnly").checked) probeFontsFor(checkLang()).then(renderFonts);
+  if ($("fontOnly") && $("fontOnly").checked) probeCheckLangs().then(renderFonts);   // YTDS-DUAL
 }
 
 async function dropImport(id) {
@@ -1869,7 +1918,7 @@ async function dropImport(id) {
   if (fontPreviewId === id) previewFont("");
   renderFonts();
   showFontMsg("", null);
-  if ($("fontOnly") && $("fontOnly").checked) probeFontsFor(checkLang()).then(renderFonts);
+  if ($("fontOnly") && $("fontOnly").checked) probeCheckLangs().then(renderFonts);   // YTDS-DUAL
 }
 
 function removeFont(id) {
@@ -1939,7 +1988,7 @@ function fontsTargetChanged() {
   paintFontOnlyLabel();
   paintFontSample();
   renderFonts();
-  if ($("fontOnly") && $("fontOnly").checked) probeFontsFor(checkLang()).then(renderFonts);
+  if ($("fontOnly") && $("fontOnly").checked) probeCheckLangs().then(renderFonts);   // YTDS-DUAL
 }
 
 let stateLoaded = false;
@@ -3493,13 +3542,16 @@ function wire() {
     b.addEventListener("click", () => showSection(b.dataset.sec)));
   $("startToSetup").addEventListener("click", () => showSection("setup"));
   $("fontSearch").addEventListener("input", () => renderFonts());
-  $("fontOnly").addEventListener("change", () => { fontProbeTries[checkLang()] = 0; renderFonts(); });   // a press is a fresh ask
+  $("fontOnly").addEventListener("change", () => { for (const l of checkLangs()) fontProbeTries[l] = 0; renderFonts(); });   // YTDS-DUAL: every checked language   // a press is a fresh ask
   $("fontLang").addEventListener("change", onFontLangChange);
   // YTDS-DUAL: the line font pickers.
   for (const line of ["orig", "trans"]) {
     const sel = $(line === "orig" ? "fontPickOrig" : "fontPickTrans");
     sel.addEventListener("change", () => onFontPick(line));
-    $(line === "orig" ? "fontOnOrig" : "fontOnTrans").addEventListener("click", () => lookAtLine(line));
+    const box = $(line === "orig" ? "fontOnOrig" : "fontOnTrans");
+    box.addEventListener("change", () => lookAtLine(line, box.checked));
+    const onlyBox = $(line === "orig" ? "fontOnlyOrig" : "fontOnlyTrans");
+    onlyBox.addEventListener("change", () => onlyForLine(line, onlyBox.checked));
   }
   paintFontOnButtons();
   $("fontReset").addEventListener("click", () => {

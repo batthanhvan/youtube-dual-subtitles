@@ -401,26 +401,33 @@
       <div class="ofont-look">
         <!-- YTDS-DUAL: each line's font (origFont / transFont), as in the popup;
              replaces the "Check for" language picker, kept hidden. "Preview
-             here" picks the line a font from the lists is tried on. -->
+             here" (one or both) marks the lines a font from the lists is tried on;
+             "Only fonts that can draw" (one or both) narrows the lists to fonts
+             that can draw those lines' languages. -->
         <div class="ofont-pick">
           <div class="ofont-pick-hd">
             <label for="fontPickOrig" data-i18n="line1Lang">Line 1</label>
-            <button type="button" class="ofont-on" id="fontOnOrig" aria-pressed="false"
-                    data-i18n="fontsPreviewHere">Preview here</button>
+            <label class="ochk ofont-on"><input type="checkbox" id="fontOnOrig" />
+              <span data-i18n="fontsPreviewHere">Preview here</span></label>
           </div>
           <select id="fontPickOrig"></select>
+          <label class="ochk ofont-only"><input type="checkbox" id="fontOnlyOrig" />
+            <span id="fontOnlyLabelOrig" data-i18n="fontsOnly">Only fonts that can draw it</span></label>
         </div>
         <div class="ofont-pick">
           <div class="ofont-pick-hd">
             <label for="fontPickTrans" data-i18n="line2Lang">Line 2</label>
-            <button type="button" class="ofont-on" id="fontOnTrans" aria-pressed="false"
-                    data-i18n="fontsPreviewHere">Preview here</button>
+            <label class="ochk ofont-on"><input type="checkbox" id="fontOnTrans" />
+              <span data-i18n="fontsPreviewHere">Preview here</span></label>
           </div>
           <select id="fontPickTrans"></select>
+          <label class="ochk ofont-only"><input type="checkbox" id="fontOnlyTrans" />
+            <span id="fontOnlyLabelTrans" data-i18n="fontsOnly">Only fonts that can draw it</span></label>
         </div>
         <label class="ohint" for="fontLang" data-ytds-hidden data-i18n="fontsLangLabel">按语言看</label>
         <select id="fontLang" data-ytds-hidden></select>
-        <label class="ochk"><input type="checkbox" id="fontOnly" />
+        <!-- YTDS-DUAL: the one switch is driven by the two per-line ones above. -->
+        <label class="ochk" data-ytds-hidden><input type="checkbox" id="fontOnly" />
           <span id="fontOnlyLabel" data-i18n="fontsOnly">只看能显示的</span></label>
       </div>
       <p class="ohint ofont-trying" id="fontPrevName" aria-live="polite"></p>

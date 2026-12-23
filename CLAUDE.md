@@ -136,7 +136,7 @@ Use upstream's `DEFAULTS` object (`content.js:59`; a copy lives in `popup.js` an
 | F09 | Follows the player | Seeking, speed, SPA navigation, Shorts, embed, live, fullscreen, pre-roll ads | Upstream |
 | F10 | Translation cache | No re-translation for the same video, track and target | Upstream |
 | F11 | Fault tolerance | 429 or no network → switch source or retry with backoff; never break the YouTube page | Upstream |
-| F12 | Drag to position | Turn on "Drag subtitles", then drag the subtitle text; double-click it to reset. No corner grip (`docs/diagrams/drag-text.puml`) | Changed |
+| F12 | Drag to position | Turn on "Drag subtitles", then drag the subtitle text; "Reset style" puts it back. No corner grip, no double-click reset (`docs/diagrams/drag-text.puml`) | Changed |
 | F13 | Keyboard shortcut | `chrome.commands` `toggle-subtitles`, bound at `chrome://extensions/shortcuts` | Upstream |
 | F14 | Choose the two languages | Two pickers in the popup with a swap button, EN + VI by default, swap instead of duplicates, applied at once (1.6) | Changed (`popup.*`, upstream's `targetLang` picker) |
 
@@ -160,9 +160,9 @@ Surveyed in `popup.html`, `options.html`, `content.js` (`MENU_ROWS`, `ensureTogg
 | Menu: "Select text" | lets the user select subtitle text | — | Replaced by "Drag subtitles" (`dragText`, off by default): off = the text is selectable, on = dragging the text moves the subtitles (`docs/diagrams/drag-text.puml`) |
 | Menu: "Summary" | LLM video summary | **A** | Remove from `MENU_ROWS` |
 | Menu: "Download subtitles (.zip)" | — | new | Added: one `.zip` with `.srt`, `.txt` and `.html` for each line, progress over the player (`docs/diagrams/export-srt.puml`) |
-| Menu: "Reset style" | — | new | Added: both lines back to the defaults for position, font, size, colours, background and outline (`STYLE_KEYS`); the popup's button (upstream's "Reset position") does the same. Double-clicking the text in drag mode resets only the position (`docs/diagrams/reset-position.puml`) |
+| Menu: "Reset style" | — | new | Added: both lines back to the defaults for position, font, size, colours, background and outline (`STYLE_KEYS`); the popup's button (upstream's "Reset position") does the same. (`docs/diagrams/reset-position.puml`) |
 | Menu: "Settings" | opens the options page | B | Keep |
-| Two-line overlay, drag handle, double-click reset, first-run hints | | B / changed | Keep the overlay and the menu hint (mapping 1.5). The corner grip, its icon and its first-run hint are removed: the text is dragged instead |
+| Two-line overlay, drag handle, double-click reset, first-run hints | | B / changed | Keep the overlay and the menu hint (mapping 1.5). The corner grip, its icon, its double-click reset and its first-run hint are removed: the text is dragged instead; a double-click on it does nothing (YouTube did not go full screen from it on a real video) |
 | Summary panel | | **A** | Unreachable once the menu row is gone |
 
 #### Popup (`popup.html`, `popup.js`)
@@ -375,7 +375,7 @@ Do not request new permissions without asking the maintainer.
   | `docs/diagrams/dual-render-sequence.puml` | how `content.js` draws each line on its own timing, gtx with `sl` in `background.js` | step 3, changed after step 5 |
   | `docs/diagrams/line-languages.puml` | how the popup's two pickers set the pair and the video picks it up | step 4 |
 | `docs/diagrams/pack.puml` | how `npm run pack` builds the zip | step 6 |
-| `docs/diagrams/reset-position.puml` | "Reset style" (menu, popup) and the position-only double-click on the text | step 6 |
+| `docs/diagrams/reset-position.puml` | "Reset style" (menu, popup) | step 6 |
 | `docs/diagrams/drag-text.puml` | select the text (default) or drag it to move the subtitles | step 6 |
 | `docs/diagrams/export-srt.puml` | how the two lines become one .zip (SRT, TXT, HTML per line) | step 6 |
 | `docs/diagrams/export-line-source.puml` | where line 2's text comes from at download: YouTube's translation, asked again when the 429 gate is open, or Google | step 6 |

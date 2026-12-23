@@ -14,7 +14,7 @@ else (on)
   #E3F2FD:pointerdown on the line → onHandlePointerDown\n(pointer captured by the line);
   :pointermove → posMode "custom", posXpct / posYpct\n(kept inside the player, applyPosition);
   :pointerup → save once to chrome.storage.sync;
-  #E3F2FD:click on the line stopped: no pause;\ndouble-click → resetSubtitlePosition (preset place)\nand stopped: no full screen;
+  #E3F2FD:click on the line stopped: no pause;\ndouble-click left alone: no reset (use "Reset style");\nYouTube did not go full screen from it (real video);
 endif
 stop
 

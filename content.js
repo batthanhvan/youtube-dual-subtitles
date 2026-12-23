@@ -701,7 +701,6 @@
       el.addEventListener("pointerup", onHandlePointerUp);
       el.addEventListener("pointercancel", onHandlePointerUp);
       el.addEventListener("click", onLineClick);
-      el.addEventListener("dblclick", onLineDblClick);
     }
     overlay.classList.toggle("ytds-shorts", isShorts());
     player.appendChild(overlay);
@@ -868,18 +867,15 @@
     e.stopPropagation();
   }
 
-  // YTDS-DUAL: the text is the grip, only while "Drag" is on. Clicks and
-  // double-clicks on it must not reach the player (pause, full screen).
+  // YTDS-DUAL: the text is the grip, only while "Drag" is on. A click on it
+  // must not reach the player (pause). A double-click is left alone: no reset,
+  // and on a real video YouTube did not go full screen from it.
   function onLinePointerDown(e) {
     if (!settings.dragText || e.button !== 0) return;
     onHandlePointerDown(e);
   }
   function onLineClick(e) {
     if (settings.dragText) e.stopPropagation();
-  }
-  function onLineDblClick(e) {
-    if (!settings.dragText) return;
-    onHandleDblClick(e);             // double-click the text: back to the preset place
   }
 
   function onHandlePointerMove(e) {
@@ -967,8 +963,8 @@
     extCall(() => chrome.storage.sync.set(back));
   }
 
-  // YTDS-DUAL: upstream's double-click reset, also run by double-clicking the
-  // text in drag mode.
+  // YTDS-DUAL: upstream's double-click reset (its grip is gone); run by
+  // "Reset style".
   function resetSubtitlePosition() {
     // Cancel any pending drag-save timer; otherwise the still-pending write from
     // the preceding pointerup(s) fires ~60ms later and clobbers this reset back

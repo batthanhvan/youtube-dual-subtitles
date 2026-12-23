@@ -478,6 +478,8 @@ a { text-underline-offset: 3px; }
    toggled by the hidden attribute has to say so itself — the section switch
    showed all three panels stacked without this. */
 .odetail[hidden] { display: none; }
+/* YTDS-DUAL: the Options pane holds the popup in a frame. */
+.oopts-frame { display: block; width: 100%; max-width: 420px; border: 0; min-height: 200px; background: transparent; }
 .odetail-head { display: flex; align-items: center; gap: 10px; }
 .odetail-head h2 { margin: 0; font-size: 16px; font-weight: 600; }
 .okind {

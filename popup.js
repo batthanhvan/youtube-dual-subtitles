@@ -2,6 +2,11 @@
 // Loads/saves settings to chrome.storage.sync; content.js applies them live.
 // The live preview uses the SAME font map + rgba/outline logic as content.js.
 
+// YTDS-DUAL: also shown inside Settings → Options (options.html). There the
+// page is not a popup: no fixed width, no gear, no download (no video).
+const IN_SETTINGS = new URLSearchParams(location.search).get("in") === "settings";
+if (IN_SETTINGS) document.documentElement.classList.add("ytds-in-settings");
+
 // ---- shared settings model ------------------------------------------------
 // Every key here must agree with content.js DEFAULTS where both carry it. The
 // two lists are NOT identical and the comment used to claim they were: this one
@@ -2107,6 +2112,11 @@ function showModelMsg(text) {
 // openOptionsPage() cannot carry a hash, so a request for one section opens the
 // page by URL instead.
 function openOptionsAt(hash) {
+  // YTDS-DUAL: inside Settings, move the Settings page instead of opening a tab.
+  if (IN_SETTINGS) {
+    try { if (hash) window.parent.location.hash = hash; } catch (_e) { /* ignore */ }
+    return;
+  }
   try {
     if (typeof hash === "string" && hash) {
       chrome.tabs.create({ url: chrome.runtime.getURL("options.html") + hash });

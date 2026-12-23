@@ -1,0 +1,28 @@
+@startuml options-pane
+' Settings → "Options": the popup's settings inside the options page
+' (options.html / options.js, popup.html?in=settings). Blue = this project.
+title Settings page: the Options pane
+
+actor Viewer as U
+participant "options.js" as O
+participant "popup.html?in=settings\n(popup.js in a frame)" as P #E3F2FD
+database "chrome.storage.sync" as S
+participant "popup (toolbar)\nand content.js" as X
+
+U -> O : open Settings (menu ▾, gear, first run #options)
+O -> O : showSection(hash)\n<color:blue>unknown, hidden or "start" → "options"</color>
+O -> P : <color:blue>loadOptionsFrame(): src = popup.html?in=settings (once)</color>
+P -> P : <color:blue>IN_SETTINGS: html.ytds-in-settings</color>\n<color:blue>no fixed width, no gear, no Download card</color>
+P -> O : <color:blue>height follows content (ResizeObserver)</color>
+U -> P : change a setting
+P -> S : same keys as the toolbar popup
+S -> X : onChanged: the video and an open popup follow
+U -> P : "Manage languages…" / "Manage fonts…"
+P -> O : <color:blue>parent location.hash = #langs / #fonts</color>\n(no new tab)
+note right of O
+  Nav: Options, Translation languages,
+  Subtitle fonts, About.
+  Hidden: Getting started (replaced),
+  Translation service, Read aloud (AI).
+end note
+@enduml

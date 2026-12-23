@@ -1362,5 +1362,13 @@
   "lineBold": {
     "message": "Bold",
     "description": "Popup, line style card: checkbox; on = bold text for this line."
+  },
+  "optNavOptions": {
+    "message": "Options",
+    "description": "Settings page: the pane with the popup's settings."
+  },
+  "optOptionsIntro": {
+    "message": "The same settings as the popup. A change here applies to the video at once.",
+    "description": "Settings page: intro of the Options pane."
   }
 }

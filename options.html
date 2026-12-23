@@ -43,7 +43,10 @@
       <!-- Section switch. First-run opens #start, so the first thing a new user
            sees is the three-step page, not an API key form. -->
       <nav class="onav" id="onav" aria-label="设置分区" data-i18n-aria="optSections">
-        <button type="button" class="onav-item" data-sec="start" data-i18n="optNavStart">新手入门</button>
+        <!-- YTDS-DUAL: "Options" (the popup's settings, popup.html?in=settings)
+             replaces "Getting started", which stays hidden. -->
+        <button type="button" class="onav-item" data-sec="options" data-i18n="optNavOptions">Options</button>
+        <button type="button" class="onav-item" data-sec="start" data-ytds-hidden data-i18n="optNavStart">新手入门</button>
         <!-- YTDS-DUAL: hidden (AI): own-key translation services. -->
         <button type="button" class="onav-item on" data-sec="setup" data-ytds-hidden data-i18n="optNavSetup">翻译服务</button>
         <button type="button" class="onav-item" data-sec="langs" data-i18n="optNavLangs">译文语言列表</button>
@@ -160,6 +163,11 @@
          preview shows, so the page previews the product consistently. Step 3
          compares translation QUALITY and needs its own chop/whole pair
          (startPicChop*/Whole*). Unifying them would break one or the other. -->
+    <!-- YTDS-DUAL: the popup itself, so both always show the same settings. -->
+    <section class="odetail oopts" id="secOptions" hidden>
+      <iframe id="optionsFrame" class="oopts-frame" title="Options" data-i18n-title="optNavOptions"></iframe>
+    </section>
+
     <section class="odetail ostart" id="secStart" hidden>
       <!-- The single decision a fresh install asks for — one card, not loose
            controls floating over the steps. -->

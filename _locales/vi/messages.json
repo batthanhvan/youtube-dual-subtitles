@@ -1358,5 +1358,13 @@
   "lineBold": {
     "message": "Chữ đậm",
     "description": "Popup, line style card: checkbox; on = bold text for this line."
+  },
+  "optNavOptions": {
+    "message": "Tùy chọn",
+    "description": "Settings page: the pane with the popup's settings."
+  },
+  "optOptionsIntro": {
+    "message": "Giống các cài đặt trong popup. Thay đổi ở đây áp dụng ngay cho video.",
+    "description": "Settings page: intro of the Options pane."
   }
 }

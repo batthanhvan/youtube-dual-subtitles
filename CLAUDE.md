@@ -187,7 +187,7 @@ Surveyed in `popup.html`, `options.html`, `content.js` (`MENU_ROWS`, `ensureTogg
 
 | Pane | Today | Cat. | Action |
 |---|---|:---:|---|
-| Getting started | upstream's guide | C | Keep, rewrite later |
+| Getting started | upstream's guide | C | Hidden: replaced by **Options**, the popup's settings in a frame (`popup.html?in=settings`, no gear, no Download card; `docs/diagrams/options-pane.puml`). First run opens `#options` |
 | Translation service | API keys for LLM/DeepL, local model | **A** | Hide from the navigation |
 | Translation languages | which languages the `targetLang` list offers | B | Keep: it now narrows both language pickers (1.6) |
 | Subtitle fonts | system fonts, font import | B | Keep (needs the `fontSettings` permission) |
@@ -380,6 +380,7 @@ Do not request new permissions without asking the maintainer.
 | `docs/diagrams/export-srt.puml` | how the two lines become one .zip (SRT, TXT, HTML per line) | step 6 |
 | `docs/diagrams/export-line-source.puml` | where line 2's text comes from at download: YouTube's translation, asked again when the 429 gate is open, or Google | step 6 |
 | `docs/diagrams/export-partial-google.puml` | download of a line played from Google: all done, partly done, or YouTube's translation when the 429 gate is open | step 6 |
+| `docs/diagrams/options-pane.puml` | Settings → Options: the popup's settings inside the options page | step 6 |
 | `docs/diagrams/caption-size.puml` | font size like YouTube's captions, following the player's size | step 6 |
 - Write resolver tests before resolver code. `captionTracks` fixtures must look like YouTube's (`vssId`, `kind`, `isTranslatable`, `baseUrl`); they are hand-written, never copied from GPL/AGPL projects.
 - Do not guess YouTube's behaviour. Verify a new fact (reference code or a real video) and add it to section 3 with a source.

@@ -1101,6 +1101,7 @@ function removeLang(code) {
 // tab opens `options.html#start`, so a brand new user lands on the three-step
 // page instead of an API key form they have no reason to fill in yet.
 const SECTIONS = {
+  options: { el: "secOptions", title: "optNavOptions", intro: "optOptionsIntro" },   // YTDS-DUAL
   start: { el: "secStart", title: "optNavStart", intro: "startIntro" },
   setup: { el: "detail", title: "optTitle", intro: "optIntro" },
   langs: { el: "secLangs", title: "optNavLangs", intro: "langsIntro" },
@@ -1109,12 +1110,32 @@ const SECTIONS = {
   about: { el: "secAbout", title: "optNavAbout", intro: "aboutIntro" }
 };
 
-// YTDS-DUAL: hidden (AI): these panes are never shown; their links land on
-// Getting started.
-const HIDDEN_SECTIONS = new Set(["setup", "readaloud"]);
+// YTDS-DUAL: hidden (AI): these panes are never shown; nor is Getting started,
+// replaced by Options. Their links land on Options.
+const HIDDEN_SECTIONS = new Set(["setup", "readaloud", "start"]);
+
+// YTDS-DUAL: the Options pane is the popup in a frame (popup.js hides what
+// only makes sense next to a video). Loaded on first view; its height follows
+// its content, so the page scrolls, not the frame.
+let optionsFrameLoaded = false;
+function loadOptionsFrame() {
+  const f = $("optionsFrame");
+  if (!f || optionsFrameLoaded) return;
+  optionsFrameLoaded = true;
+  f.addEventListener("load", () => {
+    try {
+      const doc = f.contentDocument;
+      const fit = () => { f.style.height = doc.documentElement.scrollHeight + "px"; };
+      new ResizeObserver(fit).observe(doc.body);
+      fit();
+    } catch (_e) { /* ignore */ }
+  });
+  f.src = "popup.html?in=settings";
+}
 
 function showSection(name) {
-  const sec = SECTIONS[name] && !HIDDEN_SECTIONS.has(name) ? name : "start";
+  const sec = SECTIONS[name] && !HIDDEN_SECTIONS.has(name) ? name : "options";   // YTDS-DUAL: was "start"
+  if (sec === "options") loadOptionsFrame();   // YTDS-DUAL
   for (const [key, def] of Object.entries(SECTIONS)) {
     const el = $(def.el);
     if (el) el.hidden = key !== sec;

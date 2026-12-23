@@ -2590,7 +2590,7 @@ chrome.runtime.onInstalled.addListener((details) => {
     // in the user's language, and step 2 (the subtitle box can be dragged) is
     // the one thing new users demonstrably miss.
     try {
-      chrome.tabs.create({ url: chrome.runtime.getURL("options.html") + "#start" });
+      chrome.tabs.create({ url: chrome.runtime.getURL("options.html") + "#options" });   // YTDS-DUAL: was #start
     } catch (_e) { /* ignore */ }
     return;
   }

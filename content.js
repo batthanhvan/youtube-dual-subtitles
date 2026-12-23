@@ -2338,6 +2338,7 @@
   // Flow: docs/diagrams/dual-render-sequence.puml.
   const DUAL_LINES = true;
   const DL = self.YTDS_dualLines;
+  const AS = self.YTDS_asrSentences;   // YTDS-DUAL: ASR cut word by word
   const DUAL_WHICH = ["primary", "secondary"];
   let dual = null;          // { vid, targets, lines, shown }
   let dualTimer = null;
@@ -2371,12 +2372,22 @@
     dualEpoch++;
     dual = { vid: d.videoId || currentVideoId, targets: {}, lines: {},
       shown: { primary: null, secondary: null } };
+    const prepared = {};
+    for (const which of DUAL_WHICH) prepared[which] = DL.prepareLine(d[which]);
+    // YTDS-DUAL: an ASR source with a Google line is cut into short sentences
+    // word by word, for that line and the line showing it as is, so both
+    // change together (asr-sentences.js, docs/diagrams/asr-sentences.puml).
+    const src = DUAL_WHICH.map((w) => d[w]).find((m) => m && m.track && Array.isArray(m.cues));
+    const cut = AS && src && src.track.kind === "asr" &&
+      DUAL_WHICH.some((w) => prepared[w] && prepared[w].mode === "gtx")
+      ? DL.withEnds(AS.segmentWords(src.cues)) : null;
     for (const which of DUAL_WHICH) {
       const m = d[which];
       dual.targets[which] = (m && m.target) || "";
-      const L = DL.prepareLine(m);
+      const L = prepared[which];
+      if (L && cut && cut.length && L.mode !== "tlang") L.cues = cut;
       if (L && L.mode === "gtx") {
-        const built = computeSentenceGroups(L.cues);
+        const built = cut && cut.length ? AS.oneGroupPerCue(L.cues) : computeSentenceGroups(L.cues);
         L.groups = built.groups;
         L.cueToGroup = built.cueToGroup;
         L.trans = new Map();      // group index -> translated sentence

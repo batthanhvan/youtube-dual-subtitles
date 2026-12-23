@@ -1,0 +1,31 @@
+@startuml asr-sentences
+title An ASR source with a Google line: cut into short sentences word by word
+' New 2026-12-23 (blue). Manual tracks and YouTube-translated lines are unchanged.
+start
+:inject.js parseJson3: each ASR event keeps\n<color:blue>words = [start ms, text]</color> (tStartMs + tOffsetMs of each seg);
+if (source track is ASR\nand a line is translated by Google?) then (yes)
+  #lightblue:asr-sentences.js segmentWords:\nall words in time order; each word ends at its own pace\n(70 ms a character, at least 200 ms), never past the next word;
+  repeat :next word w;
+    if (new speaker (>>), sound tag, or a pause > 700 ms before w?) then (yes)
+      #lightblue:close the sentence before w;
+    endif
+    :add w;
+    while (longer than 2 subtitle lines\n(84 characters; Chinese, Korean 32; Japanese 26)\nor 7 s?) is (yes)
+      #lightblue:cut at the best place: end of sentence > comma >\nbefore "and", "but", "so"… > longest pause;\nnever after "the", "a", "and"…; at least 20 characters on the left;
+    endwhile (no)
+    if (w ends a sentence (. ? ! 。…),\nor a comma once the sentence has 20 characters?) then (yes)
+      #lightblue:close the sentence after w;
+    endif
+  repeat while (more words?)
+  #lightblue:each sentence shows from its first word until the next one starts\n(at most 1 s after its last word, at least 5/6 s);
+  #lightblue:the Google line and the line shown as is both use these sentences:\none translation per sentence, both lines change together;
+else (no)
+  :as before: YouTube's cues; a Google line groups whole cues\n(sentence-groups.puml);
+endif
+stop
+legend right
+  blue = new
+  limits: two lines of the common subtitle guides (Netflix: 42 a line
+  for Latin scripts, 16 Chinese/Korean, 13 Japanese; 5/6 s … 7 s)
+endlegend
+@enduml

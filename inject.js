@@ -199,9 +199,13 @@
       if (!ev || !Array.isArray(ev.segs)) continue;
       let text = "";
       let off = 0;
+      const words = [];             // YTDS-DUAL: [start ms, text] of each ASR word
+      let timed = false;
       for (const s of ev.segs) {
         if (s && typeof s.utf8 === "string") {
           text += s.utf8;
+          if (typeof s.tOffsetMs === "number") timed = true;
+          if (s.utf8.trim()) words.push([(ev.tStartMs || 0) + (s.tOffsetMs || 0), s.utf8]);
           // Track the last NON-BLANK word's offset. ASR tracks carry per-word
           // tOffsetMs; blank segs ("\n") may carry one too and would inflate it.
           if (s.utf8.trim() && typeof s.tOffsetMs === "number") off = s.tOffsetMs;
@@ -225,6 +229,7 @@
       // roughly the cue duration and therefore almost always a sentence break.
       const cue = { start, dur, text, lastOff: start + off };
       if (newSpeaker) cue.newSpeaker = true;      // YTDS-DUAL
+      if (timed) cue.words = words;   // YTDS-DUAL: asr-sentences.js cuts by word
       cues.push(cue);
     }
     return cues;

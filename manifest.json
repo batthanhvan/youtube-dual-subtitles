@@ -42,6 +42,7 @@
         "fonts.js",
         "languages.js",
         "dual-lines.js",
+        "asr-sentences.js",
         "line-languages.js",
         "caption-size.js",
         "subtitle-files.js",

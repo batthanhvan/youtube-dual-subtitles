@@ -399,10 +399,20 @@
         <div class="ytds-prev-line ytds-prev-trans" id="fontPrevTrans" dir="auto" data-i18n="sampleTrans">敏捷的棕色狐狸</div>
       </div>
       <div class="ofont-look">
-        <label class="ohint" for="fontLang" data-i18n="fontsLangLabel">按语言看</label>
-        <select id="fontLang"></select>
+        <!-- YTDS-DUAL: each line's font (origFont / transFont), as in the popup;
+             replaces the "Check for" language picker, kept hidden. -->
+        <div class="ofont-pick">
+          <label for="fontPickOrig" data-i18n="line1Lang">Line 1</label>
+          <select id="fontPickOrig"></select>
+        </div>
+        <div class="ofont-pick">
+          <label for="fontPickTrans" data-i18n="line2Lang">Line 2</label>
+          <select id="fontPickTrans"></select>
+        </div>
+        <label class="ohint" for="fontLang" data-ytds-hidden data-i18n="fontsLangLabel">按语言看</label>
+        <select id="fontLang" data-ytds-hidden></select>
         <label class="ochk"><input type="checkbox" id="fontOnly" />
-          <span data-i18n="fontsOnly">只看能显示的</span></label>
+          <span id="fontOnlyLabel" data-i18n="fontsOnly">只看能显示的</span></label>
       </div>
       <p class="ohint ofont-trying" id="fontPrevName" aria-live="polite"></p>
       <p class="omsg warn" id="fontUnavailable" data-i18n="fontsUnavailable" hidden>这个浏览器不让扩展读取已安装的字体，只能用「系统默认」。</p>

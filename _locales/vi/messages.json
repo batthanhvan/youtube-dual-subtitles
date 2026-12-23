@@ -1366,5 +1366,10 @@
   "optOptionsIntro": {
     "message": "Giống các cài đặt trong popup. Thay đổi ở đây áp dụng ngay cho video.",
     "description": "Settings page: intro of the Options pane."
+  },
+  "fontsOnlyFor": {
+    "message": "Chỉ phông chữ vẽ được $LANG$",
+    "description": "Subtitle fonts: filter switch; $LANG$ = the language of the line being looked at.",
+    "placeholders": { "lang": { "content": "$1" } }
   }
 }

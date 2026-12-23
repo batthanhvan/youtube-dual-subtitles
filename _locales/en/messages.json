@@ -1370,5 +1370,10 @@
   "optOptionsIntro": {
     "message": "The same settings as the popup. A change here applies to the video at once.",
     "description": "Settings page: intro of the Options pane."
+  },
+  "fontsOnlyFor": {
+    "message": "Only fonts that can draw $LANG$",
+    "description": "Subtitle fonts: filter switch; $LANG$ = the language of the line being looked at.",
+    "placeholders": { "lang": { "content": "$1" } }
   }
 }

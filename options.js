@@ -1141,6 +1141,26 @@ function loadOptionsFrame() {
   f.src = "popup.html?in=settings";
 }
 
+// YTDS-DUAL: the header is as tall as its tallest intro, so switching panes
+// does not move the page below it.
+function fitHeader() {
+  const intro = $("pageIntro"), title = $("pageTitle"), hd = intro && intro.closest("header");
+  if (!hd) return;
+  const keep = [title.textContent, intro.textContent];
+  hd.style.minHeight = "";
+  let max = 0;
+  for (const [key, def] of Object.entries(SECTIONS)) {
+    if (HIDDEN_SECTIONS.has(key)) continue;
+    title.textContent = t(def.title, keep[0]);
+    intro.textContent = t(def.intro, keep[1]);
+    max = Math.max(max, hd.getBoundingClientRect().height);
+  }
+  [title.textContent, intro.textContent] = keep;
+  hd.style.minHeight = Math.ceil(max) + "px";
+}
+let fitHeaderTimer = 0;
+window.addEventListener("resize", () => { clearTimeout(fitHeaderTimer); fitHeaderTimer = setTimeout(fitHeader, 100); });
+
 function showSection(name) {
   const sec = SECTIONS[name] && !HIDDEN_SECTIONS.has(name) ? name : "options";   // YTDS-DUAL: was "start"
   if (sec === "options") loadOptionsFrame();   // YTDS-DUAL
@@ -1218,8 +1238,14 @@ function recentLang() {
   const target = fontTargetLang();
   return fontLangsSeen.find((c) => c !== target && LANGS && LANGS.get(c)) || "";
 }
-function checkLang() { return fontCheckLang || state.primaryLanguage || recentLang() || "en"; }   // YTDS-DUAL: line 1 first
-function whiteLang() { return checkLang(); }
+// YTDS-DUAL: the pane looks at the line whose font picker was used last
+// (line 2 at first): its language is what "Only fonts…" and the notes check,
+// and a font being tried shows on that line. The white line is line 1.
+let fontCheckLine = "trans";
+function checkLang() {
+  return String((fontCheckLine === "orig" ? state.primaryLanguage : state.secondaryLanguage) || recentLang() || "en");
+}
+function whiteLang() { return String(state.primaryLanguage || "en"); }
 
 // Installed fonts, then the imported ones (tagged), in one list — the
 // pickers do not care where a font came from, only that it is here.
@@ -1432,7 +1458,7 @@ function renderFonts() {
   })();
   keptEl.textContent = "";
   moreEl.textContent = "";
-  if (unavailable && !fontImports.length) { paintFontCount(); return; }
+  if (unavailable && !fontImports.length) { paintFontCount(); paintFontPickers(); return; }   // YTDS-DUAL: + pickers
   const lang = checkLang();
   const cov = fontCov[lang] || null;
   const onlyBox = $("fontOnly");
@@ -1486,6 +1512,7 @@ function renderFonts() {
   }
   for (const f of rest) moreEl.appendChild(fontRow(f, false));
   fontMoreShown = rest.length;
+  paintFontPickers();   // YTDS-DUAL
   paintFontCount();
   // A font being tried whose row the switch or the search just took away
   // would leave the mirror on a font nobody can see or cancel: the try ends.
@@ -1538,7 +1565,53 @@ function paintFontCount(done, total) {
   el.textContent = "(" + fontMoreShown + ")";
 }
 
-function paintFontOnlyLabel() { /* the switch's label is static now */ }
+// YTDS-DUAL: names the language it checks, since there is no "Check for" any more.
+function paintFontOnlyLabel() {
+  const el = $("fontOnlyLabel");
+  if (el) el.textContent = tsub("fontsOnlyFor", [fontLangName(checkLang())], "Only fonts that can draw " + fontLangName(checkLang()));
+}
+
+// YTDS-DUAL: the two line font pickers: YouTube, System default, then the
+// kept fonts (the popup's list); a font that cannot draw the line's language
+// says so. The value in force is always listed.
+function paintFontPickers() {
+  const F = self.YTDS_FONTS;
+  if (!F) return;
+  const fonts = allFonts();
+  const kept = keptFontIds();
+  for (const [selId, key, lang] of [["fontPickOrig", "origFont", state.primaryLanguage], ["fontPickTrans", "transFont", state.secondaryLanguage]]) {
+    const sel = $(selId);
+    if (!sel || document.activeElement === sel) continue;
+    const cur = String(state[key] || "youtube");
+    const vals = ["youtube", "system"].concat(kept.map((id) => F.valueOf(id)));
+    if (vals.indexOf(cur) < 0) vals.push(cur);
+    const cov = fontCov[String(lang || "")] || null;
+    sel.textContent = "";
+    for (const v of vals) {
+      const o = document.createElement("option");
+      o.value = v;
+      const no = cov && F.isFont(v) && cov[F.idOf(v)] === false;
+      o.textContent = F.label(v, fonts, t) + (no ? " · " + t("fontNoGlyphs", "显示不了") : "");
+      sel.appendChild(o);
+    }
+    sel.value = cur;
+  }
+}
+function onFontPick(line) {
+  const sel = $(line === "orig" ? "fontPickOrig" : "fontPickTrans");
+  const key = line === "orig" ? "origFont" : "transFont";
+  if (!sel) return;
+  state[key] = sel.value;
+  try { chrome.storage.sync.set({ [key]: sel.value }); } catch (_e) { /* ignore */ }
+  lookAtLine(line);
+  paintMirrorFonts();
+}
+function lookAtLine(line) {
+  if (fontCheckLine === line) return;
+  fontCheckLine = line;
+  paintFontOnlyLabel();
+  fontsTargetChanged();
+}
 
 // The language dropdown: the translation language first, then the original
 // languages of recently watched videos, then everything else. Names come
@@ -1663,8 +1736,9 @@ function paintMirrorFonts() {
   const o = $("fontPrevOrig"), tr = $("fontPrevTrans");
   if (!F || !o || !tr) return;
   const tried = fontPreviewId ? F.valueOf(fontPreviewId) : "";
-  const white = tried || String(state.origFont || "youtube");
-  const yellow = (tried && checkLang() === fontTargetLang()) ? tried : String(state.transFont || "youtube");
+  // YTDS-DUAL: a tried font shows on the line being looked at only.
+  const white = (tried && fontCheckLine === "orig") ? tried : String(state.origFont || "youtube");
+  const yellow = (tried && fontCheckLine === "trans") ? tried : String(state.transFont || "youtube");
   o.style.fontFamily = F.css(white);
   tr.style.fontFamily = F.css(yellow);
   paintMirrorLook();   // YTDS-DUAL
@@ -3125,7 +3199,7 @@ function initCrossPageSync() {
       if (c.origFont || c.transFont) {
         if (c.origFont) state.origFont = String(c.origFont.newValue || "system");
         if (c.transFont) state.transFont = String(c.transFont.newValue || "system");
-        if (fontsInit === 2) paintMirrorFonts();
+        if (fontsInit === 2) { paintMirrorFonts(); paintFontPickers(); }   // YTDS-DUAL: + pickers
       }
       if (c.ttsEnabled) {
         const en = $("ttsEnabled");
@@ -3415,6 +3489,12 @@ function wire() {
   $("fontSearch").addEventListener("input", () => renderFonts());
   $("fontOnly").addEventListener("change", () => { fontProbeTries[checkLang()] = 0; renderFonts(); });   // a press is a fresh ask
   $("fontLang").addEventListener("change", onFontLangChange);
+  // YTDS-DUAL: the line font pickers.
+  for (const line of ["orig", "trans"]) {
+    const sel = $(line === "orig" ? "fontPickOrig" : "fontPickTrans");
+    sel.addEventListener("change", () => onFontPick(line));
+    sel.addEventListener("focus", () => lookAtLine(line));
+  }
   $("fontReset").addEventListener("click", () => {
     fontKept = null;
     persistFonts();
@@ -3559,6 +3639,7 @@ applyI18n();
 // YTDS-DUAL: hidden (upstream link): feedbackLink is not set.
 initAbout();
 showSection(location.hash.slice(1));
+fitHeader();   // YTDS-DUAL
 
 // Wired BEFORE the storage reads: the buttons are in the DOM from the first
 // frame, and a click landing in the gap between paint and boot used to do

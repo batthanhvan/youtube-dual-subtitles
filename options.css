@@ -286,6 +286,12 @@ a { text-underline-offset: 3px; }
 .ofont-look .ohint { margin: 0; white-space: nowrap; }
 .ofont-look select { flex: 1 1 200px; max-width: 50%; min-width: 0; padding: 6px 28px 6px 9px; }
 .ofont-look .ochk { white-space: nowrap; }
+/* YTDS-DUAL: the two line font pickers, laid out like the popup's language pair. */
+.ofont-look { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 12px; align-items: end; }
+.ofont-pick { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.ofont-pick label { color: var(--muted); font-size: 13px; }
+.ofont-look .ofont-pick select { max-width: none; width: 100%; flex: none; }
+.ofont-look .ochk { grid-column: 1 / -1; }
 /* Which font the mirror is trying: one muted line under it, only while a
    font is being tried (the wash on the row alone is too faint to be the
    only sign, and the row may be scrolled away). */

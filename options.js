@@ -1218,7 +1218,7 @@ function recentLang() {
   const target = fontTargetLang();
   return fontLangsSeen.find((c) => c !== target && LANGS && LANGS.get(c)) || "";
 }
-function checkLang() { return fontCheckLang || recentLang() || "en"; }
+function checkLang() { return fontCheckLang || state.primaryLanguage || recentLang() || "en"; }   // YTDS-DUAL: line 1 first
 function whiteLang() { return checkLang(); }
 
 // Installed fonts, then the imported ones (tagged), in one list — the
@@ -1606,6 +1606,58 @@ function previewFont(id) {
   if (fontPreviewId) probeFontsFor(checkLang(), [fontPreviewId]).then(paintFontNotes);
 }
 
+// YTDS-DUAL: the mirror shows the two lines as the popup's preview does —
+// their languages, order, gap, colours, background, outline, bold and size —
+// at a 640×360 player, where YouTube's 100 % is 16 px. `targetLang` is no
+// longer stored; it mirrors line 2 here as in the popup.
+const MIRROR_LOOK = {
+  primaryLanguage: "en", secondaryLanguage: "vi", order: "orig-top", rowGap: 4,
+  showOriginal: true, origSize: 100, origBold: true, origColor: "#ffffff",
+  origBg: "#080808", origBgOpacity: 0.75, origStroke: "#000000", origStrokeOpacity: 0,
+  showTranslation: true, transSize: 100, transBold: true, transColor: "#ffe98a",
+  transBg: "#080808", transBgOpacity: 0.75, transStroke: "#000000", transStrokeOpacity: 0
+};
+function readLinePair() {
+  const L = self.YTDS_lineLangs;
+  if (!L) return;
+  const p = L.readPair(state);
+  state.primaryLanguage = p.primaryLanguage;
+  state.secondaryLanguage = p.secondaryLanguage;
+  state.targetLang = p.secondaryLanguage;
+}
+function mirrorRgba(hex, alpha) {
+  const h = String(hex || "").replace(/^#/, "");
+  const ok = /^[0-9a-f]{6}$/i.test(h);
+  let a = Number(alpha);
+  if (!isFinite(a)) a = 1;
+  a = Math.max(0, Math.min(1, a));
+  const n = ok ? parseInt(h, 16) : 0;
+  return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`;
+}
+function mirrorShadow(hex, alpha) {   // same outline as the popup's preview
+  const a = Number(alpha);
+  if (!isFinite(a) || a <= 0) return "0 1px 2px rgba(0,0,0,0.9)";
+  const c = mirrorRgba(hex, a), o = 1.2;
+  return [[-o, -o], [0, -o], [o, -o], [o, 0], [o, o], [0, o], [-o, o], [-o, 0]]
+    .map(([x, y]) => `${x}px ${y}px 0 ${c}`).join(", ");
+}
+function paintMirrorLook() {
+  const fr = $("fontFrame"), o = $("fontPrevOrig"), tr = $("fontPrevTrans");
+  if (!fr || !o || !tr) return;
+  fr.style.flexDirection = state.order === "trans-top" ? "column-reverse" : "column";
+  fr.style.gap = (Number(state.rowGap) || 0) + "px";
+  const C = self.YTDS_captionSize;
+  for (const [el, p] of [[o, "orig"], [tr, "trans"]]) {
+    const pct = C ? C.sizePct(state[p + "Size"], p + "Size") : 100;
+    el.style.fontSize = Math.max(9, Math.round(16 * pct / 100)) + "px";
+    el.style.fontWeight = state[p + "Bold"] === false ? "400" : "600";
+    el.style.color = state[p + "Color"];
+    el.style.background = mirrorRgba(state[p + "Bg"], state[p + "BgOpacity"]);
+    el.style.textShadow = mirrorShadow(state[p + "Stroke"], state[p + "StrokeOpacity"]);
+    el.style.display = state[p === "orig" ? "showOriginal" : "showTranslation"] === false ? "none" : "";
+  }
+}
+
 function paintMirrorFonts() {
   const F = self.YTDS_FONTS;
   const o = $("fontPrevOrig"), tr = $("fontPrevTrans");
@@ -1615,6 +1667,7 @@ function paintMirrorFonts() {
   const yellow = (tried && checkLang() === fontTargetLang()) ? tried : String(state.transFont || "youtube");
   o.style.fontFamily = F.css(white);
   tr.style.fontFamily = F.css(yellow);
+  paintMirrorLook();   // YTDS-DUAL
   for (const v of [white, yellow]) {
     if (F.isFont(v) && F.isImport(F.idOf(v))) F.ensureImported(document, F.idOf(v));
   }
@@ -3057,6 +3110,18 @@ function initCrossPageSync() {
         state.engine = String(c.engine.newValue || "");
         paintAfterSetupNote(state.engine);
       }
+      // YTDS-DUAL: the lines' languages and look, changed in the popup.
+      if (c.primaryLanguage || c.secondaryLanguage) {
+        for (const k of ["primaryLanguage", "secondaryLanguage"]) if (c[k]) state[k] = c[k].newValue;
+        readLinePair();
+        fontsTargetChanged();
+      }
+      if (Object.keys(MIRROR_LOOK).some((k) => c[k] && k.indexOf("Language") < 0)) {
+        for (const k of Object.keys(MIRROR_LOOK)) {
+          if (c[k] && k.indexOf("Language") < 0) state[k] = c[k].newValue === undefined ? MIRROR_LOOK[k] : c[k].newValue;
+        }
+        paintMirrorLook();
+      }
       if (c.origFont || c.transFont) {
         if (c.origFont) state.origFont = String(c.origFont.newValue || "system");
         if (c.transFont) state.transFont = String(c.transFont.newValue || "system");
@@ -3505,9 +3570,10 @@ chrome.storage.sync.get(
   { byoProvider: "", byoModel: "", byoBaseUrl: "", targetLang: "zh-CN", langShown: null,
     byoModelBy: {}, byoSiteBy: {},
     ttsProvider: "local-speech", ttsVoice: "", engine: "auto",
-    origFont: "system", transFont: "system" },
+    origFont: "system", transFont: "system", ...MIRROR_LOOK },   // YTDS-DUAL: + the lines' look
   (got) => {
     state = Object.assign(state, got || {});
+    readLinePair();   // YTDS-DUAL
     paintAfterSetupNote(state.engine);
     modelsBy = Object.assign(Object.create(null), (got && got.byoModelBy) || {});
     siteBy = Object.assign(Object.create(null), (got && got.byoSiteBy) || {});

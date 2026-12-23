@@ -277,8 +277,8 @@ a { text-underline-offset: 3px; }
   text-shadow: 0 1px 2px rgba(0, 0, 0, .9);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
-.ytds-prev-orig  { color: #ffffff; font-size: 22px; }
-.ytds-prev-trans { color: #ffe98a; font-size: 24px; }
+.ytds-prev-orig  { color: #ffffff; font-size: 16px; }   /* YTDS-DUAL: options.js paintMirrorLook sets the real look */
+.ytds-prev-trans { color: #ffe98a; font-size: 16px; }
 /* The mirror's one control: which language it (and the switch) is about.
    Labelled, content-wide, never the full row — a full-width select reads as
    a page-level setting. */

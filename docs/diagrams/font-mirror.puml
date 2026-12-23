@@ -1,0 +1,17 @@
+@startuml font-mirror
+' Settings → Subtitle fonts: the preview strip ("mirror") above the font list
+' (options.js). Blue = this project.
+title Subtitle fonts: the preview shows the two lines like the popup
+
+participant "options.js" as O
+database "chrome.storage.sync" as S
+participant "popup\n(toolbar or Options pane)" as P
+
+O -> S : boot read: fonts, …\n<color:blue>+ primaryLanguage, secondaryLanguage and the lines' look</color>
+O -> O : <color:blue>readLinePair(): targetLang = line 2's language</color>\n<color:blue>(targetLang is no longer stored; it fell back to zh-CN)</color>
+O -> O : sampleFor(white = <color:blue>line 1's language</color> unless "Check for" picks another)\nsampleFor(yellow = line 2's language)
+O -> O : paintMirrorFonts(): the tried font or each line's font
+O -> O : <color:blue>paintMirrorLook(): order, gap, colour, background,</color>\n<color:blue>outline, bold, size (16 px × % at a 640×360 player), shown or not</color>
+P -> S : a change to languages or look
+S -> O : onChanged\n<color:blue>languages → fontsTargetChanged(); look → paintMirrorLook()</color>
+@enduml

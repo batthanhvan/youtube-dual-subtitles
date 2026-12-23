@@ -179,7 +179,7 @@ Surveyed in `popup.html`, `options.html`, `content.js` (`MENU_ROWS`, `ensureTogg
 | "Read aloud" card | | **A** | Hide |
 | Layout: line order, position, drag hint, reset, line spacing, select text | | B | Keep |
 | Line style: tabs "Translation" / "Original"; show, font, **font size**, text/background/outline colour, opacity | Font size: `lineSize` slider 12–48 px (`popup.html:323`), one value per line: `origSize` (default 22, EN line) and `transSize` (default 24, VI line), applied at `content.js:1162`/`:1169` | **A** (labels) / B | Relabel the tabs "Line 1" / "Line 2" (`tabOrig`, `tabTrans`). Changed after step 6: font size is a percentage of YouTube's caption size (50–300 %, default 100 % = YouTube's 100 %), scaled with the player (`caption-size.js`); default font "YouTube" (YouTube's caption font stack), background opacity 0.75 like YouTube (`docs/diagrams/caption-size.puml`) |
-| Export SRT | built for one source + one translation, offers BYO | **A** | Rebuilt for the two lines (`exportDualFiles` in `content.js`, `subtitle-files.js`, `docs/diagrams/export-srt.puml`): one `.zip`, each line in its own `.srt`, `.txt` and `.html` with its own timing; the choice of lines and the own-key row stay hidden |
+| Export SRT | built for one source + one translation, offers BYO | **A** | Rebuilt for the two lines (`exportDualFiles` in `content.js`, `subtitle-files.js`, `docs/diagrams/export-srt.puml`): one `.zip`, each line in its own `.srt`, `.txt` and `.html` with its own timing; a Google line first asks YouTube's whole-track translation again when the 429 gate is open (`produceDualTlang` in `inject.js`, `docs/diagrams/export-line-source.puml`); the choice of lines and the own-key row stay hidden |
 | Footer: Feedback, Site, GitHub, Rate | point to upstream's site, repo and store listing | **A** | Hide, or point to this project once it has them |
 | Bottom: reset all settings, version, "Open release notes after updates" (`updateNotes`), "Not affiliated with YouTube or Google" | | B / **A** | Keep reset, version and disclaimer. **Hide `updateNotes`** (it opens upstream's site) |
 
@@ -377,6 +377,8 @@ Do not request new permissions without asking the maintainer.
 | `docs/diagrams/pack.puml` | how `npm run pack` builds the zip | step 6 |
 | `docs/diagrams/reset-position.puml` | the three ways to put the subtitles back after a drag | step 6 |
 | `docs/diagrams/export-srt.puml` | how the two lines become one .zip (SRT, TXT, HTML per line) | step 6 |
+| `docs/diagrams/export-line-source.puml` | where line 2's text comes from at download: YouTube's translation, asked again when the 429 gate is open, or Google | step 6 |
+| `docs/diagrams/export-partial-google.puml` | download of a line played from Google: all done, partly done, or YouTube's translation when the 429 gate is open | step 6 |
 | `docs/diagrams/caption-size.puml` | font size like YouTube's captions, following the player's size | step 6 |
 - Write resolver tests before resolver code. `captionTracks` fixtures must look like YouTube's (`vssId`, `kind`, `isTranslatable`, `baseUrl`); they are hand-written, never copied from GPL/AGPL projects.
 - Do not guess YouTube's behaviour. Verify a new fact (reference code or a real video) and add it to section 3 with a source.

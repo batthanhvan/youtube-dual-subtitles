@@ -8,7 +8,7 @@ The extension has no server of its own. The developer receives no data from it.
 
 | What | Sent to | When |
 |---|---|---|
-| Requests for the captions of the video you are watching, and for YouTube's translation of them | **YouTube** (`www.youtube.com/api/timedtext`). The requests are made from the YouTube page, like the player's own | While a video with captions plays and the extension is on |
+| Requests for the captions of the video you are watching, and for YouTube's translation of them | **YouTube** (`www.youtube.com/api/timedtext`). The requests are made from the YouTube page, like the player's own | While a video with captions plays and the extension is on, and once more for a line when you press **Download subtitles** |
 | Sentences of those captions, with the language to translate into and, when known, the captions' language | **Google Translate** (`translate.googleapis.com`), under Google's policy: https://policies.google.com/privacy | Only when YouTube cannot translate a line itself (for example it answers "too many requests"). Then, if you press **Download subtitles**, all sentences of that line not yet translated are sent, about 20 per request |
 
 Nothing else leaves your browser.

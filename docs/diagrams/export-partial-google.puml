@@ -1,0 +1,38 @@
+@startuml export-partial-google
+' Download of a line that plays from Google. Part of export-line-source.puml.
+title Download: a line translated by Google
+
+start
+:Press Download;
+if (Sentences not yet translated?) then (none)
+  #FAECE7:File: Google's sentences;
+else (some)
+  if (YouTube pause (429) over?) then (not yet)
+    #FAECE7:Google translates the rest;
+  else (over)
+    :Ask YouTube for the whole line;
+    if (YouTube) then (ok)
+      #E1F5EE:File: the whole line from YouTube\n(Google's sentences dropped);
+    else (429)
+      :Pause again;
+      #FAECE7:Google translates the rest;
+    endif
+  endif
+endif
+:.zip;
+stop
+
+note right
+  One source per line in a file:
+  mixing the two could repeat
+  or skip text at the joins.
+  The screen keeps Google
+  until the next video.
+end note
+
+legend right
+  green: YouTube   coral: Google
+  Code: exportDualFiles (content.js),
+  produceDualTlang (inject.js), tlangGate (background.js)
+endlegend
+@enduml

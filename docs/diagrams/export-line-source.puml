@@ -1,0 +1,53 @@
+@startuml export-line-source
+' Where a translated line comes from, and what Download does with it.
+' The 429 gate (tlangGate in background.js, tlangGated in content.js) is
+' upstream's; exportDualFiles and produceDualTlang are this project's (blue).
+title Translated line: YouTube or Google, the 429 gate, and Download
+
+start
+:Open a video (new video, reload or SPA navigation);
+if (Gate closed in this tab?\n(tlangGated)) then (yes)
+  :content.js asks the worker: "tlangGate";
+  if (Gate time over?\n(now >= gateUntil)) then (yes)
+    :Worker clears the gate\n(gateUntil = 0, backoffMs = 0);
+  else (no)
+  endif
+else (no)
+endif
+if (Gate still closed?) then (no)
+  :inject.js asks YouTube for the whole\ntranslated track (timedtext + tlang);
+  if (YouTube answer) then (ok)
+    #E1F5EE:Line = YouTube translation\n(whole track, one request);
+    :Gate cleared if it was set ("tlangCleared");
+  else (429)
+    #FAECE7:Line = Google, sentence by sentence;
+    :Worker closes the gate ("tlangLimited"):\n2 min + 0–25 %; doubles on a refusal\nreported while the backoff is not reset;\nat most 30 min;
+  endif
+else (yes)
+  #FAECE7:Line = Google, sentence by sentence\n(YouTube not asked);
+endif
+note right
+  The gate is shared by all tabs
+  (YouTube limits per machine) and
+  kept in chrome.storage.session:
+  closing Chrome clears it.
+  The current video never switches
+  source mid-way.
+end note
+
+:Viewer presses Download;
+#E3F2FD:exportDualFiles (content.js);
+if (Line source) then (YouTube)
+  :All cues already there:\nno request;
+else (Google)
+  #E3F2FD:Google line: see export-partial-google.puml\n(YouTube asked again only if the gate is open);
+endif
+#E3F2FD:.zip: .srt + .txt + .html per line;
+stop
+
+legend right
+  green: YouTube translation
+  coral: Google translation
+  blue: this project's export
+endlegend
+@enduml

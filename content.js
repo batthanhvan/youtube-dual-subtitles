@@ -5544,24 +5544,41 @@
   async function exportDualFiles() {
     if (!dual || dual.vid !== currentVideoId) return { ok: false, reason: "nocues" };
     const epoch = dualEpoch;
-    const jobs = [];               // [line, sentence indexes of one pack]
-    let total = 0;
-    for (const w of DUAL_WHICH) {
-      const L = dual.lines[w];
-      if (!L || L.mode !== "gtx") continue;
-      const todo = [];
-      L.groups.forEach((g, i) => { if (g.text && !L.trans.has(i)) todo.push(i); });
-      total += todo.length;
-      for (const pack of DL.exportBatches(todo.map((i) => L.groups[i].text))) {
-        jobs.push([L, pack.map((k) => todo[k])]);
-      }
-    }
-    const run = { total, done: 0, cancel: false, waitUntil: 0 };
+    const run = { total: 0, done: 0, cancel: false, waitUntil: 0 };
     exportRun = run;
     exportLast = null;
     let untranslated = 0;
     let result;
     try {
+      // What the files are built from; a Google line may become YouTube's
+      // translation here, for the download only (the screen keeps its source).
+      const lines = { primary: dual.lines.primary, secondary: dual.lines.secondary };
+      for (const w of DUAL_WHICH) {
+        const L = lines[w];
+        if (!L || L.mode !== "gtx" || !L.groups.some((g, i) => g.text && !L.trans.has(i))) continue;
+        if (!(await tlangGateOpen())) break;           // still limited: Google for all
+        const r = await requestDualTlang(w);
+        if (run.cancel || exportRun !== run) return (result = { ok: false, reason: "cancelled" });
+        if (epoch !== dualEpoch) return (result = { ok: false, reason: "nocues" });   // the video changed
+        if (r.ok && Array.isArray(r.tcues) && r.tcues.length) {
+          lines[w] = { mode: "tlang", target: L.target, cues: DL.withEnds(r.tcues) };
+          noteExportTlang(true);
+        } else if (r.status === 429) {
+          noteExportTlang(false);
+          break;
+        }
+      }
+      const jobs = [];             // [line, sentence indexes of one pack]
+      for (const w of DUAL_WHICH) {
+        const L = lines[w];
+        if (!L || L.mode !== "gtx") continue;
+        const todo = [];
+        L.groups.forEach((g, i) => { if (g.text && !L.trans.has(i)) todo.push(i); });
+        run.total += todo.length;
+        for (const pack of DL.exportBatches(todo.map((i) => L.groups[i].text))) {
+          jobs.push([L, pack.map((k) => todo[k])]);
+        }
+      }
       for (const [L, pack] of jobs) {
         if (run.cancel || exportRun !== run) return (result = { ok: false, reason: "cancelled" });
         if (epoch !== dualEpoch) return (result = { ok: false, reason: "nocues" });   // the video changed
@@ -5576,7 +5593,7 @@
       let count = 0;
       for (const w of DUAL_WHICH) {
         const lang = dual.targets[w];
-        const entries = DL.lineEntries(dual.lines[w]);
+        const entries = DL.lineEntries(lines[w]);
         const srt = buildSrt(entries.map((e) => ({ start: e.start, end: e.end, text: e.text })), "orig");
         if (!srt.count) continue;
         count = Math.max(count, srt.count);
@@ -5595,6 +5612,48 @@
     } finally {
       if (exportRun === run) { exportRun = null; exportLast = result || null; }
     }
+  }
+
+  // Is YouTube's translation worth asking? The worker answers from the 429
+  // gate and resets it once its time is over. No answer: do not knock.
+  function tlangGateOpen() {
+    return new Promise((resolve) => {
+      const sent = extCall(() => chrome.runtime.sendMessage({ type: "tlangGate" }, (resp) => {
+        if (chrome.runtime.lastError) { resolve(false); return; }
+        resolve(!!(resp && resp.ok && !resp.gated));
+      }));
+      if (!sent) resolve(false);
+    });
+  }
+
+  // YouTube's whole-track translation of one line's source, from inject.js.
+  // The wait covers its one fetch (20 s timeout there).
+  function requestDualTlang(which) {
+    return new Promise((resolve) => {
+      const exportId = ++exportSeq;
+      const timer = setTimeout(() => {
+        exportWaiters.delete(exportId);
+        resolve({ ok: false, status: 0 });
+      }, 25000);
+      exportWaiters.set(exportId, { resolve, timer });
+      try {
+        window.postMessage({ source: "ytds-content", type: "dual-tlang-request", which, exportId }, "*");
+      } catch (_e) {
+        clearTimeout(timer);
+        exportWaiters.delete(exportId);
+        resolve({ ok: false, status: 0 });
+      }
+    });
+  }
+
+  // The answer feeds the same gate as playback: a 429 closes it, a success
+  // opens it (it then applies from the next video on).
+  function noteExportTlang(ok) {
+    if (!ok) { tlangGated = true; tlangGateEra++; }
+    else tlangGated = false;
+    extCall(() => chrome.runtime.sendMessage({ type: ok ? "tlangCleared" : "tlangLimited" }, () => {
+      if (chrome.runtime.lastError) { /* worker asleep: the flag still holds */ }
+    }));
   }
 
   // "Title [videoId]", safe as a file name.

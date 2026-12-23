@@ -694,19 +694,33 @@
           out.cues = await get(J.orig, true);
         } catch (err) {
           out.status = (err && err.status) || -1;
-          return out;
-        }
-        if (J.tlang) {
-          try {
-            out.tcues = await get(J.tlang, false);
-            out.aligned = out.tcues.length === out.cues.length;
-          } catch (err) {
-            out.tlangStatus = (err && err.status) || -1;
-          }
         }
         return out;
       };
-      const [p1, p2] = await Promise.all([line("primary"), line("secondary")]);
+      // YTDS-DUAL: YouTube's translation of a whole track can take seconds
+      // (4.6 s for an 80-minute video, 2026-12-24); the line shown as is must
+      // not wait for it, or the first sentences pass with nothing on screen.
+      const withTlang = async (out, J) => {
+        if (!out.cues || !J.tlang) return out;
+        try {
+          out.tcues = await get(J.tlang, false);
+          out.aligned = out.tcues.length === out.cues.length;
+        } catch (err) {
+          out.tlangStatus = (err && err.status) || -1;
+        }
+        return out;
+      };
+      const [s1, s2] = await Promise.all([line("primary"), line("secondary")]);
+      if (stale()) return;
+      const waits = (l, J) => !!(l.cues && J.tlang);
+      if (waits(s1, jobs.primary) || waits(s2, jobs.secondary)) {
+        post("dualcues", {
+          primary: Object.assign({}, s1, { tlangPending: waits(s1, jobs.primary) }),
+          secondary: Object.assign({}, s2, { tlangPending: waits(s2, jobs.secondary) }),
+          nonce
+        });
+      }
+      const [p1, p2] = await Promise.all([withTlang(s1, jobs.primary), withTlang(s2, jobs.secondary)]);
       if (stale()) return;
       post("dualcues", { primary: p1, secondary: p2, nonce });
       // After a failure, let the next produce try again.

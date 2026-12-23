@@ -70,10 +70,12 @@
    *   "as-is": the track is already in the line's language;
    *   "tlang": YouTube's translation, with its own timings;
    *   "gtx":   source cues, translated by Google sentence by sentence.
-   * null when there is nothing to draw (no source, or its fetch failed).
+   * null when there is nothing to draw (no source, or its fetch failed), or
+   * nothing yet: YouTube's translation is still coming (`tlangPending`).
    */
   function prepareLine(line) {
     if (!line || !Array.isArray(line.cues) || !line.cues.length) return null;
+    if (line.tlangPending) return null;
     const sourceLang = gtxSourceCode(line.track && line.track.languageCode);
     const base = { target: line.target, via: line.via, sourceLang };
     if (!line.translate) return Object.assign(base, { mode: "as-is", cues: withEnds(line.cues) });

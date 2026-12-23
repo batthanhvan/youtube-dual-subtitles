@@ -2,6 +2,7 @@
 ' Fetching both lines' sources (inject.js, MAIN world). Added in step 2,
 ' changed in step 3; the config note updated in step 4. Blue = new in step 2, green = changed in step 3,
 ' orange = changed in step 5a (one source track; audio being played)
+' purple = changed 2026-12-24 (the line shown as is does not wait for tlang)
 ' (both // YTDS-DUAL: in the code); the rest is upstream @5657c8a.
 title Fetching the source of both lines (roadmap steps 2-3, 5a)
 
@@ -68,14 +69,19 @@ else
     and mode != "gtx".
   end note
   S --> D : { primary: { orig, tlang }, secondary: { orig, tlang } }
-  loop each distinct URL, fetched once (both lines may share a track)
+  loop each distinct source URL, fetched once (both lines may share a track)
     alt <color:green>same track as the player's (sameTrack)</color>
       D -> D : <color:green>reuse upstream's cues, no request</color>
     else
-      D -> Y : GET json3 (orig, or orig + tlang)
+      D -> Y : GET json3 (orig)
       Y --> D : events -> cues
     end
   end
+  opt <color:purple>a line asks for YouTube's translation (changed 2026-12-24)</color>
+    D -> C : <color:purple>**dualcues** at once, that line tlangPending:</color>\n<color:purple>the line shown as is draws now, the translated line waits</color>\n<color:purple>(a whole-track tlang took 4.6 s for 80 minutes)</color>
+  end
+  D -> Y : GET json3 (orig + tlang), each line that asks
+  Y --> D : events -> tcues (or the error status)
   alt video changed or a newer produce started
     D -> D : drop the result
   else

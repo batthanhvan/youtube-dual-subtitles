@@ -42,6 +42,18 @@ test("prepareLine: nothing to draw without source cues", () => {
   assert.equal(prepareLine({ target: "en", translate: false, cues: [] }), null);
 });
 
+test("prepareLines: the line shown as is draws at once; the translated line waits for YouTube's translation", () => {
+  const { prepareLines } = require("../dual-lines.js");
+  const cues = [cue(0, 2000, "Hello there.")];
+  const d = {
+    primary: { target: "en", translate: false, via: "native", track: track("en"), cues },
+    secondary: { target: "vi", translate: true, via: "native", track: track("en"), cues, tlangPending: true }
+  };
+  const out = prepareLines(d);
+  assert.equal(out.primary.mode, "as-is");
+  assert.equal(out.secondary, null);           // not Google: YouTube's answer is coming
+});
+
 test("withEnds: a cue without duration lasts until the next one", () => {
   const l = withEnds([cue(0, 0, "a"), cue(1500, 0, "b")]);
   assert.deepEqual(l.map((c) => c.end), [1500, 2500]);

@@ -153,6 +153,66 @@
     });
   }
 
+  /**
+   * Manual tracks: a cue longer than two subtitle lines is split at sentence
+   * ends, then commas, then the space nearest the middle. There are no word
+   * times, so each part gets the cue's time in proportion to its characters.
+   * Shorter cues stay as the author timed them.
+   * @param {{ start: number, dur?: number, text: string }[]} cues
+   */
+  function splitLongCues(cues) {
+    const list = cues || [];
+    const script = scriptOf(list.map((c) => c.text).join(""));
+    const lim = LIMITS[script];
+    const split = (text) => {
+      if (text.length <= lim.maxChars) return [text];
+      // Korean and Latin text use spaces; Chinese and Japanese do not.
+      const sep = /\s/.test(text) ? " " : "";
+      // With spaces, a mark counts only before a space: "3.5", "1,000", "U.S."
+      // and "youtube.com" stay whole.
+      const gap = sep ? "\\s+" : "\\s*";
+      const res = [
+        new RegExp(`(?<=[.!?…。！？]["'”’)）」』\\]]*)(?![.!?…。！？"'”’)）」』\\]])${gap}`),
+        new RegExp(`(?<=[,;，；、])${gap}`)
+      ];
+      for (const re of res) {
+        const bits = text.split(re).filter(Boolean);
+        if (bits.length < 2) continue;
+        const parts = [];
+        let cur = "";
+        for (const b of bits) {
+          const next = cur ? cur + sep + b : b;
+          if (cur && next.length > lim.maxChars) { parts.push(cur); cur = b; } else cur = next;
+        }
+        parts.push(cur);
+        if (parts.length > 1) return parts.flatMap(split);
+      }
+      // No punctuation: the space nearest the middle (CJK: the middle).
+      let at = Math.floor(text.length / 2);
+      if (sep) {
+        const l = text.lastIndexOf(" ", at), r = text.indexOf(" ", at);
+        at = l < 0 ? r : r < 0 ? l : (at - l <= r - at ? l : r);
+        if (at <= 0) return [text];
+      }
+      return [text.slice(0, at).trim(), text.slice(at).trim()].filter(Boolean).flatMap(split);
+    };
+    const out = [];
+    for (const c of list) {
+      const parts = split(String(c.text || "").replace(/\s+/g, " ").trim());
+      if (parts.length < 2) { out.push(c); continue; }
+      const dur = c.dur > 0 ? c.dur : 0;
+      const total = parts.reduce((n, p) => n + p.length, 0) || 1;
+      let t = c.start, done = 0;
+      parts.forEach((p, i) => {
+        done += p.length;
+        const end = i === parts.length - 1 ? c.start + dur : c.start + Math.round(dur * done / total);
+        out.push(Object.assign({}, c, { start: t, dur: Math.max(1, end - t), text: p, lastOff: t, words: undefined }));
+        t = end;
+      });
+    }
+    return out;
+  }
+
   /** One sentence group per cue, the shape content.js uses for Google lines. */
   function oneGroupPerCue(cues) {
     return {
@@ -161,7 +221,7 @@
     };
   }
 
-  const api = { segmentWords, oneGroupPerCue, scriptOf, wordsOf, LIMITS, MAX_MS };
+  const api = { segmentWords, splitLongCues, oneGroupPerCue, scriptOf, wordsOf, LIMITS, MAX_MS };
   root.YTDS_asrSentences = api;
   if (typeof module === "object" && module.exports) module.exports = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

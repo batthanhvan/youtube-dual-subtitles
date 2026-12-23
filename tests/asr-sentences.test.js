@@ -70,3 +70,51 @@ test("oneGroupPerCue", () => {
   assert.deepEqual(g.cueToGroup, [0, 1]);
   assert.equal(g.groups[1].text, "b");
 });
+
+test("manual: short cues stay, a long one is split at sentence ends, time by characters", () => {
+  const { splitLongCues } = require("../asr-sentences.js");
+  const short = { start: 0, dur: 2000, text: "Hello there." };
+  assert.deepEqual(splitLongCues([short]), [short]);
+  const a = "We arrive in Osaka, the kitchen of Japan, a city famous for food.";
+  const b = "Then we head to the secluded temple town of Koyasan for the night.";
+  const out = splitLongCues([{ start: 10000, dur: 8000, text: a + " " + b }]);
+  assert.deepEqual(out.map((c) => c.text), [a, b]);
+  assert.equal(out[0].start, 10000);
+  assert.equal(out[1].start, out[0].start + out[0].dur);
+  assert.equal(out[1].start + out[1].dur, 18000);
+  assert.ok(Math.abs(out[0].dur - 4000) < 300);
+});
+
+test("manual: no punctuation, split at the middle space, each part ≤ 84", () => {
+  const { splitLongCues } = require("../asr-sentences.js");
+  const t = Array.from({ length: 30 }, (_, i) => "word" + i).join(" ");
+  const out = splitLongCues([{ start: 0, dur: 6000, text: t }]);
+  assert.ok(out.length >= 2);
+  for (const c of out) assert.ok(c.text.length <= 84, c.text);
+  assert.equal(out.map((c) => c.text).join(" "), t);
+});
+
+test("manual: Korean keeps its spaces and never leaves a closing bracket alone", () => {
+  const { splitLongCues } = require("../asr-sentences.js");
+  // Real Korean cues (iG9CE55wbtY), longer than the 32-character limit.
+  const out = splitLongCues([
+    { start: 84000, dur: 7000, text: "아니죠, 사실 교육자라면, 음,  저녁 모임 같은데는 거의 안 가게 되겠죠?" },
+    { start: 561000, dur: 3000, text: "다 몸을 가지고 있지 않습니까? 그렇지 않아요?  아니면 제가 뭔가를 잘못 배운 것일 수도 있고..." },
+    { start: 322000, dur: 14000, text: "셋째 아이는 \"프랭크가 보냈어요\" 라고 했어요. (웃음) [역주: \"유향\"의 발음과 문장의 발음이 유사함.]" }
+  ]);
+  const texts = out.map((c) => c.text);
+  assert.ok(texts.includes("아니죠, 사실 교육자라면, 음,"), texts.join(" | "));
+  for (const t of texts) {
+    assert.ok(t.length > 2, t);
+    assert.ok(!/ {2}|[,.?][^\s"'\]).]|\. \./.test(t), t);
+  }
+});
+
+test("manual: numbers, abbreviations and addresses are not cut or spaced", () => {
+  const { splitLongCues } = require("../asr-sentences.js");
+  const t = "The company earned 3.5 million dollars last year and expects 1,000 new customers in the U.S. market, see youtube.com today.";
+  const out = splitLongCues([{ start: 0, dur: 6000, text: t }]);
+  assert.equal(out.map((c) => c.text).join(" "), t);
+  for (const c of out) assert.ok(c.text.length <= 84, c.text);
+  assert.ok(!out.some((c) => /^(5 million|000|S\.|com)/.test(c.text)), out.map((c) => c.text).join(" | "));
+});

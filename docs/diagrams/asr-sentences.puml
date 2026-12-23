@@ -19,8 +19,11 @@ if (source track is ASR\nand a line is translated by Google?) then (yes)
   repeat while (more words?)
   #lightblue:each sentence shows from its first word until the next one starts\n(at most 1 s after its last word, at least 5/6 s);
   #lightblue:the Google line and the line shown as is both use these sentences:\none translation per sentence, both lines change together;
+elseif (manual source track\nand a line is translated by Google?) then (yes)
+  #lightblue:splitLongCues: a cue kept as the author timed it,\nunless longer than two subtitle lines: split at sentence ends,\nthen commas, then the middle space; no word times, so each part\ngets the cue's time in proportion to its characters;
+  :a Google line groups whole cues (sentence-groups.puml);
 else (no)
-  :as before: YouTube's cues; a Google line groups whole cues\n(sentence-groups.puml);
+  :as before: YouTube's cues;
 endif
 stop
 legend right

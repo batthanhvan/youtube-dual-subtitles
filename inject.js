@@ -1049,6 +1049,52 @@
   // selected, no fetch will ever happen. Start asking as soon as the player can
   // answer, and poll briefly because the captions module is usually not loaded
   // yet at config time. The 6s watchdog stays as the backstop.
+  // YTDS-DUAL: a Short's caption URL without waiting for the player.
+  // Seen 2026-12-24 on real Shorts: when a Short starts, the player's audio
+  // track already lists its caption tracks with this video's pot, even with
+  // captions off; adding the client's name (c=WEB, from ytcfg) is enough to
+  // fetch it (52 ms), while the player's own fetch, if any, comes 1–3 s later.
+  // docs/diagrams/dual-fetch-sequence.puml.
+  function shortsCaptionUrl() {
+    try {
+      const p = activePlayer();
+      const a = p && typeof p.getAudioTrack === "function" ? p.getAudioTrack() : null;
+      const t = a && Array.isArray(a.captionTracks) ? a.captionTracks[0] : null;
+      if (!t || typeof t.url !== "string" || !/[?&]pot=/.test(t.url)) return "";
+      const u = new URL(t.url, location.href);
+      if (u.searchParams.get("v") !== currentVideoId) return "";   // the last Short's
+      const cfgGet = window.ytcfg && typeof window.ytcfg.get === "function" ? window.ytcfg.get.bind(window.ytcfg) : null;
+      const ctx = cfgGet && cfgGet("INNERTUBE_CONTEXT");
+      const c = ctx && ctx.client;
+      if (!c || !c.clientName || !c.clientVersion) return "";
+      const add = { c: c.clientName, cver: c.clientVersion, cplayer: "UNIPLAYER", cos: c.osName,
+        cosver: c.osVersion, cplatform: c.platform, cbr: c.browserName, cbrver: c.browserVersion };
+      for (const k of Object.keys(add)) {
+        if (add[k] && !u.searchParams.has(k)) u.searchParams.set(k, add[k]);
+      }
+      u.searchParams.set("fmt", "json3");
+      return u.toString();
+    } catch (_e) {
+      return "";
+    }
+  }
+
+  // Polled from config until the Short has started (about 0.3–2.5 s seen).
+  function pollShortsCapture(triesLeft) {
+    if (!isShortsPage() || triesLeft <= 0) return;
+    const vid = currentVideoId;
+    setTimeout(() => {
+      if (vid !== currentVideoId || (sourceUrl && sourceVid === vid)) return;
+      const url = shortsCaptionUrl();
+      if (!url) { pollShortsCapture(triesLeft - 1); return; }
+      dualUrls.add(url);             // its echo is ours, not the player's
+      sourceUrl = url;
+      sourceVid = vid;
+      sourceKey = normKey(url);
+      onSourceCaptured();
+    }, 100);
+  }
+
   const EARLY_TRIES = 8;        // 8 × 500ms ≈ 4s of asking
   const EARLY_PATIENCE = 3;     // …of which the first ~1.5s just waits
   let earlyRearmedFor = "";
@@ -1399,6 +1445,7 @@
         } else {
           armNocuesTimer();             // wait for player's timedtext fetch
           scheduleEarlyNudge(EARLY_TRIES);   // …but on a short, ask the player now
+          pollShortsCapture(50);             // YTDS-DUAL: or take its URL at once
         }
       } else if (d.type === "export-request") {
         // On-demand SRT export: build a COMPLETE bilingual cue set regardless of

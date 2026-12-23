@@ -2,7 +2,8 @@
 ' Fetching both lines' sources (inject.js, MAIN world). Added in step 2,
 ' changed in step 3; the config note updated in step 4. Blue = new in step 2, green = changed in step 3,
 ' orange = changed in step 5a (one source track; audio being played)
-' purple = changed 2026-12-24 (the line shown as is does not wait for tlang)
+' purple = changed 2026-12-24 (the line shown as is does not wait for tlang;
+' a Short's caption URL taken from the player at once)
 ' (both // YTDS-DUAL: in the code); the rest is upstream @5657c8a.
 title Fetching the source of both lines (roadmap steps 2-3, 5a)
 
@@ -25,6 +26,15 @@ note right of I #E3F2FD
   line-languages.puml); "en" / "vi" if missing
 end note
 C -> P : turn captions on (if needed)
+group <color:purple>on a Short (/shorts/): no wait for the player's request</color>
+  I -> P : <color:purple>every 100 ms after config: getAudioTrack()</color>\n<color:purple>.captionTracks[0].url (this video's pot, even with captions off)</color>
+  I -> I : <color:purple>+ c, cver, cos, cbr… from ytcfg INNERTUBE_CONTEXT, fmt=json3</color>\n<color:purple>= the captured URL (seen: ~150 ms after the swipe, video at 0.1 s)</color>
+  note right of I
+    <color:purple>before: Shorts have no CC button; the nudge selects a track</color>
+    <color:purple>from 0.5 s (1.5 s if the last Short's track was left on) and</color>
+    <color:purple>the player's own fetch takes about 1 s more</color>
+  end note
+end
 P -> Y : GET timedtext (player's own request:\nlang, kind + pot, potc, c, cver, xorb, ...)
 I <-- P : seen by XHR / fetch hook\nor Resource Timing
 note right of I

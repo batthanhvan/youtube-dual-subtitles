@@ -2385,7 +2385,7 @@
       const m = d[which];
       dual.targets[which] = (m && m.target) || "";
       const L = prepared[which];
-      if (L && cut && cut.length && L.mode !== "tlang") L.cues = cut;
+      if (L && cut && cut.length && L.mode !== "tlang") { L.cues = cut; L.cut = "words"; }
       if (L && L.mode === "gtx") {
         const built = cut && cut.length ? AS.oneGroupPerCue(L.cues) : computeSentenceGroups(L.cues);
         L.groups = built.groups;
@@ -5897,6 +5897,9 @@
       for (const w of DUAL_WHICH) {
         const L = lines[w];
         if (!L || L.mode !== "gtx" || !L.groups.some((g, i) => g.text && !L.trans.has(i))) continue;
+        // YTDS-DUAL: an ASR line cut into sentences keeps them: YouTube's
+        // translation follows its own cues and would not match line 1.
+        if (L.cut === "words") continue;
         if (!(await tlangGateOpen())) break;           // still limited: Google for all
         const r = await requestDualTlang(w);
         if (run.cancel || exportRun !== run) return (result = { ok: false, reason: "cancelled" });

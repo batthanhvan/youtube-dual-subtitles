@@ -7,7 +7,9 @@ start
 if (Sentences not yet translated?) then (none)
   #FAECE7:File: Google's sentences;
 else (some)
-  if (YouTube pause (429) over?) then (not yet)
+  if (<color:blue>ASR source cut into short sentences?</color>\n<color:blue>(asr-sentences.puml)</color>) then (yes)
+    #FAECE7:<color:blue>Google / Microsoft translate the rest;</color>\n<color:blue>YouTube not asked: its cues would not match line 1</color>;
+  elseif (YouTube pause (429) over?) then (not yet)
     #FAECE7:Google translates the rest;
   else (over)
     :Ask YouTube for the whole line;
@@ -31,7 +33,7 @@ note right
 end note
 
 legend right
-  green: YouTube   coral: Google
+  green: YouTube   coral: Google   blue: changed 2026-12-23
   Code: exportDualFiles (content.js),
   produceDualTlang (inject.js), tlangGate (background.js)
 endlegend

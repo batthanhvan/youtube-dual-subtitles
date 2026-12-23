@@ -1354,5 +1354,9 @@
   "resetStyle": {
     "message": "Đặt lại kiểu",
     "description": "Player menu and popup: puts position, font, size and colours of both lines back to the defaults."
+  },
+  "lineBold": {
+    "message": "Chữ đậm",
+    "description": "Popup, line style card: checkbox; on = bold text for this line."
   }
 }

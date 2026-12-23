@@ -29,7 +29,7 @@ end
 note right of S
   STYLE_KEYS, both lines:
   position (preset bottom, no drag),
-  font, size, text colour,
+  font, size, bold, text colour,
   background + opacity, outline + opacity.
   Not reset: languages, line order,
   line spacing, shown/hidden lines.

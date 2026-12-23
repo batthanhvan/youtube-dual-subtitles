@@ -57,6 +57,7 @@ const DEFAULTS = {
   showOriginal: true,
   origFont: "youtube",         // YTDS-DUAL: YouTube's caption font (fonts.js)
   origSize: 100,               // YTDS-DUAL: % (caption-size.js)
+  origBold: true,              // YTDS-DUAL: same as content.js
   origColor: "#ffffff",
   origBg: "#080808",
   origBgOpacity: 0.75,         // YTDS-DUAL: YouTube's
@@ -66,6 +67,7 @@ const DEFAULTS = {
   showTranslation: true,
   transFont: "youtube",        // YTDS-DUAL: YouTube's caption font
   transSize: 100,              // YTDS-DUAL: %
+  transBold: true,             // YTDS-DUAL
   transColor: "#ffe98a",
   transBg: "#080808",
   transBgOpacity: 0.75,        // YTDS-DUAL: YouTube's
@@ -75,8 +77,8 @@ const DEFAULTS = {
 
 // YTDS-DUAL: what "Reset style" puts back (same list as content.js).
 const STYLE_KEYS = ["position", "posMode", "posXpct", "posYpct",
-    "origFont", "origSize", "origColor", "origBg", "origBgOpacity", "origStroke", "origStrokeOpacity",
-    "transFont", "transSize", "transColor", "transBg", "transBgOpacity", "transStroke", "transStrokeOpacity"];
+    "origFont", "origSize", "origBold", "origColor", "origBg", "origBgOpacity", "origStroke", "origStrokeOpacity",
+    "transFont", "transSize", "transBold", "transColor", "transBg", "transBgOpacity", "transStroke", "transStrokeOpacity"];
 
 // The stored font value -> font-family, through the one builder in fonts.js
 // (same call content.js makes, so the preview here and the overlay there
@@ -178,12 +180,12 @@ function applyI18n() {
 // bindLineControls so it follows the active locale.
 const LINE = {
   trans: {
-    show: "showTranslation", font: "transFont", size: "transSize",
+    show: "showTranslation", font: "transFont", size: "transSize", bold: "transBold",   // YTDS-DUAL: + bold
     color: "transColor", bg: "transBg", bgOpacity: "transBgOpacity",
     stroke: "transStroke", strokeOpacity: "transStrokeOpacity"
   },
   orig: {
-    show: "showOriginal", font: "origFont", size: "origSize",
+    show: "showOriginal", font: "origFont", size: "origSize", bold: "origBold",   // YTDS-DUAL: + bold
     color: "origColor", bg: "origBg", bgOpacity: "origBgOpacity",
     stroke: "origStroke", strokeOpacity: "origStrokeOpacity"
   }
@@ -291,6 +293,7 @@ function paintPreview() {
   // scale font sizes to the compact preview strip (~half of player px)
   o.style.fontFamily = fontStack(state.origFont);
   o.style.fontSize = previewPx(state.origSize, "origSize");   // YTDS-DUAL: %
+  o.style.fontWeight = state.origBold === false ? "400" : "600";   // YTDS-DUAL
   o.style.color = state.origColor;
   o.style.background = rgba(state.origBg, state.origBgOpacity);
   o.style.textShadow = outlineShadow(state.origStroke, state.origStrokeOpacity);
@@ -311,6 +314,7 @@ function paintPreview() {
 
   t.style.fontFamily = fontStack(state.transFont);
   t.style.fontSize = previewPx(state.transSize, "transSize");   // YTDS-DUAL: %
+  t.style.fontWeight = state.transBold === false ? "400" : "600";   // YTDS-DUAL
   t.style.color = state.transColor;
   t.style.background = rgba(state.transBg, state.transBgOpacity);
   t.style.textShadow = outlineShadow(state.transStroke, state.transStrokeOpacity);
@@ -2434,6 +2438,7 @@ function bindLineControls() {
   const pct = self.YTDS_captionSize.sizePct(state[m.size], m.size);
   $("lineSize").value = pct;
   $("lineSizeV").textContent = pct + "%";
+  $("lineBold").checked = state[m.bold] !== false;   // YTDS-DUAL
   $("lineColor").value = state[m.color];
   $("lineBg").value = state[m.bg];
   $("lineStroke").value = state[m.stroke];
@@ -2751,6 +2756,7 @@ function wire() {
     $("lineSizeV").textContent = e.target.value + "%";   // YTDS-DUAL
     setKey(LINE[activeLine].size, +e.target.value);
   });
+  $("lineBold").addEventListener("change", (e) => setKey(LINE[activeLine].bold, e.target.checked));   // YTDS-DUAL
   $("lineColor").addEventListener("input", (e) => setKey(LINE[activeLine].color, e.target.value));
   $("lineBg").addEventListener("input", (e) => setKey(LINE[activeLine].bg, e.target.value));
   $("lineStroke").addEventListener("input", (e) => setKey(LINE[activeLine].stroke, e.target.value));

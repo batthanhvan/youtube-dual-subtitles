@@ -1,7 +1,7 @@
 @startuml caption-size
 ' Subtitle font and size like YouTube's own captions (content.js
 ' applyCaptionSize, caption-size.js). New in blue (// YTDS-DUAL:).
-title Font and size of the two lines
+title Font, size and weight of the two lines
 
 participant "popup.js\nsize slider 50–300 %" as PP
 database "chrome.storage.sync\norigSize / transSize" as S
@@ -34,4 +34,7 @@ note over SO
   "YouTube Noto", Roboto, Arial, …
   background opacity default 0.75
 end note
+PP -> S : <color:blue>"Bold" checkbox per line:</color>\n<color:blue>origBold / transBold (default on)</color>
+S -> SO : onStorageChanged
+SO -> SO : <color:blue>font-weight 600 when on,</color>\n<color:blue>400 (YouTube's) when off</color>
 @enduml

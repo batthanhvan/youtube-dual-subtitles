@@ -112,6 +112,7 @@
     showOriginal: true,
     origFont: "youtube",         // YTDS-DUAL: YouTube's caption font (fonts.js)
     origSize: 100,               // YTDS-DUAL: % of YouTube's caption size (caption-size.js); was 22 px
+    origBold: true,              // YTDS-DUAL: 600 like upstream; off = 400 like YouTube
     origColor: "#ffffff",
     origBg: "#080808",
     origBgOpacity: 0.75,         // YTDS-DUAL: YouTube's; was 0.6
@@ -121,6 +122,7 @@
     showTranslation: true,
     transFont: "youtube",        // YTDS-DUAL: YouTube's caption font
     transSize: 100,              // YTDS-DUAL: % of YouTube's caption size; was 24 px
+    transBold: true,             // YTDS-DUAL: see origBold
     transColor: "#ffe98a",
     transBg: "#080808",
     transBgOpacity: 0.75,        // YTDS-DUAL: YouTube's; was 0.6
@@ -951,8 +953,8 @@
   // position, font, size, colours, background and outline. Same list as
   // popup.js STYLE_KEYS. docs/diagrams/reset-position.puml.
   const STYLE_KEYS = ["position", "posMode", "posXpct", "posYpct",
-    "origFont", "origSize", "origColor", "origBg", "origBgOpacity", "origStroke", "origStrokeOpacity",
-    "transFont", "transSize", "transColor", "transBg", "transBgOpacity", "transStroke", "transStrokeOpacity"];
+    "origFont", "origSize", "origBold", "origColor", "origBg", "origBgOpacity", "origStroke", "origStrokeOpacity",
+    "transFont", "transSize", "transBold", "transColor", "transBg", "transBgOpacity", "transStroke", "transStrokeOpacity"];
   function resetSubtitleStyle() {
     resetSubtitlePosition();          // also cancels a pending drag save
     const back = {};
@@ -1245,12 +1247,14 @@
     ensureImportFont(settings.transFont);
     origEl.style.fontFamily = fontStack(settings.origFont);
     applyCaptionSize();               // YTDS-DUAL: sizes follow the player
+    origEl.style.fontWeight = settings.origBold === false ? "400" : "600";   // YTDS-DUAL
     origEl.style.color = settings.origColor;
     origEl.style.background = rgba(settings.origBg, settings.origBgOpacity);
     origEl.style.textShadow = outlineShadow(settings.origStroke, settings.origStrokeOpacity);
 
     // translation line
     transEl.style.fontFamily = fontStack(settings.transFont);
+    transEl.style.fontWeight = settings.transBold === false ? "400" : "600";   // YTDS-DUAL
     transEl.style.color = settings.transColor;
     transEl.style.background = rgba(settings.transBg, settings.transBgOpacity);
     transEl.style.textShadow = outlineShadow(settings.transStroke, settings.transStrokeOpacity);

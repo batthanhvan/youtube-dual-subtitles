@@ -1,7 +1,7 @@
 "use strict";
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { txtText, htmlText, clock, crc32, zipStore } = require("../subtitle-files.js");
+const { txtText, pairLines, bilingualHtml, clock, crc32, zipStore } = require("../subtitle-files.js");
 
 const e = (start, end, text) => ({ start, end, text });
 
@@ -15,13 +15,24 @@ test("clock: m:ss under an hour, h:mm:ss over", () => {
   assert.equal(clock(3723000), "1:02:03");
 });
 
-test("htmlText: escapes text, links each time to that second, sets lang", () => {
-  const html = htmlText([e(75400, 76000, "a < b & \"c\""), e(80000, 81000, "")],
-    { title: "T <1>", lang: "vi", videoId: "abc_123" });
-  assert.match(html, /<html lang="vi">/);
+test("pairLines: same cutting pairs one to one; YouTube's own cues join by overlap", () => {
+  assert.deepEqual(pairLines([e(0, 2000, "Hello."), e(2000, 4000, "Bye.")], [e(0, 2000, "Chào."), e(2000, 4000, "Tạm biệt.")]),
+    [{ start: 0, end: 2000, one: "Hello.", two: "Chào." }, { start: 2000, end: 4000, one: "Bye.", two: "Tạm biệt." }]);
+  const r = pairLines([e(0, 4000, "One two three four.")], [e(0, 1500, "Một hai"), e(1500, 4500, "ba bốn.")]);
+  assert.deepEqual(r.map((x) => x.two), ["Một hai ba bốn."]);
+  // line 2 with nothing on line 1 near it: a row of its own
+  const lone = pairLines([e(0, 1000, "A.")], [e(10000, 11000, "B.")]);
+  assert.deepEqual(lone.map((x) => [x.one, x.two]), [["A.", ""], ["", "B."]]);
+});
+
+test("bilingualHtml: time links to that second, both lines with their lang, escaped", () => {
+  const html = bilingualHtml([e(75400, 77000, "a < b"), e(80000, 81000, "")], [e(75400, 77000, "a & \"c\"")],
+    { title: "T <1>", langs: ["en", "vi"], videoId: "abc_123" });
+  assert.match(html, /<html lang="en">/);
   assert.match(html, /<title>T &lt;1&gt;<\/title>/);
-  assert.match(html, /watch\?v=abc_123&amp;t=75s">1:15<\/a> a &lt; b &amp; &quot;c&quot;<\/p>/);
-  assert.equal((html.match(/<p><a href="[^"]*&amp;t=/g) || []).length, 1);   // empty entry skipped
+  assert.match(html, /href="https:\/\/www\.youtube\.com\/watch\?v=abc_123&amp;t=75s">1:15 → 1:17<\/a>/);
+  assert.match(html, /<p lang="en">a &lt; b<\/p><p class="l2" lang="vi">a &amp; &quot;c&quot;<\/p>/);
+  assert.equal((html.match(/class="c"/g) || []).length, 1);   // the empty line-1 entry has no row
 });
 
 test("crc32: the standard check value", () => {

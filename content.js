@@ -5915,20 +5915,24 @@
       const base = exportBaseName();
       const title = videoTitle() || cueVideoId || currentVideoId || "YouTube";
       const files = [];
+      const byLine = {};
       let count = 0;
       for (const w of DUAL_WHICH) {
         const lang = dual.targets[w];
         const entries = DL.lineEntries(lines[w]);
+        byLine[w] = entries;
         const srt = buildSrt(entries.map((e) => ({ start: e.start, end: e.end, text: e.text })), "orig");
         if (!srt.count) continue;
         count = Math.max(count, srt.count);
         // BOM so editors read the text files as UTF-8 (CJK); the page says so itself.
         files.push({ name: base + "." + lang + ".srt", text: "\ufeff" + srt.text },
-          { name: base + "." + lang + ".txt", text: "\ufeff" + SF.txtText(entries) },
-          { name: base + "." + lang + ".html",
-            text: SF.htmlText(entries, { title, lang, videoId: cueVideoId || currentVideoId || "" }) });
+          { name: base + "." + lang + ".txt", text: "\ufeff" + SF.txtText(entries) });
       }
       if (!files.length) return (result = { ok: false, reason: "nocues" });
+      // YTDS-DUAL: one page with both lines, each time linked to the video.
+      files.push({ name: base + "." + dual.targets.primary + "+" + dual.targets.secondary + ".html",
+        text: SF.bilingualHtml(byLine.primary || [], byLine.secondary || [], { title,
+          langs: [dual.targets.primary, dual.targets.secondary], videoId: cueVideoId || currentVideoId || "" }) });
       const zip = new Blob([SF.zipStore(files)], { type: "application/zip" });
       result = downloadBlob(zip, base + "." + dual.targets.primary + "+" + dual.targets.secondary + ".zip")
         ? { ok: true, count, untranslated }

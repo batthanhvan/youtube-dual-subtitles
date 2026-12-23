@@ -161,7 +161,7 @@ Surveyed in `popup.html`, `options.html`, `content.js` (`MENU_ROWS`, `ensureTogg
 | Menu: "Read aloud" | text-to-speech | **A** | Remove from `MENU_ROWS` |
 | Menu: "Select text" | lets the user select subtitle text | — | Replaced by "Drag subtitles" (`dragText`, off by default): off = the text is selectable, on = dragging the text moves the subtitles (`docs/diagrams/drag-text.puml`) |
 | Menu: "Summary" | LLM video summary | **A** | Remove from `MENU_ROWS` |
-| Menu: "Download subtitles (.zip)" | — | new | Added: one `.zip` with `.srt`, `.txt` and `.html` for each line, progress over the player (`docs/diagrams/export-srt.puml`) |
+| Menu: "Download subtitles (.zip)" | — | new | Added: one `.zip` with `.srt` and `.txt` for each line and one `.html` page with both lines (each time links to `watch?v=<id>&t=<seconds>s`), progress over the player (`docs/diagrams/export-srt.puml`) |
 | Menu: "Reset style" | — | new | Added: both lines back to the defaults for position, font, size, bold, colours, background and outline (`STYLE_KEYS`); the popup's button (upstream's "Reset position") does the same. (`docs/diagrams/reset-position.puml`) |
 | Menu: "Settings" | opens the options page | B | Keep |
 | Two-line overlay, drag handle, double-click reset, first-run hints | | B / changed | Keep the overlay and the menu hint (mapping 1.5). The corner grip, its icon, its double-click reset and its first-run hint are removed: the text is dragged instead; a double-click on it does nothing (YouTube did not go full screen from it on a real video) |
@@ -181,7 +181,7 @@ Surveyed in `popup.html`, `options.html`, `content.js` (`MENU_ROWS`, `ensureTogg
 | "Read aloud" card | | **A** | Hide |
 | Layout: line order, position, drag hint, reset, line spacing, select text | | B / changed | Keep; "select text" becomes "Drag subtitles on the video", the hint's "try it" link is hidden |
 | Line style: tabs "Translation" / "Original"; show, font, **font size**, text/background/outline colour, opacity | Font size: `lineSize` slider 12–48 px (`popup.html:323`), one value per line: `origSize` (default 22, EN line) and `transSize` (default 24, VI line), applied at `content.js:1162`/`:1169` | **A** (labels) / B | Relabel the tabs "Line 1" / "Line 2" (`tabOrig`, `tabTrans`). Changed after step 6: font size is a percentage of YouTube's caption size (50–300 %, default 100 % = YouTube's 100 %), scaled with the player (`caption-size.js`); default font "YouTube" (YouTube's caption font stack), background opacity 0.75 like YouTube (`docs/diagrams/caption-size.puml`). A "Bold" checkbox per line (`origBold` / `transBold`, off by default = weight 400 like YouTube; on = upstream's 600); "Reset style" includes it. The card is open by default (`uiLineOpen`, local); folded stays folded |
-| Export SRT | built for one source + one translation, offers BYO | **A** | Rebuilt for the two lines (`exportDualFiles` in `content.js`, `subtitle-files.js`, `docs/diagrams/export-srt.puml`): one `.zip`, each line in its own `.srt`, `.txt` and `.html` with its own timing; the choice of lines and the own-key row stay hidden |
+| Export SRT | built for one source + one translation, offers BYO | **A** | Rebuilt for the two lines (`exportDualFiles` in `content.js`, `subtitle-files.js`, `docs/diagrams/export-srt.puml`): one `.zip`, each line in its own `.srt` and `.txt` with its own timing, plus one `.html` with both lines paired by time (changed 2026-12-23); the choice of lines and the own-key row stay hidden |
 | Footer: Feedback, Site, GitHub, Rate | point to upstream's site, repo and store listing | **A** | Hide, or point to this project once it has them |
 | Bottom: reset all settings, version, "Open release notes after updates" (`updateNotes`), "Not affiliated with YouTube or Google" | | B / **A** | Keep reset, version and disclaimer; the reset's confirmation no longer mentions API keys or providers (`resetConfirmText`). **Hide `updateNotes`** (it opens upstream's site) |
 
@@ -231,7 +231,7 @@ Do not add: speech recognition (Whisper or similar), paid APIs, LLMs, new UI pag
 | `dual-sources.js` | MAIN world (before `inject.js`); Node tests | the timedtext URLs to fetch for each line (section 3, `pot`) | **New**, pure functions |
 | `line-languages.js` | isolated world (before `content.js`), popup; Node tests | the two line languages: defaults, no duplicates, swap (1.6) | **New**, pure functions |
 | `caption-size.js` | isolated world (before `content.js`), popup; Node tests | font size like YouTube's captions: 16 px × min(width/640, height/360) × % | **New**, pure functions |
-| `subtitle-files.js` | isolated world (before `content.js`); Node tests | the TXT and HTML files of a line, and the stored `.zip` of a download | **New**, pure functions |
+| `subtitle-files.js` | isolated world (before `content.js`); Node tests | the TXT file of a line, the HTML page with both lines, and the stored `.zip` of a download | **New**, pure functions |
 | `dual-lines.js` | isolated world (before `content.js`); Node tests | what each line draws from `dualcues` (as is / YouTube's translation / gtx) and which cue shows at a time; pack sizes and pace per service | **New**, pure functions |
 | `asr-sentences.js` | isolated world (before `content.js`); Node tests | an ASR track cut into short sentences word by word (1.5) | **New**, pure functions |
 | `ms-translate.js` | worker (`importScripts`); Node tests | Microsoft's language codes, request address and answer | **New**, pure functions |
@@ -383,7 +383,7 @@ Do not request new permissions without asking the maintainer.
 | `docs/diagrams/pack.puml` | how `npm run pack` builds the zip | step 6 |
 | `docs/diagrams/reset-position.puml` | "Reset style" (menu, popup) | step 6 |
 | `docs/diagrams/drag-text.puml` | select the text (default) or drag it to move the subtitles | step 6 |
-| `docs/diagrams/export-srt.puml` | how the two lines become one .zip (SRT, TXT, HTML per line) | step 6 |
+| `docs/diagrams/export-srt.puml` | how the two lines become one .zip (SRT and TXT per line, one HTML with both lines) | step 6 |
 | `docs/diagrams/export-line-source.puml` | where a line's text comes from: YouTube's translation or Google; the download keeps it (YouTube not asked again since 2026-12-23) | step 6 |
 | `docs/diagrams/pretranslate.puml` | a Google line translated ahead in packs and kept per video | step 6 |
 | `docs/diagrams/asr-sentences.puml` | an ASR source with a Google line cut into short sentences word by word, both lines on the same sentences | step 6 |

@@ -2,7 +2,7 @@
 ' Download of the two lines as a .zip (content.js exportDualFiles,
 ' dual-lines.js, subtitle-files.js). New in blue (// YTDS-DUAL:); buildSrt
 ' is upstream's.
-title Download the two lines: one .zip, SRT + TXT + HTML per line
+title Download the two lines: one .zip, SRT + TXT per line, one HTML page with both lines
 
 actor Viewer as U
 participant "popup.js\nExport card" as PP
@@ -53,8 +53,8 @@ loop <color:blue>line 1, then line 2 (each on its own timing)</color>
   end note
   X -> B : buildSrt → "<title> [<id>].en.srt"
   X -> SF : txtText → ".en.txt" (no timing)
-  X -> SF : htmlText → ".en.html"\n(each time links to that second of the video)
 end
+X -> SF : <color:blue>bilingualHtml → ".en+vi.html": each row = time, line 1, line 2</color>\n<color:blue>(pairLines: line 2 joins the line-1 entry it overlaps most;</color>\n<color:blue>the time links to youtube.com/watch?v=<id>&t=<seconds>s)</color>
 X -> SF : zipStore (stored, UTF-8 names)
 X -> U : file download "<title> [<id>].en+vi.zip"
 X --> PP : ok, count, untranslated

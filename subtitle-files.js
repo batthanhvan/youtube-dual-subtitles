@@ -1,5 +1,5 @@
-// subtitle-files.js — the TXT and HTML files of one subtitle line, and the
-// .zip that holds all files of a download.
+// subtitle-files.js — the TXT file of one subtitle line, the HTML page with
+// both lines, and the .zip that holds all files of a download.
 //
 // Copyright (C) 2026 batthanhvan. Dual-licensed under GPLv3 or a commercial
 // license; see README.md.
@@ -34,22 +34,56 @@
     (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;" })[c]);
 
   /**
-   * A transcript page: each entry's time links to that moment of the video.
-   * @param {Entry[]} entries
-   * @param {{ title: string, lang: string, videoId: string }} meta
+   * Pairs the two lines by time: each line-2 entry goes with the line-1 entry
+   * it overlaps most (else the nearest start). Line 2 entries with no line 1
+   * to join make rows of their own. Rows come out in time order.
+   * @param {Entry[]} one line 1
+   * @param {Entry[]} two line 2
+   * @returns {{ start: number, end: number, one: string, two: string }[]}
    */
-  function htmlText(entries, meta) {
+  function pairLines(one, two) {
+    const rows = one.filter((e) => flat(e.text))
+      .map((e) => ({ start: e.start, end: e.end, one: flat(e.text), two: [] }));
+    const loose = [];
+    for (const e of two) {
+      const t = flat(e.text);
+      if (!t) continue;
+      let best = null, bestOv = 0, bestGap = Infinity;
+      for (const r of rows) {
+        const ov = Math.min(r.end, e.end) - Math.max(r.start, e.start);
+        const gap = Math.abs(r.start - e.start);
+        if (ov > bestOv || (bestOv <= 0 && ov <= 0 && gap < bestGap)) { best = r; bestOv = ov; bestGap = gap; }
+      }
+      if (best && (bestOv > 0 || bestGap < 2000)) best.two.push(t);
+      else loose.push({ start: e.start, end: e.end, one: "", two: [t] });
+    }
+    return rows.concat(loose).sort((a, b) => a.start - b.start)
+      .map((r) => ({ start: r.start, end: r.end, one: r.one, two: r.two.join(" ") }));
+  }
+
+  /**
+   * One page with both lines: each row is its time, linked to that second of
+   * the video, then line 1, then line 2.
+   * @param {Entry[]} one line 1
+   * @param {Entry[]} two line 2
+   * @param {{ title: string, langs: [string, string], videoId: string }} meta
+   */
+  function bilingualHtml(one, two, meta) {
     const vid = encodeURIComponent(meta.videoId || "");
     const watch = "https://www.youtube.com/watch?v=" + vid;
-    const rows = entries.filter((e) => flat(e.text)).map((e) =>
-      "<p><a href=\"" + watch + "&amp;t=" + Math.floor(e.start / 1000) + "s\">" +
-      clock(e.start) + "</a> " + esc(flat(e.text)) + "</p>");
+    const [l1, l2] = (meta.langs || ["", ""]).map((l) => esc(l || ""));
+    const rows = pairLines(one, two).map((r) =>
+      "<div class=\"c\"><a href=\"" + watch + "&amp;t=" + Math.floor(r.start / 1000) + "s\">" +
+      clock(r.start) + " → " + clock(r.end) + "</a>" +
+      (r.one ? "<p lang=\"" + l1 + "\">" + esc(r.one) + "</p>" : "") +
+      (r.two ? "<p class=\"l2\" lang=\"" + l2 + "\">" + esc(r.two) + "</p>" : "") + "</div>");
     return [
       "<!DOCTYPE html>",
-      "<html lang=\"" + esc(meta.lang || "") + "\">",
+      "<html lang=\"" + l1 + "\">",
       "<head><meta charset=\"utf-8\"><title>" + esc(meta.title) + "</title>",
-      "<style>body{font:16px/1.6 sans-serif;max-width:46em;margin:2em auto;padding:0 1em}" +
-        "a{color:#065fd4;text-decoration:none;margin-right:.6em;font-variant-numeric:tabular-nums}</style>",
+      "<style>body{font:16px/1.5 sans-serif;max-width:46em;margin:2em auto;padding:0 1em}" +
+        ".c{margin:0 0 1em}.c p{margin:0}.l2{color:#555}" +
+        "a{color:#065fd4;text-decoration:none;font-size:.85em;font-variant-numeric:tabular-nums}</style>",
       "</head><body>",
       "<h1>" + esc(meta.title) + "</h1>",
       vid ? "<p><a href=\"" + watch + "\">" + watch + "</a></p>" : "",
@@ -140,7 +174,7 @@
     return out;
   }
 
-  const api = { txtText, htmlText, clock, crc32, zipStore };
+  const api = { txtText, pairLines, bilingualHtml, clock, crc32, zipStore };
   root.YTDS_subtitleFiles = api;
   if (typeof module === "object" && module.exports) module.exports = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

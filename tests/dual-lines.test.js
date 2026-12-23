@@ -42,16 +42,34 @@ test("prepareLine: nothing to draw without source cues", () => {
   assert.equal(prepareLine({ target: "en", translate: false, cues: [] }), null);
 });
 
-test("prepareLines: the line shown as is draws at once; the translated line waits for YouTube's translation", () => {
+test("prepareLines: while YouTube's translation comes, the line is a bridge, one cue at a time", () => {
   const { prepareLines } = require("../dual-lines.js");
-  const cues = [cue(0, 2000, "Hello there.")];
+  const cues = [cue(0, 2000, "Hello there."), cue(2000, 1500, "How are you?")];
   const d = {
     primary: { target: "en", translate: false, via: "native", track: track("en"), cues },
     secondary: { target: "vi", translate: true, via: "native", track: track("en"), cues, tlangPending: true }
   };
   const out = prepareLines(d);
-  assert.equal(out.primary.mode, "as-is");
-  assert.equal(out.secondary, null);           // not Google: YouTube's answer is coming
+  assert.equal(out.primary.mode, "as-is");                  // not moved to Google
+  assert.equal(out.secondary.mode, "gtx");
+  assert.equal(out.secondary.bridge, true);
+  assert.deepEqual(out.secondary.cues.map((c) => c.end), [2000, 3500]);   // YouTube's timing
+});
+
+test("tlangKey / packCues: YouTube's translation kept per track and target", () => {
+  const { tlangKey, packCues, unpackCues } = require("../dual-lines.js");
+  const cues = [cue(0, 2000, "Xin chào."), cue(2000, 1500, "Bạn khỏe không?")];
+  const a = tlangKey({ track: track("vi"), target: "en", cues });
+  assert.match(a, /^ytdsTl:[0-9a-f]{16}$/);
+  assert.equal(tlangKey({ track: track("vi"), target: "en", cues }), a);
+  assert.notEqual(tlangKey({ track: track("vi"), target: "ja", cues }), a);
+  assert.notEqual(tlangKey({ track: track("vi"), target: "en", cues: cues.slice(1) }), a);
+  const t = [cue(0, 2000, "Hello."), cue(2000, 1500, "How are you?")];
+  assert.deepEqual(unpackCues(packCues(t)).map((c) => [c.start, c.dur, c.text]),
+    [[0, 2000, "Hello."], [2000, 1500, "How are you?"]]);
+  assert.equal(unpackCues(null), null);
+  assert.equal(unpackCues({ n: 2, c: [[0, 1, "a"]] }), null);
+  assert.equal(unpackCues({ n: 0, c: [] }), null);
 });
 
 test("withEnds: a cue without duration lasts until the next one", () => {

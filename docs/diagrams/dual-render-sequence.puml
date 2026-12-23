@@ -3,6 +3,8 @@
 ' Added in step 3; the gtx branch changed after step 5 (blue: pending
 ' delay, prefetch by time and speed, retry wait). Green = new or changed
 ' (// YTDS-DUAL: in the code); the rest is upstream @5657c8a.
+' Purple = changed 2026-12-24: a bridge while YouTube translates, and
+' YouTube's translation kept per track (A + B).
 title Drawing the two lines (roadmap step 3; blue = changed after step 5)
 
 skinparam sequenceMessageAlign left
@@ -20,8 +22,12 @@ participant "overlay\norig = line 1\ntrans = line 2" as O
 
 I -> C : **cues** (the player's track)
 C -> C : onCues: upstream state and checks\n<color:green>startCueLoop returns at once: nothing drawn</color>
-I -> D : **dualcues** { primary, secondary }
+I -> D : **dualcues** { primary, secondary }\n<color:purple>sent twice when a line asks YouTube's translation:</color>\n<color:purple>first with tlangPending, then with tcues or tlangStatus</color>
 D -> D : drop if another video or an old nonce
+D -> D : <color:purple>tlPatch: a line with no translation yet takes the one kept</color>\n<color:purple>for its tlangKey (track language, target, cue text)</color>
+opt <color:purple>key not looked up yet in this tab</color>
+  D -> D : <color:purple>storage.local.get(ytdsTl:…) → found: draw the latest dualcues again</color>
+end
 loop each line (primary, secondary)
   D -> L : prepareLine(line)
   note right of L
@@ -29,6 +35,10 @@ loop each line (primary, secondary)
     translate = false -> "as-is": the track's cues
     YouTube's translation came back -> "tlang":
       its own cues and timings
+    <color:purple>tlangPending -> "gtx" + bridge: the source cues,</color>
+    <color:purple>  one group per cue (YouTube's timing), not cut;</color>
+    <color:purple>  Microsoft / Google: one small pack each, and the</color>
+    <color:purple>  sentence on screen; the other line stays as it is</color>
     else -> "gtx": source cues + sentence groups
       (upstream's computeSentenceGroups)
     sourceLang = Google's code of the track
@@ -36,6 +46,8 @@ loop each line (primary, secondary)
   end note
   L --> D : { mode, target, sourceLang, cues }
 end
+D -> D : <color:purple>"tlang" line with a fresh answer → tlSave: storage.local</color>\n<color:purple>ytdsTl:… = packed cues (shared index, 30 entries kept)</color>
+D -> D : <color:purple>a "tlang" line replacing a bridge keeps the bridge's sentence</color>\n<color:purple>until that cue ends (carry): no change mid-sentence</color>
 D -> C : a 429 on a line's tlang -> upstream's\nrate-limit gate (next produce asks for gtx)
 D -> O : lang attribute of each line = its language
 

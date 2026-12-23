@@ -70,15 +70,17 @@
    *   "as-is": the track is already in the line's language;
    *   "tlang": YouTube's translation, with its own timings;
    *   "gtx":   source cues, translated by Google sentence by sentence.
-   * null when there is nothing to draw (no source, or its fetch failed), or
-   * nothing yet: YouTube's translation is still coming (`tlangPending`).
+   *   "gtx" with `bridge`: YouTube's translation is still coming
+   *            (`tlangPending`); Microsoft / Google translate the first
+   *            cues, one per cue, so YouTube's answer replaces them in place.
+   * null when there is nothing to draw (no source, or its fetch failed).
    */
   function prepareLine(line) {
     if (!line || !Array.isArray(line.cues) || !line.cues.length) return null;
-    if (line.tlangPending) return null;
     const sourceLang = gtxSourceCode(line.track && line.track.languageCode);
     const base = { target: line.target, via: line.via, sourceLang };
     if (!line.translate) return Object.assign(base, { mode: "as-is", cues: withEnds(line.cues) });
+    if (line.tlangPending) return Object.assign(base, { mode: "gtx", bridge: true, cues: withEnds(line.cues) });
     // An empty translation is a failed one (YouTube answers 200 with no body).
     if (Array.isArray(line.tcues) && line.tcues.length) {
       return Object.assign(base, { mode: "tlang", cues: withEnds(line.tcues) });
@@ -96,7 +98,8 @@
    */
   function prepareLines(d) {
     const out = { primary: prepareLine(d && d.primary), secondary: prepareLine(d && d.secondary) };
-    if (!["primary", "secondary"].some((w) => out[w] && out[w].mode === "gtx")) return out;
+    // A bridge waits for YouTube: it does not move the other line to Google.
+    if (!["primary", "secondary"].some((w) => out[w] && out[w].mode === "gtx" && !out[w].bridge)) return out;
     for (const w of ["primary", "secondary"]) {
       if (out[w] && out[w].mode === "tlang") out[w] = prepareLine(Object.assign({}, d[w], { tcues: null }));
     }
@@ -307,6 +310,34 @@
   }
 
   /**
+   * Where YouTube's translation of a track is kept (B): a hash of the source
+   * language, the target and the source cues' text, so a video opened again
+   * has line 2 at once and asks YouTube nothing it already answered.
+   * @param {{ track?: { languageCode?: string }, target: string, cues: {text:string}[] }} line
+   */
+  function tlangKey(line) {
+    const s = String((line.track && line.track.languageCode) || "") + ">" + line.target + "\n" +
+      line.cues.map((c) => oneLine(c.text)).join("\n");
+    return "ytdsTl:" + fnv(s, 0x811c9dc5) + fnv(s, 0x9747b28c);
+  }
+
+  /** YouTube's translated cues, compact for storage.local. */
+  function packCues(cues) {
+    return { n: cues.length, c: cues.map((c) => [c.start, c.dur || 0, c.text]) };
+  }
+
+  /** The cues back from packCues; null when the value is not one. */
+  function unpackCues(v) {
+    if (!v || !Array.isArray(v.c) || v.c.length !== v.n || !v.n) return null;
+    const out = [];
+    for (const x of v.c) {
+      if (!Array.isArray(x) || typeof x[0] !== "number" || typeof x[2] !== "string") return null;
+      out.push({ start: x[0], dur: Number(x[1]) || 0, text: x[2], lastOff: x[0] });
+    }
+    return out;
+  }
+
+  /**
    * The keys to drop so that at most STORE_MAX are kept, oldest first.
    * @param {Object<string,number>} index key -> when it was last saved
    * @returns {string[]}
@@ -361,7 +392,7 @@
   const api = { prepareLine, prepareLines, activeIndex, withEnds, gtxSourceCode,
     pendingText, lookaheadGroups, retryReady, lineEntries,
     exportBatches, oneLine, splitBatch,
-    nextPack, storeKey, storeOverflow, PRE_MAX_PACKS, STORE_MAX,
+    nextPack, storeKey, storeOverflow, tlangKey, packCues, unpackCues, PRE_MAX_PACKS, STORE_MAX,
     PACK, FIRST_PACK, paceMs, untranslated, breakBefore, breakAfter };
   root.YTDS_dualLines = api;
   if (typeof module === "object" && module.exports) module.exports = api;

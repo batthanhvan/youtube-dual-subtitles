@@ -2398,12 +2398,16 @@
     else setTranslation(text, text);
   }
 
-  function onDualCues(d) {
-    if (d.videoId && d.videoId !== currentVideoId) return;
-    if (typeof d.nonce === "number" && d.nonce !== configNonce) return;
+  function onDualCues(d0) {
+    if (d0.videoId && d0.videoId !== currentVideoId) return;
+    if (typeof d0.nonce === "number" && d0.nonce !== configNonce) return;
     if (!DL) return;
+    // YTDS-DUAL: YouTube's translation kept from an earlier visit (tlKept).
+    tlLastMsg = d0;
+    const d = tlPatch(d0);
     stopDualLoop();
     dualEpoch++;
+    const prev = dual;
     dual = { vid: d.videoId || currentVideoId, targets: {}, lines: {},
       shown: { primary: null, secondary: null } };
     // YTDS-DUAL: one line on Google puts the other translated line on Google
@@ -2415,7 +2419,7 @@
     const src = DUAL_WHICH.map((w) => d[w]).find((m) => m && m.track && Array.isArray(m.cues));
     // Manual tracks: cues longer than two subtitle lines are split, then the
     // cues of one sentence are joined into one block for both lines.
-    const gtxLine = DUAL_WHICH.some((w) => prepared[w] && prepared[w].mode === "gtx");
+    const gtxLine = DUAL_WHICH.some((w) => prepared[w] && prepared[w].mode === "gtx" && !prepared[w].bridge);
     const asr = !!(src && src.track.kind === "asr");
     const cut = AS && src && gtxLine
       ? DL.withEnds(asr ? AS.segmentWords(src.cues)
@@ -2426,7 +2430,8 @@
       const L = prepared[which];
       if (L && cut && cut.length && L.mode !== "tlang") L.cues = cut;
       if (L && L.mode === "gtx") {
-        const built = cut && cut.length ? AS.oneGroupPerCue(L.cues) : computeSentenceGroups(L.cues);
+        // A bridge keeps YouTube's cues, one each, so its answer replaces them in place.
+        const built = (cut && cut.length) || L.bridge ? AS.oneGroupPerCue(L.cues) : computeSentenceGroups(L.cues);
         L.groups = built.groups;
         L.cueToGroup = built.cueToGroup;
         L.trans = new Map();      // group index -> translated sentence
@@ -2435,11 +2440,14 @@
         L.lastGroup = -1;
         L.groupSince = 0;         // when lastGroup became current
         L.groupNext = false;      // lastGroup directly follows the one before
-        L.loaded = trLoad(L);     // kept translations first: no request for them
+        L.loaded = L.bridge ? Promise.resolve() : trLoad(L);   // kept translations first
       }
+      if (L && L.mode === "tlang" && m && !m.tlKept) tlSave(m);   // YTDS-DUAL (B)
+      if (L) L.carry = bridgeCarry(prev, which, L);
       dual.lines[which] = L;
     }
-    dualNoteTlang(d);
+    dualNoteTlang(d0);
+    tlLookup(d0);
     paintLineLangs();
     ensureOverlay();
     dualTimer = setInterval(dualTick, 120);
@@ -2466,6 +2474,89 @@
     }
   }
 
+  // ---- YTDS-DUAL: YouTube's translation, bridged and kept (A + B) ---------
+  // A: while YouTube translates the whole track (seconds on a long video),
+  //    Microsoft / Google translate the first cues (prepareLine "bridge").
+  // B: YouTube's answer is kept per track and target (storage.local, the same
+  //    30-entry index as Google lines), so a video opened again has it at once.
+  // Flow: docs/diagrams/dual-render-sequence.puml.
+  const tlKept = new Map();       // tlangKey -> cues, this tab
+  const tlAsked = new Set();      // tlangKey looked up in storage, this tab
+  let tlLastMsg = null;           // the last dualcues drawn
+
+  function tlNeeds(m) {
+    return !!(m && m.translate && Array.isArray(m.cues) && m.cues.length &&
+      !(Array.isArray(m.tcues) && m.tcues.length));
+  }
+
+  // The message with kept translations put in, for lines still without one.
+  function tlPatch(d) {
+    let out = d;
+    for (const which of DUAL_WHICH) {
+      const m = d[which];
+      if (!tlNeeds(m)) continue;
+      const v = tlKept.get(DL.tlangKey(m));
+      if (!v) continue;
+      if (out === d) out = Object.assign({}, d);
+      out[which] = Object.assign({}, m, { tcues: v, aligned: v.length === m.cues.length,
+        tlangPending: false, tlangStatus: 0, tlKept: true });
+    }
+    return out;
+  }
+
+  // Looks the lines' translations up once; found, the message is drawn again.
+  function tlLookup(d) {
+    const keys = DUAL_WHICH.map((w) => d[w]).filter(tlNeeds).map((m) => DL.tlangKey(m))
+      .filter((k) => !tlKept.has(k) && !tlAsked.has(k));
+    if (!keys.length) return;
+    for (const k of keys) tlAsked.add(k);
+    extCall(() => chrome.storage.local.get(keys, (got) => {
+      if (chrome.runtime.lastError || !got) return;
+      let found = false;
+      for (const k of keys) {
+        const v = DL.unpackCues(got[k]);
+        if (v) { tlKept.set(k, v); found = true; }
+      }
+      // Draw the latest message again: it may be YouTube's refusal (429).
+      const last = tlLastMsg;
+      if (found && last && dual && dual.vid === currentVideoId &&
+          (!last.videoId || last.videoId === currentVideoId) &&
+          DUAL_WHICH.some((w) => tlNeeds(last[w]))) onDualCues(last);
+    }));
+  }
+
+  function tlSave(m) {
+    const key = DL.tlangKey(m);
+    const had = tlKept.get(key);
+    tlKept.set(key, m.tcues);
+    if (had && had.length === m.tcues.length) return;   // already kept
+    extCall(() => chrome.storage.local.get(TR_INDEX, (got) => {
+      if (chrome.runtime.lastError) return;
+      const index = Object.assign({}, got && got[TR_INDEX]);
+      index[key] = Date.now();
+      const drop = DL.storeOverflow(index);
+      for (const k of drop) delete index[k];
+      extCall(() => chrome.storage.local.set({ [key]: DL.packCues(m.tcues), [TR_INDEX]: index }, () => {
+        if (chrome.runtime.lastError) return;
+        if (drop.length) extCall(() => chrome.storage.local.remove(drop));
+      }));
+    }));
+  }
+
+  // When YouTube's answer replaces a bridge, the sentence on screen stays
+  // until its cue ends, so the line does not change mid-sentence.
+  function bridgeCarry(prev, which, L) {
+    const P = prev && prev.vid === dual.vid && prev.lines[which];
+    const text = prev && prev.shown[which];
+    if (!P || !P.bridge || L.bridge || !text || text === "…") return null;
+    const video = getVideo();
+    if (!video) return null;
+    const t = video.currentTime * 1000;
+    const i = DL.activeIndex(P.cues, t);
+    if (i < 0) return null;
+    return { text, from: P.cues[i].start, until: P.cues[i].end };
+  }
+
   function dualTick() {
     if (!settings.enabled || !dual || dual.vid !== currentVideoId) return;
     const video = getVideo();
@@ -2486,6 +2577,11 @@
   // null = leave the line as it is (a sentence just started translating).
   function dualTextAt(L, t, now, rate) {
     if (!L) return "";
+    // YTDS-DUAL: the bridge's sentence stays until its cue ends.
+    if (L.carry) {
+      if (t >= L.carry.from && t < L.carry.until) return L.carry.text;
+      L.carry = null;
+    }
     const i = DL.activeIndex(L.cues, t);
     if (i < 0) return "";
     if (L.mode !== "gtx") return L.cues[i].text;
@@ -2585,7 +2681,9 @@
       .filter((L) => L && L.mode === "gtx" && L.groups && L.groups.length);
     if (!lines.length) return;
     await Promise.all(lines.map((L) => L.loaded));
-    await translateLines(lines, epoch, { cancel: false, done: 0 }, true);
+    // A bridge only covers the wait for YouTube: one small pack per service.
+    const maxPacks = lines.every((L) => L.bridge) ? 1 : 0;
+    await translateLines(lines, epoch, { cancel: false, done: 0, maxPacks }, true);
   }
 
   // YTDS-DUAL: the untranslated sentences of Google lines, by Microsoft and
@@ -2602,7 +2700,7 @@
     const tried = new Map(lines.map((L) => [L, new Set()]));
     const live = () => epoch === dualEpoch && !run.cancel && (!run.isLive || run.isLive());
     let packs = 0, failures = 0;
-    while (live() && (!ahead || packs < DL.PRE_MAX_PACKS)) {
+    while (live() && (!ahead || packs < (run.maxPacks || DL.PRE_MAX_PACKS))) {
       if (ahead && (exportRun || !settings.enabled)) { await wait(1000); continue; }
       let L = null, idx = [];
       for (const C of lines) {
@@ -6189,6 +6287,7 @@
     stopDualLoop();                   // YTDS-DUAL: the lines belong to this video
     dual = null;
     dualEpoch++;
+    tlLastMsg = null;               // YTDS-DUAL
   }
 
   function applyStateToDom() {

@@ -113,7 +113,7 @@
     showOriginal: true,
     origFont: "youtube",         // YTDS-DUAL: YouTube's caption font (fonts.js)
     origSize: 100,               // YTDS-DUAL: % of YouTube's caption size (caption-size.js); was 22 px
-    origBold: true,              // YTDS-DUAL: 600 like upstream; off = 400 like YouTube
+    origBold: false,             // YTDS-DUAL: off = 400 like YouTube (default); on = 600 like upstream
     origColor: "#ffffff",
     origBg: "#080808",
     origBgOpacity: 0.75,         // YTDS-DUAL: YouTube's; was 0.6
@@ -123,7 +123,7 @@
     showTranslation: true,
     transFont: "youtube",        // YTDS-DUAL: YouTube's caption font
     transSize: 100,              // YTDS-DUAL: % of YouTube's caption size; was 24 px
-    transBold: true,             // YTDS-DUAL: see origBold
+    transBold: false,            // YTDS-DUAL: see origBold
     transColor: "#ffe98a",
     transBg: "#080808",
     transBgOpacity: 0.75,        // YTDS-DUAL: YouTube's; was 0.6
@@ -1248,14 +1248,14 @@
     ensureImportFont(settings.transFont);
     origEl.style.fontFamily = fontStack(settings.origFont);
     applyCaptionSize();               // YTDS-DUAL: sizes follow the player
-    origEl.style.fontWeight = settings.origBold === false ? "400" : "600";   // YTDS-DUAL
+    origEl.style.fontWeight = settings.origBold === true ? "600" : "400";   // YTDS-DUAL
     origEl.style.color = settings.origColor;
     origEl.style.background = rgba(settings.origBg, settings.origBgOpacity);
     origEl.style.textShadow = outlineShadow(settings.origStroke, settings.origStrokeOpacity);
 
     // translation line
     transEl.style.fontFamily = fontStack(settings.transFont);
-    transEl.style.fontWeight = settings.transBold === false ? "400" : "600";   // YTDS-DUAL
+    transEl.style.fontWeight = settings.transBold === true ? "600" : "400";   // YTDS-DUAL
     transEl.style.color = settings.transColor;
     transEl.style.background = rgba(settings.transBg, settings.transBgOpacity);
     transEl.style.textShadow = outlineShadow(settings.transStroke, settings.transStrokeOpacity);
@@ -1886,7 +1886,7 @@
       bold.querySelector(".ytds-mc-bold-t").textContent = ct("lineBold", "Bold");
       bold.addEventListener("click", () => {
         if (orphaned) return;
-        const on = !(settings.origBold !== false && settings.transBold !== false);
+        const on = !(settings.origBold === true && settings.transBold === true);
         extCall(() => chrome.storage.sync.set({ origBold: on, transBold: on }));
       });
       box.append(label, btn(-MENU_SIZE_STEP, "\u2212", ct("menuSmaller", "Smaller")), val,
@@ -1929,7 +1929,7 @@
     }
     const bold = menuEl.querySelector(".ytds-mc-bold");
     if (bold) {   // both on = ticked; one only = "mixed"
-      const o = settings.origBold !== false, t = settings.transBold !== false;
+      const o = settings.origBold === true, t = settings.transBold === true;
       bold.setAttribute("aria-pressed", o && t ? "true" : o || t ? "mixed" : "false");
     }
   }

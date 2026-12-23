@@ -1740,9 +1740,9 @@ function previewFont(id) {
 // longer stored; it mirrors line 2 here as in the popup.
 const MIRROR_LOOK = {
   primaryLanguage: "en", secondaryLanguage: "vi", order: "orig-top", rowGap: 4,
-  showOriginal: true, origSize: 100, origBold: true, origColor: "#ffffff",
+  showOriginal: true, origSize: 100, origBold: false, origColor: "#ffffff",
   origBg: "#080808", origBgOpacity: 0.75, origStroke: "#000000", origStrokeOpacity: 0,
-  showTranslation: true, transSize: 100, transBold: true, transColor: "#ffe98a",
+  showTranslation: true, transSize: 100, transBold: false, transColor: "#ffe98a",
   transBg: "#080808", transBgOpacity: 0.75, transStroke: "#000000", transStrokeOpacity: 0
 };
 function readLinePair() {
@@ -1778,7 +1778,7 @@ function paintMirrorLook() {
   for (const [el, p] of [[o, "orig"], [tr, "trans"]]) {
     const pct = C ? C.sizePct(state[p + "Size"], p + "Size") : 100;
     el.style.fontSize = Math.max(9, Math.round(16 * pct / 100)) + "px";
-    el.style.fontWeight = state[p + "Bold"] === false ? "400" : "600";
+    el.style.fontWeight = state[p + "Bold"] === true ? "600" : "400";
     el.style.color = state[p + "Color"];
     el.style.background = mirrorRgba(state[p + "Bg"], state[p + "BgOpacity"]);
     el.style.textShadow = mirrorShadow(state[p + "Stroke"], state[p + "StrokeOpacity"]);

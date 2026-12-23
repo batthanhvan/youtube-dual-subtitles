@@ -62,7 +62,7 @@ const DEFAULTS = {
   showOriginal: true,
   origFont: "youtube",         // YTDS-DUAL: YouTube's caption font (fonts.js)
   origSize: 100,               // YTDS-DUAL: % (caption-size.js)
-  origBold: true,              // YTDS-DUAL: same as content.js
+  origBold: false,             // YTDS-DUAL: same as content.js
   origColor: "#ffffff",
   origBg: "#080808",
   origBgOpacity: 0.75,         // YTDS-DUAL: YouTube's
@@ -72,7 +72,7 @@ const DEFAULTS = {
   showTranslation: true,
   transFont: "youtube",        // YTDS-DUAL: YouTube's caption font
   transSize: 100,              // YTDS-DUAL: %
-  transBold: true,             // YTDS-DUAL
+  transBold: false,            // YTDS-DUAL
   transColor: "#ffe98a",
   transBg: "#080808",
   transBgOpacity: 0.75,        // YTDS-DUAL: YouTube's
@@ -298,7 +298,7 @@ function paintPreview() {
   // scale font sizes to the compact preview strip (~half of player px)
   o.style.fontFamily = fontStack(state.origFont);
   o.style.fontSize = previewPx(state.origSize, "origSize");   // YTDS-DUAL: %
-  o.style.fontWeight = state.origBold === false ? "400" : "600";   // YTDS-DUAL
+  o.style.fontWeight = state.origBold === true ? "600" : "400";   // YTDS-DUAL
   o.style.color = state.origColor;
   o.style.background = rgba(state.origBg, state.origBgOpacity);
   o.style.textShadow = outlineShadow(state.origStroke, state.origStrokeOpacity);
@@ -319,7 +319,7 @@ function paintPreview() {
 
   t.style.fontFamily = fontStack(state.transFont);
   t.style.fontSize = previewPx(state.transSize, "transSize");   // YTDS-DUAL: %
-  t.style.fontWeight = state.transBold === false ? "400" : "600";   // YTDS-DUAL
+  t.style.fontWeight = state.transBold === true ? "600" : "400";   // YTDS-DUAL
   t.style.color = state.transColor;
   t.style.background = rgba(state.transBg, state.transBgOpacity);
   t.style.textShadow = outlineShadow(state.transStroke, state.transStrokeOpacity);
@@ -2449,7 +2449,7 @@ function bindLineControls() {
   const pct = self.YTDS_captionSize.sizePct(state[m.size], m.size);
   $("lineSize").value = pct;
   $("lineSizeV").textContent = pct + "%";
-  $("lineBold").checked = state[m.bold] !== false;   // YTDS-DUAL
+  $("lineBold").checked = state[m.bold] === true;   // YTDS-DUAL
   $("lineColor").value = state[m.color];
   $("lineBg").value = state[m.bg];
   $("lineStroke").value = state[m.stroke];

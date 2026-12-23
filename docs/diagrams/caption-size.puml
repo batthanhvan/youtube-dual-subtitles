@@ -34,7 +34,7 @@ note over SO
   "YouTube Noto", Roboto, Arial, …
   background opacity default 0.75
 end note
-PP -> S : <color:blue>"Bold" checkbox per line:</color>\n<color:blue>origBold / transBold (default on)</color>
+PP -> S : <color:blue>"Bold" checkbox per line:</color>\n<color:blue>origBold / transBold (default off = 400 like YouTube)</color>
 S -> SO : onStorageChanged
 SO -> SO : <color:blue>font-weight 600 when on,</color>\n<color:blue>400 (YouTube's) when off</color>
 @enduml

@@ -30,6 +30,10 @@
 }
 
 * { box-sizing: border-box; }
+/* YTDS-DUAL: the room for the page scrollbar is kept on every pane. Without
+   it the long panes (Options, About) had a scrollbar and the short ones did
+   not, and the centred page moved 5 px sideways on every switch. */
+html { scrollbar-gutter: stable; }
 
 body {
   margin: 0;
@@ -69,10 +73,10 @@ a { text-underline-offset: 3px; }
 /* -------------------------------- layout -------------------------------- */
 .owrap {
   max-width: 960px; margin: 0 auto; padding: 0 24px 8px;
-  display: grid; grid-template-columns: 260px 1fr; gap: 20px; align-items: start;
+  display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 20px; align-items: start;   /* YTDS-DUAL: minmax(0, …) */
 }
 @media (max-width: 760px) {
-  .owrap { grid-template-columns: 1fr; }
+  .owrap { grid-template-columns: minmax(0, 1fr); }
 }
 
 .olabel {
@@ -403,7 +407,7 @@ a { text-underline-offset: 3px; }
 .olang.trying { background: var(--accent-dim); }
 /* A rare, destructive-ish action must not stretch into a full-width primary
    (same rule as #langReset). */
-#fontReset { align-self: flex-start; }
+#fontReset { align-self: center; }   /* YTDS-DUAL: was flex-start */
 
 /* -------------------------------- about --------------------------------- */
 .oabout-ver { margin: 0; color: var(--muted); font-size: 12.5px; }
@@ -726,3 +730,11 @@ input[hidden] { display: none; }
 
 /* YTDS-DUAL: category A items (CLAUDE.md 1.8). */
 [data-ytds-hidden] { display: none !important; }
+
+/* YTDS-DUAL: a 1fr column grows to its widest child, so on a narrow window
+   About's rows pushed the whole page sideways (measured: 474 px in a 360 px
+   window). Rows wrap there instead. Last in the file, so it beats the rules it narrows. */
+@media (max-width: 520px) {
+  .orow { flex-wrap: wrap; }
+  .oskins { flex-basis: 100%; grid-template-columns: minmax(0, 1fr); }
+}

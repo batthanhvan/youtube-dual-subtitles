@@ -216,3 +216,25 @@ test("breakBefore: speaker, tag, or a link word once two cues are in", () => {
   assert.equal(breakBefore({ text: "android phones" }, 3), false);
   assert.equal(breakBefore({ text: "anything", newSpeaker: true }, 0), false);
 });
+
+test("prepareLines: one line on Google puts the other translated line on Google", () => {
+  const { prepareLines } = require("../dual-lines.js");
+  const cues = [{ start: 0, dur: 1000, text: "こんにちは" }];
+  const tcues = [{ start: 0, dur: 1000, text: "Hello" }];
+  const line = (target, t) => ({ target, translate: true, via: "best-source", track: track("ja"), cues, tcues: t });
+  // EN from YouTube, VI refused by YouTube → both on Google.
+  let p = prepareLines({ primary: line("en", tcues), secondary: line("vi", null) });
+  assert.equal(p.primary.mode, "gtx");
+  assert.equal(p.secondary.mode, "gtx");
+  assert.equal(p.primary.cues[0].text, "こんにちは");
+  // Both from YouTube: unchanged.
+  p = prepareLines({ primary: line("en", tcues), secondary: line("vi", tcues) });
+  assert.equal(p.primary.mode, "tlang");
+  assert.equal(p.secondary.mode, "tlang");
+  // A line shown as is stays as is.
+  const asIs = { target: "en", translate: false, via: "native", track: track("en"), cues };
+  p = prepareLines({ primary: asIs, secondary: line("vi", null) });
+  assert.equal(p.primary.mode, "as-is");
+  assert.equal(p.secondary.mode, "gtx");
+  assert.deepEqual(prepareLines({}), { primary: null, secondary: null });
+});

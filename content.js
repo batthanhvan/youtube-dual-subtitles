@@ -2372,8 +2372,9 @@
     dualEpoch++;
     dual = { vid: d.videoId || currentVideoId, targets: {}, lines: {},
       shown: { primary: null, secondary: null } };
-    const prepared = {};
-    for (const which of DUAL_WHICH) prepared[which] = DL.prepareLine(d[which]);
+    // YTDS-DUAL: one line on Google puts the other translated line on Google
+    // too, so both are cut the same way (dual-lines.js prepareLines).
+    const prepared = DL.prepareLines(d);
     // YTDS-DUAL: an ASR source with a Google line is cut into short sentences
     // word by word, for that line and the line showing it as is, so both
     // change together (asr-sentences.js, docs/diagrams/asr-sentences.puml).
@@ -5896,23 +5897,26 @@
       // What the files are built from; a Google line may become YouTube's
       // translation here, for the download only (the screen keeps its source).
       const lines = { primary: dual.lines.primary, secondary: dual.lines.secondary };
-      for (const w of DUAL_WHICH) {
-        const L = lines[w];
-        if (!L || L.mode !== "gtx" || !L.groups.some((g, i) => g.text && !L.trans.has(i))) continue;
-        // YTDS-DUAL: an ASR line cut into sentences keeps them: YouTube's
-        // translation follows its own cues and would not match line 1.
-        if (L.cut === "words") continue;
-        if (!(await tlangGateOpen())) break;           // still limited: Google for all
-        const r = await requestDualTlang(w);
-        if (run.cancel || exportRun !== run) return (result = { ok: false, reason: "cancelled" });
-        if (epoch !== dualEpoch) return (result = { ok: false, reason: "nocues" });   // the video changed
-        if (r.ok && Array.isArray(r.tcues) && r.tcues.length) {
-          lines[w] = { mode: "tlang", target: L.target, cues: DL.withEnds(r.tcues) };
+      // YTDS-DUAL: an ASR line cut into sentences keeps them: YouTube's
+      // translation follows its own cues and would not match line 1. Other
+      // Google lines switch to YouTube all together or not at all, so the two
+      // files are cut the same way (as on screen, dual-lines.js prepareLines).
+      const ask = DUAL_WHICH.filter((w) => lines[w] && lines[w].mode === "gtx" && lines[w].cut !== "words");
+      const missing = ask.some((w) => lines[w].groups.some((g, i) => g.text && !lines[w].trans.has(i)));
+      if (missing && (await tlangGateOpen())) {
+        const fromYt = {};
+        for (const w of ask) {
+          const r = await requestDualTlang(w);
+          if (run.cancel || exportRun !== run) return (result = { ok: false, reason: "cancelled" });
+          if (epoch !== dualEpoch) return (result = { ok: false, reason: "nocues" });   // the video changed
+          if (!(r.ok && Array.isArray(r.tcues) && r.tcues.length)) {
+            if (r.status === 429) noteExportTlang(false);
+            break;
+          }
+          fromYt[w] = { mode: "tlang", target: lines[w].target, cues: DL.withEnds(r.tcues) };
           noteExportTlang(true);
-        } else if (r.status === 429) {
-          noteExportTlang(false);
-          break;
         }
+        if (ask.every((w) => fromYt[w])) Object.assign(lines, fromYt);
       }
       // Microsoft and Google side by side, not paced: someone is waiting.
       const gl = DUAL_WHICH.map((w) => lines[w]).filter((L) => L && L.mode === "gtx");

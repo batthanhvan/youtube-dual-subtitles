@@ -2,6 +2,7 @@
 title An ASR source with a Google line: cut into short sentences word by word
 ' New 2026-12-23 (blue). Manual tracks and YouTube-translated lines are unchanged.
 start
+#lightblue:dual-lines.js prepareLines: when YouTube refused one translated line,\nthe other translated line drops YouTube's translation too\n(both lines on Google, so both are cut the same way);
 :inject.js parseJson3: each ASR event keeps\n<color:blue>words = [start ms, text]</color> (tStartMs + tOffsetMs of each seg);
 if (source track is ASR\nand a line is translated by Google?) then (yes)
   #lightblue:asr-sentences.js segmentWords:\nall words in time order; each word ends at its own pace\n(70 ms a character, at least 200 ms), never past the next word;

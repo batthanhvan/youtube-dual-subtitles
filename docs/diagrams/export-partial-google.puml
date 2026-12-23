@@ -12,10 +12,10 @@ else (some)
   elseif (YouTube pause (429) over?) then (not yet)
     #FAECE7:Google translates the rest;
   else (over)
-    :Ask YouTube for the whole line;
-    if (YouTube) then (ok)
+    :Ask YouTube for the whole line\n<color:blue>(each Google line, one after the other)</color>;
+    if (YouTube) then (ok <color:blue>for every Google line</color>)
       #E1F5EE:File: the whole line from YouTube\n(Google's sentences dropped);
-    else (429)
+    else (429 <color:blue>or any line failed</color>)
       :Pause again;
       #FAECE7:Google translates the rest;
     endif
@@ -30,6 +30,9 @@ note right
   or skip text at the joins.
   The screen keeps Google
   until the next video.
+  <color:blue>Both Google lines switch to</color>
+  <color:blue>YouTube together or not at all,</color>
+  <color:blue>so the two files are cut alike.</color>
 end note
 
 legend right

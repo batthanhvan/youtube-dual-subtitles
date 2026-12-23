@@ -54,7 +54,7 @@ Applied to the source track, and to each line that translates it:
 1. Captions uploaded by the video owner (manual).
 2. YouTube's automatic speech recognition captions (ASR).
 3. YouTube's auto-translate (`tlang` parameter on `/api/timedtext`).
-4. The free Google Translate endpoint (`gtx`), only when step 3 cannot be used: the track is not `isTranslatable`, an HTTP error, 429, an empty response, or a cue-count mismatch. **Microsoft** (free, no key) works beside it: it translates the rest of the line ahead in large packs, and takes single sentences while `gtx` is rate-limited; Google takes over what Microsoft fails or does not support (`docs/diagrams/ms-translate.puml`).
+4. The free Google Translate endpoint (`gtx`), only when step 3 cannot be used (changed 2026-12-23: when it cannot be used for one translated line, the other translated line uses `gtx` too, so both lines are cut the same way; `prepareLines` in `dual-lines.js`; at download both switch to YouTube's translation together or not at all): the track is not `isTranslatable`, an HTTP error, 429, an empty response, or a cue-count mismatch. **Microsoft** (free, no key) works beside it: it translates the rest of the line ahead in large packs, and takes single sentences while `gtx` is rate-limited; Google takes over what Microsoft fails or does not support (`docs/diagrams/ms-translate.puml`).
 5. No source → show nothing.
 
 Consequence: as the source, an ASR track in the primary language beats a manual track in the secondary language (T14), because 1.1 looks at the primary language first.

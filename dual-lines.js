@@ -84,6 +84,23 @@
     return Object.assign(base, { mode: "gtx", cues: withEnds(line.cues) });
   }
 
+  /**
+   * Both lines of one dualcues message. When one translated line has to use
+   * Google (YouTube refused it), the other translated line uses Google too,
+   * dropping YouTube's translation: YouTube's cues and Google's sentences are
+   * cut differently, so the two lines would change at different times.
+   * @param {{ primary?: object, secondary?: object }} d
+   * @returns {{ primary: object|null, secondary: object|null }}
+   */
+  function prepareLines(d) {
+    const out = { primary: prepareLine(d && d.primary), secondary: prepareLine(d && d.secondary) };
+    if (!["primary", "secondary"].some((w) => out[w] && out[w].mode === "gtx")) return out;
+    for (const w of ["primary", "secondary"]) {
+      if (out[w] && out[w].mode === "tlang") out[w] = prepareLine(Object.assign({}, d[w], { tcues: null }));
+    }
+    return out;
+  }
+
   // ---- Google-translated lines: when to ask and what to show meanwhile ----
   // Ideas compared with other projects in step 5 (tests/manual-videos.md);
   // the code is this project's own.
@@ -331,7 +348,7 @@
     return CLAUSE_END_RE.test(t) || TAG_RE.test(t);
   }
 
-  const api = { prepareLine, activeIndex, withEnds, gtxSourceCode,
+  const api = { prepareLine, prepareLines, activeIndex, withEnds, gtxSourceCode,
     pendingText, lookaheadGroups, retryReady, lineEntries,
     exportBatches, oneLine, splitBatch,
     nextPack, storeKey, storeOverflow, PRE_MAX_PACKS, STORE_MAX,

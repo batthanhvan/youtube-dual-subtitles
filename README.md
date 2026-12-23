@@ -24,6 +24,29 @@ A Chrome extension that shows **two subtitle lines on YouTube**, each in a langu
 - **Keyboard shortcuts**: "Subtitles on or off" and "Show or hide line 2". They have no keys by
   default; set them at `chrome://extensions/shortcuts`.
 
+## Something not working?
+
+1. Check that the subtitles are on (popup switch or player button).
+2. Check that the video has captions: YouTube's **CC** button. Without captions nothing is shown.
+3. Try another popular video. If only one video fails, its caption track is the likely cause.
+
+Still not working? Press **Copy diagnostic info** and paste the result into a new issue at
+[github.com/batthanhvan/youtube-dual-subtitles/issues](https://github.com/batthanhvan/youtube-dual-subtitles/issues),
+with what you expected and what happened. The button is in
+**Settings → About → Something not working**, and in the popup next to the status line when that
+line shows a warning.
+
+It copies a short technical report to your **clipboard only**; nothing is sent:
+
+- extension version, your browser's user-agent string (browser and operating system, with their
+  versions) and interface language;
+- your settings and keyboard shortcuts;
+- translation status (for example, whether YouTube or Google is limiting requests);
+- the number of speech voices installed and the time;
+- for each open YouTube tab: only the video id (not the full address) and the caption track in use.
+
+Read it before you paste it anywhere public.
+
 ## Install
 
 Requires Chrome 111 or later. Not on the Chrome Web Store yet.

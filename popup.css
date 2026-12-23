@@ -706,7 +706,12 @@ input[type="color"]::-webkit-color-swatch { border: 0; border-radius: 4px; }
 .swap-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 
 /* YTDS-DUAL: the popup inside Settings → Options (popup.js IN_SETTINGS). */
-html.ytds-in-settings { background: var(--bg); }
+/* Transparent, so the Settings card shows through; the same color-scheme as
+   options.css, or Chrome paints the frame's canvas opaque. */
+html.ytds-in-settings { background: transparent; color-scheme: dark; }
+html.ytds-in-settings body,
+html.ytds-in-settings .hd { background: transparent; }
+html.ytds-in-settings .hd { position: static; }   /* the Settings page scrolls, not the frame */
 html.ytds-in-settings body { width: auto; max-height: none; overflow: visible; }
 html.ytds-in-settings #openOptions,
 html.ytds-in-settings #exportCard { display: none !important; }

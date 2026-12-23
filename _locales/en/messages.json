@@ -1375,5 +1375,13 @@
     "message": "Only fonts that can draw $LANG$",
     "description": "Subtitle fonts: filter switch; $LANG$ = the language of the line being looked at.",
     "placeholders": { "lang": { "content": "$1" } }
+  },
+  "menuSmaller": {
+    "message": "Smaller subtitles",
+    "description": "Player menu: size \u2212 button (screen readers)."
+  },
+  "menuLarger": {
+    "message": "Larger subtitles",
+    "description": "Player menu: size + button (screen readers)."
   }
 }

@@ -156,6 +156,7 @@ Surveyed in `popup.html`, `options.html`, `content.js` (`MENU_ROWS`, `ensureTogg
 |---|---|:---:|---|
 | Toggle button in `.ytp-right-controls`, with a ▾ arrow opening a menu | | B | Keep (its label already uses the new name) |
 | Menu: "Subtitles" | on/off | B | Keep |
+| Menu: languages and size | — | new | Added under "Subtitles": Line 1 / Line 2 language pickers with a swap button (kept languages + "Manage languages…"), and the size − N % + for both lines (±10 %). The everyday controls; the rest stays in Settings (`docs/diagrams/menu-controls.puml`) |
 | Menu: "Read aloud" | text-to-speech | **A** | Remove from `MENU_ROWS` |
 | Menu: "Select text" | lets the user select subtitle text | — | Replaced by "Drag subtitles" (`dragText`, off by default): off = the text is selectable, on = dragging the text moves the subtitles (`docs/diagrams/drag-text.puml`) |
 | Menu: "Summary" | LLM video summary | **A** | Remove from `MENU_ROWS` |
@@ -382,6 +383,7 @@ Do not request new permissions without asking the maintainer.
 | `docs/diagrams/export-partial-google.puml` | download of a line played from Google: all done, partly done, or YouTube's translation when the 429 gate is open | step 6 |
 | `docs/diagrams/options-pane.puml` | Settings → Options: the popup's settings inside the options page | step 6 |
 | `docs/diagrams/font-mirror.puml` | Settings → Subtitle fonts: the preview follows the two lines' languages and look | step 6 |
+| `docs/diagrams/menu-controls.puml` | the player menu's language pickers, swap and size −/+ | step 6 |
 | `docs/diagrams/caption-size.puml` | font size like YouTube's captions, following the player's size | step 6 |
 - Write resolver tests before resolver code. `captionTracks` fixtures must look like YouTube's (`vssId`, `kind`, `isTranslatable`, `baseUrl`); they are hand-written, never copied from GPL/AGPL projects.
 - Do not guess YouTube's behaviour. Verify a new fact (reference code or a real video) and add it to section 3 with a source.

@@ -1,0 +1,36 @@
+@startuml menu-controls
+' The player's ▾ menu: the two lines' languages and the size
+' (content.js buildMenuControl / paintMenuControls). Blue = this project.
+title Player menu: languages and size
+
+actor Viewer as U
+participant "content.js\nmenu" as M #E3F2FD
+database "chrome.storage.sync" as S
+participant "content.js\nonStorageChanged" as C
+participant "inject.js" as I
+
+note over M
+  Rows: Subtitles · <color:blue>Line 1 [lang] ⇄ [lang] Line 2</color> ·
+  <color:blue>Size − N% +</color> · Drag subtitles | Download · Reset style · Settings
+  Pickers list the kept languages (langShown, languages.js)
+  + "Manage languages…"
+end note
+
+U -> M : pick a language for a line
+M -> S : <color:blue>pickLanguage(): the pair (the same language as the other line swaps them)</color>
+U -> M : ⇄
+M -> S : <color:blue>swapPair()</color>
+U -> M : − / +
+M -> S : <color:blue>origSize and transSize ± 10 % (50–300 %)</color>
+U -> M : "Manage languages…"
+M -> M : <color:blue>close; worker opens options.html#langs</color>
+note right of M
+  <color:blue>Storage only, no local write: a local write</color>
+  <color:blue>would make the change look old and skip the recue.</color>
+  <color:blue>Keys typed in a select stay in the menu (k, f…).</color>
+end note
+S -> C : onChanged
+C -> C : sizes → styleOverlay()
+C -> I : languages → recue: plan the new pair
+C -> M : paintMenuRows() → paintMenuControls()
+@enduml

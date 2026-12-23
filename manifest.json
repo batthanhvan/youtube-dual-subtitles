@@ -39,6 +39,7 @@
       ],
       "js": [
         "fonts.js",
+        "languages.js",
         "dual-lines.js",
         "line-languages.js",
         "caption-size.js",

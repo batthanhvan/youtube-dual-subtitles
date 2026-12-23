@@ -2725,7 +2725,12 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   if (msg && msg.type === "openOptions") {
     // The in-player menu's settings row. A content script cannot call
     // openOptionsPage itself; this is the whole errand.
-    try { chrome.runtime.openOptionsPage(); } catch (_e) { /* ignore */ }
+    // YTDS-DUAL: the menu's "Manage languages…" opens one pane (#langs).
+    const hash = typeof msg.hash === "string" && /^#[a-z]+$/.test(msg.hash) ? msg.hash : "";
+    try {
+      if (hash) chrome.tabs.create({ url: chrome.runtime.getURL("options.html") + hash });
+      else chrome.runtime.openOptionsPage();
+    } catch (_e) { /* ignore */ }
     sendResponse({ ok: true });
     return false;
   }

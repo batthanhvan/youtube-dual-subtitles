@@ -61,6 +61,7 @@
     // YTDS-DUAL: was targetLang. The two line languages (CLAUDE.md 1.6).
     primaryLanguage: "en",
     secondaryLanguage: "vi",
+    langShown: null,           // YTDS-DUAL: the kept languages (options page), for the menu's pickers
     uiLocale: "auto",          // interface language (popup/options); the four
                                // strings this file shows follow the browser
                                // locale — accepted, see the design spec
@@ -1773,6 +1774,11 @@
     exportSrt: '<svg class="ytds-mi-icon" ' + MENU_SVG_ATTRS + '><path d="M12 4.5v10M7.8 10.6L12 14.8l4.2-4.2"/><path d="M5 15.5v3h14v-3"/></svg>',
     // YTDS-DUAL: arrow going back round, for the reset row.
     resetPos: '<svg class="ytds-mi-icon" ' + MENU_SVG_ATTRS + '><path d="M5.5 12a6.5 6.5 0 1 0 2-4.7"/><path d="M5 4.5v3.6h3.6"/></svg>',
+    // YTDS-DUAL: a speech bubble with two lines (the languages), "Aa" (size),
+    // two crossing arrows (swap).
+    langs: '<svg class="ytds-mi-icon" ' + MENU_SVG_ATTRS + '><path d="M4.5 5.5h15v10h-8l-4 3.5v-3.5h-3z"/><path d="M7.5 9h9M7.5 12h6"/></svg>',
+    size: '<svg class="ytds-mi-icon" ' + MENU_SVG_ATTRS + '><path d="M3.5 18l4.5-12 4.5 12M5.2 13.6h5.6"/><path d="M14 18l3-8 3 8M15.1 15.3h3.8"/></svg>',
+    swap: '<svg class="ytds-mc-glyph" ' + MENU_SVG_ATTRS + '><path d="M5 8.5h13M15 5.5l3 3-3 3M19 15.5H6M9 12.5l-3 3 3 3"/></svg>',
     openOptions: '<svg class="ytds-mi-icon" ' + MENU_SVG_ATTRS + '><circle cx="12" cy="12" r="3.1"/><path d="M12 4.6v2.2M12 17.2v2.2M4.6 12h2.2M17.2 12h2.2M6.9 6.9l1.5 1.5M15.6 15.6l1.5 1.5M17.1 6.9l-1.5 1.5M8.4 15.6l-1.5 1.5"/></svg>'
   };
   // The right-hand slot: an empty box that fills with a check — the shape
@@ -1783,6 +1789,9 @@
 
   const MENU_ROWS = [
     { key: "enabled", label: () => ct("menuSubtitles", "字幕") },
+    // YTDS-DUAL: the two lines' languages and the size, without opening the popup.
+    { key: "langs", control: true },
+    { key: "size", control: true },
     // YTDS-DUAL: hidden (AI): the "Read aloud" row.
     // Its own SHORT key, not the popup checkbox's sentence: a menu row is a
     // name, and the sentence wrapped to two lines and read as an action.
@@ -1814,6 +1823,118 @@
       if (k === "openOptions" || k === "summary" || k === "resetPos" || k === "exportSrt") continue;   // action rows, not switches  // YTDS-DUAL: + resetPos
       el.setAttribute("aria-pressed", settings[k] ? "true" : "false");
     }
+    paintMenuControls();   // YTDS-DUAL
+  }
+
+  // ---- YTDS-DUAL: menu controls: the two languages and the size ------------
+  // They write storage only; onStorageChanged applies the change (a new pair
+  // must go down the recue path, which an optimistic local write would skip)
+  // and repaints them through paintMenuRows.
+  const MENU_MANAGE = "__manage__";
+  const MENU_SIZE_STEP = 10;   // %, both lines at once
+
+  function buildMenuControl(key) {
+    const box = document.createElement("div");
+    box.className = "ytds-mc";
+    box.setAttribute("data-key", key);
+    box.innerHTML = MENU_ICONS[key] || "";
+    // A select takes letters and arrows itself; YouTube must not see them
+    // (k pauses, f goes full screen). Escape still closes the menu (capture).
+    box.addEventListener("keydown", (e) => { if (e.target && e.target.tagName === "SELECT") e.stopPropagation(); });
+    box.addEventListener("click", (e) => e.stopPropagation());   // not a click on the player
+    if (key === "langs") {
+      const mk = (which) => {
+        const sel = document.createElement("select");
+        sel.className = "ytds-mc-sel ytds-mi-focus";
+        sel.setAttribute("data-line", which);
+        sel.setAttribute("aria-label", which === "primary" ? ct("line1Lang", "Line 1") : ct("line2Lang", "Line 2"));
+        sel.addEventListener("change", () => onMenuLangPick(which, sel));
+        return sel;
+      };
+      const swap = document.createElement("button");
+      swap.type = "button";
+      swap.className = "ytds-mc-btn ytds-mi-focus";
+      swap.innerHTML = MENU_ICONS.swap;
+      swap.setAttribute("aria-label", ct("swapLines", "Swap the two languages"));
+      swap.title = swap.getAttribute("aria-label");
+      swap.addEventListener("click", () => {
+        if (orphaned || !self.YTDS_lineLangs) return;
+        extCall(() => chrome.storage.sync.set(self.YTDS_lineLangs.swapPair(settings)));
+      });
+      box.append(mk("primary"), swap, mk("secondary"));
+    } else if (key === "size") {
+      const label = document.createElement("span");
+      label.className = "ytds-mi-label";
+      label.textContent = ct("sizeLabel", "Size");
+      const btn = (d, text, aria) => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "ytds-mc-btn ytds-mi-focus";
+        b.textContent = text;
+        b.setAttribute("aria-label", aria);
+        b.addEventListener("click", () => onMenuSize(d));
+        return b;
+      };
+      const val = document.createElement("span");
+      val.className = "ytds-mc-val";
+      val.setAttribute("aria-live", "polite");
+      box.append(label, btn(-MENU_SIZE_STEP, "\u2212", ct("menuSmaller", "Smaller")), val,
+        btn(MENU_SIZE_STEP, "+", ct("menuLarger", "Larger")));
+    }
+    return box;
+  }
+
+  function paintMenuControls() {
+    if (!menuEl) return;
+    const L = self.YTDS_LANGS, P = self.YTDS_lineLangs;
+    if (L && P) {
+      const pair = P.readPair(settings);
+      for (const sel of menuEl.querySelectorAll(".ytds-mc-sel")) {
+        if (document.activeElement === sel) continue;   // it already shows what was picked
+        const cur = sel.getAttribute("data-line") === "primary" ? pair.primaryLanguage : pair.secondaryLanguage;
+        const shown = L.shown(settings.langShown);
+        const codes = shown.includes(cur) ? shown : shown.concat(cur);
+        sel.textContent = "";
+        for (const code of codes) {
+          const info = L.get(code);
+          const o = document.createElement("option");
+          o.value = code;
+          o.textContent = info ? info.native : code;
+          sel.appendChild(o);
+        }
+        const m = document.createElement("option");
+        m.value = MENU_MANAGE;
+        m.textContent = ct("langManage", "Manage languages…");
+        sel.appendChild(m);
+        sel.value = cur;
+      }
+    }
+    const v = menuEl.querySelector(".ytds-mc-val");
+    if (v) {
+      const C = self.YTDS_captionSize;
+      const a = C ? C.sizePct(settings.origSize, "origSize") : 100;
+      const b = C ? C.sizePct(settings.transSize, "transSize") : 100;
+      v.textContent = a === b ? a + "%" : a + "% · " + b + "%";
+    }
+  }
+
+  function onMenuLangPick(which, sel) {
+    if (orphaned) return;
+    if (sel.value === MENU_MANAGE) {
+      closeMenu();
+      extCall(() => chrome.runtime.sendMessage({ type: "openOptions", hash: "#langs" }));
+      return;
+    }
+    if (!self.YTDS_lineLangs) return;
+    extCall(() => chrome.storage.sync.set(self.YTDS_lineLangs.pickLanguage(settings, which, sel.value)));
+  }
+
+  function onMenuSize(delta) {
+    if (orphaned) return;
+    const C = self.YTDS_captionSize;
+    if (!C) return;
+    const next = (k) => Math.max(C.MIN_PCT, Math.min(C.MAX_PCT, C.sizePct(settings[k], k) + delta));
+    extCall(() => chrome.storage.sync.set({ origSize: next("origSize"), transSize: next("transSize") }));
   }
 
   function openMenu() {
@@ -1843,7 +1964,7 @@
     menuEl.addEventListener("keydown", (e) => {
       const keys = ["ArrowDown", "ArrowUp", "Down", "Up", "Home", "End", "Tab"];
       if (keys.indexOf(e.key) < 0) return;
-      const rows = [...menuEl.querySelectorAll(".ytds-mi")];
+      const rows = [...menuEl.querySelectorAll(".ytds-mi, .ytds-mi-focus")];   // YTDS-DUAL: + controls
       if (!rows.length) return;
       const at = rows.indexOf(document.activeElement);
       if (e.key === "Tab") {
@@ -1864,6 +1985,7 @@
       try { rows[next].focus(); } catch (_e) { /* ignore */ }
     });
     for (const row of MENU_ROWS) {
+      if (row.control) { menuEl.appendChild(buildMenuControl(row.key)); continue; }   // YTDS-DUAL
       // The switches and the actions live apart: ONE visible seam before the
       // first action row is what tells a row that flips from a row that does.
       if (row.action && !menuEl.querySelector(".ytds-msep")) {
@@ -1919,6 +2041,7 @@
       });
       menuEl.appendChild(b);
     }
+    paintMenuControls();   // YTDS-DUAL
     // Right-aligned over the button, above the control bar. The menu is a
     // child of the player, so the offsets are player-relative.
     const pr = player.getBoundingClientRect();

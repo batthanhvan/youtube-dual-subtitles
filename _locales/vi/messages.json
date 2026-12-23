@@ -1371,5 +1371,13 @@
     "message": "Chỉ phông chữ vẽ được $LANG$",
     "description": "Subtitle fonts: filter switch; $LANG$ = the language of the line being looked at.",
     "placeholders": { "lang": { "content": "$1" } }
+  },
+  "menuSmaller": {
+    "message": "Phụ đề nhỏ hơn",
+    "description": "Player menu: size \u2212 button (screen readers)."
+  },
+  "menuLarger": {
+    "message": "Phụ đề lớn hơn",
+    "description": "Player menu: size + button (screen readers)."
   }
 }

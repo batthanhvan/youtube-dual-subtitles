@@ -169,6 +169,12 @@
   "fontCjk": {
     "message": "Tối ưu CJK"
   },
+  "sizeVideoLabel": {
+    "message": "Cỡ chữ trên video"
+  },
+  "sizeShortsLabel": {
+    "message": "Cỡ chữ trên Shorts"
+  },
   "sizeLabel": {
     "message": "Cỡ chữ"
   },

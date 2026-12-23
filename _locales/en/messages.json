@@ -194,6 +194,12 @@
   "fontCjk": {
     "message": "CJK-friendly"
   },
+  "sizeVideoLabel": {
+    "message": "Size on videos"
+  },
+  "sizeShortsLabel": {
+    "message": "Size on Shorts"
+  },
   "sizeLabel": {
     "message": "Font size"
   },

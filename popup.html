@@ -344,9 +344,15 @@
         </div>
 
         <div class="row">
-          <label for="lineSize"><span data-i18n="sizeLabel">字号</span> <b id="lineSizeV">80%</b></label>
+          <label for="lineSize"><span data-i18n="sizeVideoLabel">Size on videos</span> <b id="lineSizeV">80%</b></label>
           <!-- YTDS-DUAL: % of YouTube's caption size (caption-size.js); was 12–48 px -->
           <input type="range" id="lineSize" min="50" max="300" step="5" />
+        </div>
+
+        <!-- YTDS-DUAL: Shorts keep their own size. -->
+        <div class="row">
+          <label for="lineSizeShorts"><span data-i18n="sizeShortsLabel">Size on Shorts</span> <b id="lineSizeShortsV">80%</b></label>
+          <input type="range" id="lineSizeShorts" min="50" max="300" step="5" />
         </div>
 
         <!-- YTDS-DUAL: bold (600, upstream's look) or regular (400, YouTube's). -->

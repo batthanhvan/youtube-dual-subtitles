@@ -24,7 +24,9 @@ html.ytds-active .caption-window {
      the drag grip (anchored to the box corner) half a player-width away from
      the subtitle it belongs to. The cap keeps the old wrapping measure. */
   width: max-content;
-  max-width: min(92%, 1100px);
+  /* YTDS-DUAL: each line sets its own row width in em (content.js
+     fitRowWidth); a px cap let a large font wrap to three rows. */
+  max-width: 92%;
 }
 
 /* preset anchors (used when posMode === "preset") */
@@ -84,6 +86,7 @@ html.ytds-active .caption-window {
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9);
   white-space: normal;
   word-break: break-word;
+  text-wrap: balance;          /* YTDS-DUAL: two rows of even length */
 }
 
 .ytds-line:empty { display: none; }

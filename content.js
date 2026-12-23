@@ -114,6 +114,7 @@
     showOriginal: true,
     origFont: "youtube",         // YTDS-DUAL: YouTube's caption font (fonts.js)
     origSize: 80,                // YTDS-DUAL: % of YouTube's caption size (caption-size.js); was 22 px
+    origSizeShorts: 80,          // YTDS-DUAL: the same on Shorts, set apart
     origBold: false,             // YTDS-DUAL: off = 400 like YouTube (default); on = 600 like upstream
     origColor: "#ffffff",
     origBg: "#080808",
@@ -124,6 +125,7 @@
     showTranslation: true,
     transFont: "youtube",        // YTDS-DUAL: YouTube's caption font
     transSize: 80,               // YTDS-DUAL: % of YouTube's caption size; was 24 px
+    transSizeShorts: 80,         // YTDS-DUAL: the same on Shorts
     transBold: false,            // YTDS-DUAL: see origBold
     transColor: "#ffe98a",
     transBg: "#080808",
@@ -956,7 +958,8 @@
   // popup.js STYLE_KEYS. docs/diagrams/reset-position.puml.
   const STYLE_KEYS = ["position", "posMode", "posXpct", "posYpct",
     "origFont", "origSize", "origBold", "origColor", "origBg", "origBgOpacity", "origStroke", "origStrokeOpacity",
-    "transFont", "transSize", "transBold", "transColor", "transBg", "transBgOpacity", "transStroke", "transStrokeOpacity"];
+    "transFont", "transSize", "transBold", "transColor", "transBg", "transBgOpacity", "transStroke", "transStrokeOpacity",
+    "origSizeShorts", "transSizeShorts"];
   function resetSubtitleStyle() {
     resetSubtitlePosition();          // also cancels a pending drag save
     const back = {};
@@ -1228,8 +1231,22 @@
       sizeWatch = { player, observer };
     }
     const r = player ? player.getBoundingClientRect() : { width: 0, height: 0 };
-    origEl.style.fontSize = CS.captionPx(r.width, r.height, CS.sizePct(settings.origSize, "origSize")) + "px";
-    transEl.style.fontSize = CS.captionPx(r.width, r.height, CS.sizePct(settings.transSize, "transSize")) + "px";
+    const shorts = isShorts();
+    const [ko, kt] = sizeKeys();
+    origEl.style.fontSize = CS.captionPx(r.width, r.height, CS.sizePct(settings[ko], ko), shorts) + "px";
+    transEl.style.fontSize = CS.captionPx(r.width, r.height, CS.sizePct(settings[kt], kt), shorts) + "px";
+  }
+
+  // YTDS-DUAL: Shorts keep their own size (origSizeShorts / transSizeShorts).
+  function sizeKeys() {
+    return isShorts() ? ["origSizeShorts", "transSizeShorts"] : ["origSize", "transSize"];
+  }
+
+  // YTDS-DUAL: a row holds about 42 characters; a longer text widens the row
+  // so it stays on two (caption-size.js rowWidthEm).
+  function fitRowWidth(el) {
+    if (!CS || !el) return;
+    el.style.maxWidth = "min(100%, " + CS.rowWidthEm(el.textContent) + "em)";
   }
 
   function styleOverlay() {
@@ -1292,6 +1309,8 @@
     const tEmpty = !settings.showTranslation || !transEl.textContent;
     const empty = oEmpty && tEmpty;
     overlay.classList.toggle("ytds-empty", empty);
+    fitRowWidth(origEl);            // YTDS-DUAL
+    fitRowWidth(transEl);
     // The moment there is something on screen is the moment the grip is worth
     // pointing at — before that there is no box to drag.
     if (!empty) maybeHintMenu();    // YTDS-DUAL: no grip to hint
@@ -1924,9 +1943,10 @@
     const v = menuEl.querySelector(".ytds-mc-val");
     if (v) {
       const C = self.YTDS_captionSize;
-      const a = C ? C.sizePct(settings.origSize, "origSize") : 80;
-      const b = C ? C.sizePct(settings.transSize, "transSize") : 80;
-      v.textContent = a === b ? a + "%" : a + "% · " + b + "%";
+      const [ko, kt] = sizeKeys();   // Shorts have their own size
+      const a = C ? C.sizePct(settings[ko], ko) : 80;
+      const b = C ? C.sizePct(settings[kt], kt) : 80;
+      v.textContent = (a === b ? a + "%" : a + "% · " + b + "%");
     }
     const bold = menuEl.querySelector(".ytds-mc-bold");
     if (bold) {   // both on = ticked; one only = "mixed"
@@ -1951,7 +1971,8 @@
     const C = self.YTDS_captionSize;
     if (!C) return;
     const next = (k) => Math.max(C.MIN_PCT, Math.min(C.MAX_PCT, C.sizePct(settings[k], k) + delta));
-    extCall(() => chrome.storage.sync.set({ origSize: next("origSize"), transSize: next("transSize") }));
+    const [ko, kt] = sizeKeys();
+    extCall(() => chrome.storage.sync.set({ [ko]: next(ko), [kt]: next(kt) }));
   }
 
   function openMenu() {

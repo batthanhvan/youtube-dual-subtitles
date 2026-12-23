@@ -78,7 +78,8 @@ Based on [`yt-dual-subs`](https://github.com/Gythiro/yt-dual-subs) v3.7.0. ✨ =
 | ✨ | YouTube's translation first, then Google or Microsoft |
 | ✨ | Whole video translated ahead; last 30 videos kept |
 | ✨ | Automatic captions cut into short sentences; uploader captions joined into sentences |
-| ✨ | Size like YouTube's captions (80% by default), grows in fullscreen |
+| ✨ | Size like YouTube's captions (80% by default), grows in fullscreen; Shorts have their own size |
+| ✨ | About 42 characters a row; a longer line widens instead of taking a third row |
 | ✨ | Languages, size and bold in the ▾ menu |
 | ✨ | Drag the text to move the subtitles; Reset style |
 | ✨ | Download: `.srt` + `.txt` per line, one two-language `.html` page |

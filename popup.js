@@ -63,6 +63,7 @@ const DEFAULTS = {
   showOriginal: true,
   origFont: "youtube",         // YTDS-DUAL: YouTube's caption font (fonts.js)
   origSize: 80,                // YTDS-DUAL: % (caption-size.js)
+  origSizeShorts: 80,          // YTDS-DUAL: % on Shorts
   origBold: false,             // YTDS-DUAL: same as content.js
   origColor: "#ffffff",
   origBg: "#080808",
@@ -73,6 +74,7 @@ const DEFAULTS = {
   showTranslation: true,
   transFont: "youtube",        // YTDS-DUAL: YouTube's caption font
   transSize: 80,               // YTDS-DUAL: %
+  transSizeShorts: 80,         // YTDS-DUAL: % on Shorts
   transBold: false,            // YTDS-DUAL
   transColor: "#ffe98a",
   transBg: "#080808",
@@ -84,7 +86,8 @@ const DEFAULTS = {
 // YTDS-DUAL: what "Reset style" puts back (same list as content.js).
 const STYLE_KEYS = ["position", "posMode", "posXpct", "posYpct",
     "origFont", "origSize", "origBold", "origColor", "origBg", "origBgOpacity", "origStroke", "origStrokeOpacity",
-    "transFont", "transSize", "transBold", "transColor", "transBg", "transBgOpacity", "transStroke", "transStrokeOpacity"];
+    "transFont", "transSize", "transBold", "transColor", "transBg", "transBgOpacity", "transStroke", "transStrokeOpacity",
+    "origSizeShorts", "transSizeShorts"];
 
 // The stored font value -> font-family, through the one builder in fonts.js
 // (same call content.js makes, so the preview here and the overlay there
@@ -187,11 +190,13 @@ function applyI18n() {
 const LINE = {
   trans: {
     show: "showTranslation", font: "transFont", size: "transSize", bold: "transBold",   // YTDS-DUAL: + bold
+    sizeShorts: "transSizeShorts",   // YTDS-DUAL
     color: "transColor", bg: "transBg", bgOpacity: "transBgOpacity",
     stroke: "transStroke", strokeOpacity: "transStrokeOpacity"
   },
   orig: {
     show: "showOriginal", font: "origFont", size: "origSize", bold: "origBold",   // YTDS-DUAL: + bold
+    sizeShorts: "origSizeShorts",   // YTDS-DUAL
     color: "origColor", bg: "origBg", bgOpacity: "origBgOpacity",
     stroke: "origStroke", strokeOpacity: "origStrokeOpacity"
   }
@@ -2450,6 +2455,9 @@ function bindLineControls() {
   const pct = self.YTDS_captionSize.sizePct(state[m.size], m.size);
   $("lineSize").value = pct;
   $("lineSizeV").textContent = pct + "%";
+  const pctS = self.YTDS_captionSize.sizePct(state[m.sizeShorts], m.sizeShorts);   // YTDS-DUAL
+  $("lineSizeShorts").value = pctS;
+  $("lineSizeShortsV").textContent = pctS + "%";
   $("lineBold").checked = state[m.bold] === true;   // YTDS-DUAL
   $("lineColor").value = state[m.color];
   $("lineBg").value = state[m.bg];
@@ -2769,6 +2777,10 @@ function wire() {
   $("lineSize").addEventListener("input", (e) => {
     $("lineSizeV").textContent = e.target.value + "%";   // YTDS-DUAL
     setKey(LINE[activeLine].size, +e.target.value);
+  });
+  $("lineSizeShorts").addEventListener("input", (e) => {   // YTDS-DUAL
+    $("lineSizeShortsV").textContent = e.target.value + "%";
+    setKey(LINE[activeLine].sizeShorts, +e.target.value);
   });
   $("lineBold").addEventListener("change", (e) => setKey(LINE[activeLine].bold, e.target.checked));   // YTDS-DUAL
   $("lineColor").addEventListener("input", (e) => setKey(LINE[activeLine].color, e.target.value));

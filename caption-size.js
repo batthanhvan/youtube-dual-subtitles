@@ -17,6 +17,9 @@
   const BASE_PX = 16;
   const BASE_W = 640;
   const BASE_H = 360;
+  // Shorts: YouTube scales by the width only, 16 px per 480 px (= width/30).
+  // Measured on real Shorts (2026-12-24): 653×1161 → 21.77, 340×604 → 11.33.
+  const SHORTS_BASE_W = 480;
   const MIN_PCT = 50;
   const MAX_PCT = 300;
   // Two lines stand where YouTube shows one, so each is smaller than YouTube's
@@ -30,9 +33,11 @@
    * @param {number} width player width in px
    * @param {number} height player height in px
    * @param {number} pct 100 = YouTube's 100%
+   * @param {boolean} [shorts] a Shorts player
    */
-  function captionPx(width, height, pct) {
-    const scale = width > 0 && height > 0 ? Math.min(width / BASE_W, height / BASE_H) : 1;
+  function captionPx(width, height, pct, shorts) {
+    let scale = 1;
+    if (width > 0 && height > 0) scale = shorts ? width / SHORTS_BASE_W : Math.min(width / BASE_W, height / BASE_H);
     return Math.round(BASE_PX * scale * sizePct(pct) / 100 * 100) / 100;
   }
 
@@ -52,9 +57,31 @@
     return clampPct(n);
   }
 
+  // Row width (Netflix: 42 characters a line, 16 for Chinese, 2 lines).
+  // Em per character measured in YouTube's caption font (Roboto, 2026-12-24):
+  // Latin and Vietnamese 0.43–0.48, CJK 1.
+  const ROW = { latin: { chars: 42, em: 0.47 }, wide: { chars: 16, em: 1 } };
+  const WIDE_RE = /[\u1100-\u11ff\u2e80-\u9fff\uac00-\ud7af\uf900-\ufaff\uff00-\uffef]/g;
+  // Room for word wrapping, so half the text fits one row.
+  const WRAP_SLACK = 6;
+
+  /**
+   * Max width of a subtitle line in em: one row holds 42 Latin (16 CJK)
+   * characters; a longer text (often a translation) widens the row so it
+   * stays on two. The player's width still caps it (content.css).
+   * @param {string} text
+   */
+  function rowWidthEm(text) {
+    const s = String(text || "");
+    const wide = (s.match(WIDE_RE) || []).length;
+    const r = wide * 2 > s.length ? ROW.wide : ROW.latin;
+    const chars = Math.max(r.chars, Math.ceil(s.length / 2) + WRAP_SLACK);
+    return Math.round(chars * r.em * 100) / 100;
+  }
+
   function clampPct(n) { return Math.min(MAX_PCT, Math.max(MIN_PCT, Math.round(n))); }
 
-  const api = { captionPx, sizePct, MIN_PCT, MAX_PCT, DEFAULT_PCT };
+  const api = { captionPx, sizePct, rowWidthEm, MIN_PCT, MAX_PCT, DEFAULT_PCT };
   root.YTDS_captionSize = api;
   if (typeof module === "object" && module.exports) module.exports = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

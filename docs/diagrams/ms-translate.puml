@@ -1,4 +1,6 @@
 @startuml ms-translate
+' Green: changed 2026-12-24 (a small first pack, so the sentences on screen
+' do not wait for a 1,000-sentence pack).
 title Microsoft as the second translator (a line YouTube cannot translate)
 ' New 2026-12-23 (blue). Google's per-sentence path and its lane are upstream's.
 skinparam sequenceMessageAlign left
@@ -13,7 +15,7 @@ participant "<color:blue>Microsoft</color>\n<color:blue>edge.microsoft.com/trans
 note over C : only when "Also translate with Microsoft" is on;\noff: Google alone, as in pretranslate.puml
 par <color:blue>Microsoft worker</color>
   loop until nothing is left for it, 2 empty packs in a row, or a new video
-    C -> DL : <color:blue>nextPack(…, "ms"): ≤ 1000 sentences, ≤ 25,000 chars,</color>\n<color:blue>from where it plays, skipping what Google is asking</color>
+    C -> DL : <color:blue>nextPack(…, "ms"): ≤ 1000 sentences, ≤ 25,000 chars,</color>\n<color:blue>from where it plays, skipping what Google is asking</color>\n<color:green>first pack: ≤ 20 sentences, ≤ 1,500 chars (changed 2026-12-24)</color>
     C -> BG : <color:blue>translatePack {texts[], sl, tl}</color>
     BG -> BG : <color:blue>cached sentences answered at once</color>
     BG -> M : <color:blue>POST ?from=sl&to=tl, JSON array (codes: msCode)</color>
@@ -28,7 +30,7 @@ par <color:blue>Microsoft worker</color>
   end
 else Google worker
   loop until nothing is left for it, 2 empty packs in a row, or a new video
-    C -> DL : nextPack(…, "gtx"): ≤ 50 sentences, ≤ 5000 chars
+    C -> DL : nextPack(…, "gtx"): ≤ 50 sentences, ≤ 5000 chars\n<color:green>first pack: ≤ 20 sentences, ≤ 1,500 chars</color>
     C -> BG : translate {one sentence per line}
     BG -> G : POST
     G --> BG : one line per sentence

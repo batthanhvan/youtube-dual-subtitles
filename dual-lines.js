@@ -232,6 +232,11 @@
     ms: { items: 1000, chars: 25000, cps: 550 }
   };
 
+  // The first pack of a video is small: a big one (Microsoft: up to 1,000
+  // sentences) made the sentences on screen wait for all of it, and with
+  // YouTube and Google refusing, line 1 stayed empty ~20 s (seen 2026-12-24).
+  const FIRST_PACK = { items: 20, chars: 1500 };
+
   /** How long to wait after a pack of `chars` characters, in ms. */
   function paceMs(chars, service) {
     const p = PACK[service] || PACK.gtx;
@@ -255,10 +260,13 @@
    * @param {Set<number>} busy
    * @param {number} from
    * @param {"gtx"|"ms"} [service] its pack caps (default gtx)
+   * @param {boolean} [first] the service's first pack: FIRST_PACK caps it
    * @returns {number[]}
    */
-  function nextPack(groups, trans, busy, from, service) {
-    const cap = PACK[service] || PACK.gtx;
+  function nextPack(groups, trans, busy, from, service, first) {
+    const full = PACK[service] || PACK.gtx;
+    const cap = first ? { items: Math.min(full.items, FIRST_PACK.items),
+      chars: Math.min(full.chars, FIRST_PACK.chars) } : full;
     const out = [];
     let chars = 0;
     const n = groups.length;
@@ -352,7 +360,7 @@
     pendingText, lookaheadGroups, retryReady, lineEntries,
     exportBatches, oneLine, splitBatch,
     nextPack, storeKey, storeOverflow, PRE_MAX_PACKS, STORE_MAX,
-    PACK, paceMs, untranslated, breakBefore, breakAfter };
+    PACK, FIRST_PACK, paceMs, untranslated, breakBefore, breakAfter };
   root.YTDS_dualLines = api;
   if (typeof module === "object" && module.exports) module.exports = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

@@ -238,3 +238,13 @@ test("prepareLines: one line on Google puts the other translated line on Google"
   assert.equal(p.secondary.mode, "gtx");
   assert.deepEqual(prepareLines({}), { primary: null, secondary: null });
 });
+
+test("nextPack: the first pack is small, so the sentences on screen come quickly", () => {
+  const many = Array.from({ length: 1200 }, (_, i) => ({ text: "câu " + i }));
+  assert.deepEqual(nextPack(many, new Map(), new Set(), 7, "ms", true),
+    Array.from({ length: 20 }, (_, k) => 7 + k));                  // from where it plays
+  assert.equal(nextPack(many, new Map(), new Set(), 0, "gtx", true).length, 20);
+  const long = Array.from({ length: 40 }, () => ({ text: "x".repeat(400) }));
+  assert.equal(nextPack(long, new Map(), new Set(), 0, "ms", true).length, 3);   // 1,500 characters
+  assert.equal(nextPack(many, new Map(), new Set(), 0, "ms", false).length, 1000);
+});

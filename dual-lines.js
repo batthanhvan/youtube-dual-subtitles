@@ -289,11 +289,53 @@
     return keys.slice(0, Math.max(0, keys.length - (max || STORE_MAX)));
   }
 
+  // ---- sentence groups: extra breaks (docs/diagrams/sentence-groups.puml) --
+  // Cue-level only: a cue is never split. Added to upstream's rules
+  // (punctuation, pause, caps) in content.js computeSentenceGroups().
+
+  // A clause ends: comma or semicolon at the end of the cue.
+  const CLAUSE_END_RE = /[,;，；]["'”’)）\]]?\s*$/;
+  // A sound or music tag ("[Music]", "[Applause]", "♪ …").
+  const TAG_RE = /^\s*(\[[^\]]*\]|♪)/;
+  // English words that often open a new clause. A break goes before them only
+  // once the group already holds two cues, so short sentences stay whole.
+  const LINK_WORDS = new Set(["and", "but", "so", "or", "because", "then", "also",
+    "however", "although", "though", "if", "when", "while", "until", "unless",
+    "since", "which", "where", "actually", "basically", "anyway", "now", "well",
+    "okay", "ok", "plus", "otherwise", "instead", "meanwhile"]);
+  const LINK_MIN_CUES = 2;
+
+  function firstWord(text) {
+    const m = String(text || "").trim().toLowerCase().match(/^[\p{L}']+/u);
+    return m ? m[0] : "";
+  }
+
+  /**
+   * Start a new group at this cue? `inGroup` = cues already in the group.
+   * @param {{ text: string, newSpeaker?: boolean }} cue
+   * @param {number} inGroup
+   */
+  function breakBefore(cue, inGroup) {
+    if (!cue || inGroup < 1) return false;
+    if (cue.newSpeaker) return true;                     // ">>": another speaker
+    if (TAG_RE.test(cue.text || "")) return true;
+    return inGroup >= LINK_MIN_CUES && LINK_WORDS.has(firstWord(cue.text));
+  }
+
+  /**
+   * End the group after this cue?
+   * @param {{ text: string }} cue
+   */
+  function breakAfter(cue) {
+    const t = (cue && cue.text) || "";
+    return CLAUSE_END_RE.test(t) || TAG_RE.test(t);
+  }
+
   const api = { prepareLine, activeIndex, withEnds, gtxSourceCode,
     pendingText, lookaheadGroups, retryReady, lineEntries,
     exportBatches, oneLine, splitBatch,
     nextPack, storeKey, storeOverflow, PRE_MAX_PACKS, STORE_MAX,
-    PACK, paceMs, untranslated };
+    PACK, paceMs, untranslated, breakBefore, breakAfter };
   root.YTDS_dualLines = api;
   if (typeof module === "object" && module.exports) module.exports = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

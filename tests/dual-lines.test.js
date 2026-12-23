@@ -4,7 +4,8 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const { prepareLine, activeIndex, withEnds, gtxSourceCode,
   pendingText, lookaheadGroups, retryReady, lineEntries,
-  exportBatches, oneLine, splitBatch, nextPack, storeKey, storeOverflow, paceMs, untranslated } = require("../dual-lines.js");
+  exportBatches, oneLine, splitBatch, nextPack, storeKey, storeOverflow, paceMs, untranslated,
+  breakBefore, breakAfter } = require("../dual-lines.js");
 
 const cue = (start, dur, text) => ({ start, dur, text, lastOff: start });
 const track = (languageCode, kind) => ({ languageCode, kind: kind || "manual", vssId: "." + languageCode });
@@ -195,4 +196,23 @@ test("paceMs / untranslated", () => {
   assert.equal(paceMs(-5, "ms"), 0);
   const g = [{ text: "a" }, { text: "" }, { text: "b" }, { text: "c" }];
   assert.equal(untranslated(g, new Map([[0, "x"]])), 2);
+});
+
+test("breakAfter: comma, semicolon or a sound tag ends the group", () => {
+  assert.equal(breakAfter({ text: "From the mega city of Tokyo," }), true);
+  assert.equal(breakAfter({ text: "first; then" }), false);
+  assert.equal(breakAfter({ text: "we went there;" }), true);
+  assert.equal(breakAfter({ text: "东京，" }), true);
+  assert.equal(breakAfter({ text: "[Music]" }), true);
+  assert.equal(breakAfter({ text: "we arrived late" }), false);
+});
+
+test("breakBefore: speaker, tag, or a link word once two cues are in", () => {
+  assert.equal(breakBefore({ text: "hello", newSpeaker: true }, 1), true);
+  assert.equal(breakBefore({ text: "♪ la la" }, 1), true);
+  assert.equal(breakBefore({ text: "and headed to the hotel" }, 1), false);
+  assert.equal(breakBefore({ text: "and headed to the hotel" }, 2), true);
+  assert.equal(breakBefore({ text: "So, we left" }, 3), true);
+  assert.equal(breakBefore({ text: "android phones" }, 3), false);
+  assert.equal(breakBefore({ text: "anything", newSpeaker: true }, 0), false);
 });

@@ -4738,6 +4738,8 @@
 
     for (let i = 0; i < list.length; i++) {
       const c = list[i];
+      // YTDS-DUAL: new speaker, sound tag, or a link word ("and", "but"…).
+      if (i > s && DL.breakBefore(c, i - s)) flush(i - 1);
       words += wc(c.text);
       chars += c.text.length + 1;
       const isLast = i === list.length - 1;
@@ -4745,7 +4747,8 @@
       const anchor = Math.max(c.start, typeof c.lastOff === "number" ? c.lastOff : c.start);
       const pause = isLast ? Infinity : list[i + 1].start - anchor;
 
-      if (isLast || pause > PAUSE_BREAK_MS || SENT_END_RE.test(c.text)) {
+      if (isLast || pause > PAUSE_BREAK_MS || SENT_END_RE.test(c.text) ||
+          DL.breakAfter(c)) {   // YTDS-DUAL: also a comma, semicolon or sound tag
         flush(i);
         continue;
       }

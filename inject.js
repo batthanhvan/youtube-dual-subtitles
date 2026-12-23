@@ -214,6 +214,7 @@
       // stay put: it goes to the translator as text and comes back sitting in
       // front of the Chinese line too. Strip it where cue text is born, so the
       // overlay, the translation and the exported SRT all agree.
+      const newSpeaker = /^>{2,}/.test(text);   // YTDS-DUAL: kept as a sentence break
       text = text.replace(/(^|\s)>{2,}\s*/g, "$1").trim();
       if (!text) continue;          // skip style/window/blank events
       const start = typeof ev.tStartMs === "number" ? ev.tStartMs : 0;
@@ -222,7 +223,9 @@
       // per-word segs, so lastOff === start — sentence grouping in content.js
       // reads the pause as (next.start - lastOff), which for manual tracks is
       // roughly the cue duration and therefore almost always a sentence break.
-      cues.push({ start, dur, text, lastOff: start + off });
+      const cue = { start, dur, text, lastOff: start + off };
+      if (newSpeaker) cue.newSpeaker = true;      // YTDS-DUAL
+      cues.push(cue);
     }
     return cues;
   }

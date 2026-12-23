@@ -1,0 +1,23 @@
+@startuml sentence-groups
+title Cues of a Google line grouped into sentences (computeSentenceGroups)
+' Upstream's rules in black; the rules added 2026-12-23 in blue (dual-lines.js).
+start
+:cues of the source track, start-sorted\n(inject.js parseJson3: <color:blue>newSpeaker = the cue began with ">>"</color>);
+repeat :next cue c;
+  if (<color:blue>group already has a cue and breakBefore(c)?</color>\n<color:blue>• newSpeaker: another speaker</color>\n<color:blue>• c is a sound tag: "[Music]", "♪ …"</color>\n<color:blue>• c starts with a link word (and, but, so, because, when…)</color>\n<color:blue>  and the group has 2 cues or more</color>) then (yes)
+    #lightblue:close the group before c;
+  endif
+  :add c (words, characters);
+  if (last cue, pause after its last word > 600 ms,\nc ends with . ! ? … 。！？\n<color:blue>or breakAfter(c): ends with , ; ， ；, or is a sound tag</color>) then (yes)
+    :close the group after c;
+  elseif (next cue would pass 32 words / 280 characters?) then (yes)
+    :close at the longest pause inside the group,\nthen go on from there;
+  endif
+repeat while (more cues?)
+:groups → translated one per request line;\nthe line shows a group's translation while any of its cues plays;
+stop
+legend right
+  blue = new: breaks like other subtitle tools use
+  a cue is never split (no word timing is used)
+endlegend
+@enduml

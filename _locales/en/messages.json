@@ -225,7 +225,7 @@
     "message": "Reset all settings"
   },
   "resetConfirmText": {
-    "message": "This clears every setting, the API keys saved on this computer, and the model and voice remembered for each provider, and turns the first-run hints back on. Provider domains you have already granted stay granted, and so do the font files you imported.",
+    "message": "This clears every setting (the two lines' languages, their look, position and chosen fonts) and turns the first-run hints back on. The font files you imported stay.",
     "description": "Popup: the inline panel that opens when 'Reset all settings' is pressed. Says exactly what a reset clears."
   },
   "resetConfirmBack": {

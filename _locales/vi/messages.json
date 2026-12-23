@@ -200,7 +200,7 @@
     "message": "Đặt lại mọi cài đặt"
   },
   "resetConfirmText": {
-    "message": "Thao tác này xóa mọi cài đặt, các khóa API đã lưu trên máy tính này, cùng mô hình và giọng nói đã ghi nhớ cho từng nhà cung cấp, đồng thời bật lại các gợi ý khi dùng lần đầu. Các miền nhà cung cấp bạn đã cấp quyền vẫn được giữ, và các tệp phông chữ bạn đã nhập cũng vậy.",
+    "message": "Thao tác này xóa mọi cài đặt (ngôn ngữ hai dòng, kiểu chữ, vị trí và phông chữ đã chọn) và bật lại các gợi ý khi dùng lần đầu. Các tệp phông chữ bạn đã nhập vẫn được giữ.",
     "description": "Popup: the inline panel that opens when 'Reset all settings' is pressed. Says exactly what a reset clears."
   },
   "resetConfirmBack": {

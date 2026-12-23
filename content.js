@@ -1878,8 +1878,19 @@
       const val = document.createElement("span");
       val.className = "ytds-mc-val";
       val.setAttribute("aria-live", "polite");
+      // Bold for both lines, beside the size: a tick, like the popup's.
+      const bold = document.createElement("button");
+      bold.type = "button";
+      bold.className = "ytds-mc-bold ytds-mi-focus";
+      bold.innerHTML = MENU_STATE_SVG + '<b class="ytds-mc-bold-t"></b>';
+      bold.querySelector(".ytds-mc-bold-t").textContent = ct("lineBold", "Bold");
+      bold.addEventListener("click", () => {
+        if (orphaned) return;
+        const on = !(settings.origBold !== false && settings.transBold !== false);
+        extCall(() => chrome.storage.sync.set({ origBold: on, transBold: on }));
+      });
       box.append(label, btn(-MENU_SIZE_STEP, "\u2212", ct("menuSmaller", "Smaller")), val,
-        btn(MENU_SIZE_STEP, "+", ct("menuLarger", "Larger")));
+        btn(MENU_SIZE_STEP, "+", ct("menuLarger", "Larger")), bold);
     }
     return box;
   }
@@ -1915,6 +1926,11 @@
       const a = C ? C.sizePct(settings.origSize, "origSize") : 100;
       const b = C ? C.sizePct(settings.transSize, "transSize") : 100;
       v.textContent = a === b ? a + "%" : a + "% · " + b + "%";
+    }
+    const bold = menuEl.querySelector(".ytds-mc-bold");
+    if (bold) {   // both on = ticked; one only = "mixed"
+      const o = settings.origBold !== false, t = settings.transBold !== false;
+      bold.setAttribute("aria-pressed", o && t ? "true" : o || t ? "mixed" : "false");
     }
   }
 

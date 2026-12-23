@@ -220,6 +220,20 @@ button.ytds-toggle:focus-visible {
 .ytds-mc-sel:focus-visible, .ytds-mc-btn:focus-visible { outline: 2px solid #3ea6ff; outline-offset: 1px; }
 .ytds-mc-glyph { width: 16px; height: 16px; }
 .ytds-mc-val { min-width: 44px; text-align: center; font-variant-numeric: tabular-nums; }
+.ytds-mc-bold {
+  flex: none; display: inline-flex; align-items: center; gap: 5px; margin-left: 4px;
+  padding: 0 6px; height: 28px; border: 0; border-radius: 7px;
+  background: transparent; color: #f1f1f1; font: inherit; cursor: pointer;
+}
+.ytds-mc-bold:hover { background: #33363a; }
+.ytds-mc-bold:focus-visible { outline: 2px solid #3ea6ff; outline-offset: 1px; }
+.ytds-mc-bold .ytds-mi-state { width: 16px; height: 16px; }
+.ytds-mc-bold[aria-pressed="true"] .ytds-mi-state,
+.ytds-mc-bold[aria-pressed="mixed"] .ytds-mi-state { color: #3ea6ff; }
+.ytds-mc-bold[aria-pressed="true"] .ytds-check,
+.ytds-mc-bold[aria-pressed="mixed"] .ytds-check { visibility: visible; }
+.ytds-mc-bold[aria-pressed="mixed"] .ytds-check { opacity: .5; }
+.ytds-mc-bold-t { font-weight: 700; }
 
 .ytds-sum {
   box-sizing: border-box;

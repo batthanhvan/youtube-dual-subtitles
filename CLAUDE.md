@@ -156,7 +156,7 @@ Surveyed in `popup.html`, `options.html`, `content.js` (`MENU_ROWS`, `ensureTogg
 |---|---|:---:|---|
 | Toggle button in `.ytp-right-controls`, with a ▾ arrow opening a menu | | B | Keep (its label already uses the new name) |
 | Menu: "Subtitles" | on/off | B | Keep |
-| Menu: languages and size | — | new | Added under "Subtitles": Line 1 / Line 2 language pickers with a swap button (kept languages + "Manage languages…"), and the size − N % + for both lines (±10 %). The everyday controls; the rest stays in Settings (`docs/diagrams/menu-controls.puml`) |
+| Menu: languages and size | — | new | Added under "Subtitles": Line 1 / Line 2 language pickers with a swap button (kept languages + "Manage languages…"), the size − N % + for both lines (±10 %), and a Bold tick beside it (both lines; half-ticked when only one is bold). The everyday controls; the rest stays in Settings (`docs/diagrams/menu-controls.puml`) |
 | Menu: "Read aloud" | text-to-speech | **A** | Remove from `MENU_ROWS` |
 | Menu: "Select text" | lets the user select subtitle text | — | Replaced by "Drag subtitles" (`dragText`, off by default): off = the text is selectable, on = dragging the text moves the subtitles (`docs/diagrams/drag-text.puml`) |
 | Menu: "Summary" | LLM video summary | **A** | Remove from `MENU_ROWS` |

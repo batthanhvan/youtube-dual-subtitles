@@ -1,7 +1,7 @@
 @startuml menu-controls
 ' The player's ▾ menu: the two lines' languages and the size
 ' (content.js buildMenuControl / paintMenuControls). Blue = this project.
-title Player menu: languages and size
+title Player menu: languages, size and bold
 
 actor Viewer as U
 participant "content.js\nmenu" as M #E3F2FD
@@ -11,7 +11,7 @@ participant "inject.js" as I
 
 note over M
   Rows: Subtitles · <color:blue>Line 1 [lang] ⇄ [lang] Line 2</color> ·
-  <color:blue>Size − N% +</color> · Drag subtitles | Download · Reset style · Settings
+  <color:blue>Size − N% + ☑ Bold</color> · Drag subtitles | Download · Reset style · Settings
   Pickers list the kept languages (langShown, languages.js)
   + "Manage languages…"
 end note
@@ -22,6 +22,8 @@ U -> M : ⇄
 M -> S : <color:blue>swapPair()</color>
 U -> M : − / +
 M -> S : <color:blue>origSize and transSize ± 10 % (50–300 %)</color>
+U -> M : <color:blue>☑ Bold</color>
+M -> S : <color:blue>origBold = transBold = not (both on)</color>\n<color:blue>(one line only on = "mixed" tick)</color>
 U -> M : "Manage languages…"
 M -> M : <color:blue>close; worker opens options.html#langs</color>
 note right of M
@@ -30,7 +32,7 @@ note right of M
   <color:blue>Keys typed in a select stay in the menu (k, f…).</color>
 end note
 S -> C : onChanged
-C -> C : sizes → styleOverlay()
+C -> C : sizes, bold → styleOverlay()
 C -> I : languages → recue: plan the new pair
 C -> M : paintMenuRows() → paintMenuControls()
 @enduml

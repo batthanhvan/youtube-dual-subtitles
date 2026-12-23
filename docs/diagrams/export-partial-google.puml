@@ -1,5 +1,6 @@
 @startuml export-partial-google
 ' Download of a line that plays from Google. Part of export-line-source.puml.
+' Changed 2026-12-23 (blue): YouTube is no longer asked again at download.
 title Download: a line translated by Google
 
 start
@@ -7,37 +8,19 @@ start
 if (Sentences not yet translated?) then (none)
   #FAECE7:File: Google's sentences;
 else (some)
-  if (<color:blue>ASR source cut into short sentences?</color>\n<color:blue>(asr-sentences.puml)</color>) then (yes)
-    #FAECE7:<color:blue>Google / Microsoft translate the rest;</color>\n<color:blue>YouTube not asked: its cues would not match line 1</color>;
-  elseif (YouTube pause (429) over?) then (not yet)
-    #FAECE7:Google translates the rest;
-  else (over)
-    :Ask YouTube for the whole line\n<color:blue>(each Google line, one after the other)</color>;
-    if (YouTube) then (ok <color:blue>for every Google line</color>)
-      #E1F5EE:File: the whole line from YouTube\n(Google's sentences dropped);
-    else (429 <color:blue>or any line failed</color>)
-      :Pause again;
-      #FAECE7:Google translates the rest;
-    endif
-  endif
+  #FAECE7:Google / Microsoft translate the rest,\non the same sentences as the screen;
+  note right
+    <color:blue>YouTube is not asked again, even when</color>
+    <color:blue>its 429 pause is over: its translation is</color>
+    <color:blue>cut differently and would not match the</color>
+    <color:blue>other line or the screen.</color>
+  end note
 endif
-:.zip;
+:.zip: each file cut as its line on screen;
 stop
 
-note right
-  One source per line in a file:
-  mixing the two could repeat
-  or skip text at the joins.
-  The screen keeps Google
-  until the next video.
-  <color:blue>Both Google lines switch to</color>
-  <color:blue>YouTube together or not at all,</color>
-  <color:blue>so the two files are cut alike.</color>
-end note
-
 legend right
-  green: YouTube   coral: Google   blue: changed 2026-12-23
-  Code: exportDualFiles (content.js),
-  produceDualTlang (inject.js), tlangGate (background.js)
+  coral: Google / Microsoft   blue: changed 2026-12-23
+  Code: exportDualFiles, translateLines (content.js)
 endlegend
 @enduml

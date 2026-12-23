@@ -1,7 +1,7 @@
 @startuml export-line-source
 ' Where a translated line comes from, and what Download does with it.
 ' The 429 gate (tlangGate in background.js, tlangGated in content.js) is
-' upstream's; exportDualFiles and produceDualTlang are this project's (blue).
+' upstream's; exportDualFiles is this project's (blue).
 title Translated line: YouTube or Google, the 429 gate, and Download
 
 start
@@ -40,7 +40,7 @@ end note
 if (Line source) then (YouTube)
   :All cues already there:\nno request;
 else (Google)
-  #E3F2FD:Google line: see export-partial-google.puml\n(YouTube asked again only if the gate is open);
+  #E3F2FD:Google line: see export-partial-google.puml\n<color:blue>(YouTube is not asked again: the file matches the screen)</color>;
 endif
 #E3F2FD:.zip: .srt + .txt + .html per line;
 stop

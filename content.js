@@ -2388,7 +2388,7 @@
       const m = d[which];
       dual.targets[which] = (m && m.target) || "";
       const L = prepared[which];
-      if (L && cut && cut.length && L.mode !== "tlang") { L.cues = cut; L.cut = asr ? "words" : "long-cues"; }
+      if (L && cut && cut.length && L.mode !== "tlang") L.cues = cut;
       if (L && L.mode === "gtx") {
         const built = cut && cut.length && asr ? AS.oneGroupPerCue(L.cues) : computeSentenceGroups(L.cues);
         L.groups = built.groups;
@@ -5894,30 +5894,10 @@
     let untranslated = 0;
     let result;
     try {
-      // What the files are built from; a Google line may become YouTube's
-      // translation here, for the download only (the screen keeps its source).
+      // YTDS-DUAL: the files are what the screen shows: each line keeps its
+      // source and its cutting; YouTube is not asked again, Google and
+      // Microsoft only translate the sentences still missing.
       const lines = { primary: dual.lines.primary, secondary: dual.lines.secondary };
-      // YTDS-DUAL: an ASR line cut into sentences keeps them: YouTube's
-      // translation follows its own cues and would not match line 1. Other
-      // Google lines switch to YouTube all together or not at all, so the two
-      // files are cut the same way (as on screen, dual-lines.js prepareLines).
-      const ask = DUAL_WHICH.filter((w) => lines[w] && lines[w].mode === "gtx" && lines[w].cut !== "words");
-      const missing = ask.some((w) => lines[w].groups.some((g, i) => g.text && !lines[w].trans.has(i)));
-      if (missing && (await tlangGateOpen())) {
-        const fromYt = {};
-        for (const w of ask) {
-          const r = await requestDualTlang(w);
-          if (run.cancel || exportRun !== run) return (result = { ok: false, reason: "cancelled" });
-          if (epoch !== dualEpoch) return (result = { ok: false, reason: "nocues" });   // the video changed
-          if (!(r.ok && Array.isArray(r.tcues) && r.tcues.length)) {
-            if (r.status === 429) noteExportTlang(false);
-            break;
-          }
-          fromYt[w] = { mode: "tlang", target: lines[w].target, cues: DL.withEnds(r.tcues) };
-          noteExportTlang(true);
-        }
-        if (ask.every((w) => fromYt[w])) Object.assign(lines, fromYt);
-      }
       // Microsoft and Google side by side, not paced: someone is waiting.
       const gl = DUAL_WHICH.map((w) => lines[w]).filter((L) => L && L.mode === "gtx");
       for (const L of gl) run.total += DL.untranslated(L.groups, L.trans);
@@ -5955,48 +5935,6 @@
     } finally {
       if (exportRun === run) { exportRun = null; exportLast = result || null; }
     }
-  }
-
-  // Is YouTube's translation worth asking? The worker answers from the 429
-  // gate and resets it once its time is over. No answer: do not knock.
-  function tlangGateOpen() {
-    return new Promise((resolve) => {
-      const sent = extCall(() => chrome.runtime.sendMessage({ type: "tlangGate" }, (resp) => {
-        if (chrome.runtime.lastError) { resolve(false); return; }
-        resolve(!!(resp && resp.ok && !resp.gated));
-      }));
-      if (!sent) resolve(false);
-    });
-  }
-
-  // YouTube's whole-track translation of one line's source, from inject.js.
-  // The wait covers its one fetch (20 s timeout there).
-  function requestDualTlang(which) {
-    return new Promise((resolve) => {
-      const exportId = ++exportSeq;
-      const timer = setTimeout(() => {
-        exportWaiters.delete(exportId);
-        resolve({ ok: false, status: 0 });
-      }, 25000);
-      exportWaiters.set(exportId, { resolve, timer });
-      try {
-        window.postMessage({ source: "ytds-content", type: "dual-tlang-request", which, exportId }, "*");
-      } catch (_e) {
-        clearTimeout(timer);
-        exportWaiters.delete(exportId);
-        resolve({ ok: false, status: 0 });
-      }
-    });
-  }
-
-  // The answer feeds the same gate as playback: a 429 closes it, a success
-  // opens it (it then applies from the next video on).
-  function noteExportTlang(ok) {
-    if (!ok) { tlangGated = true; tlangGateEra++; }
-    else tlangGated = false;
-    extCall(() => chrome.runtime.sendMessage({ type: ok ? "tlangCleared" : "tlangLimited" }, () => {
-      if (chrome.runtime.lastError) { /* worker asleep: the flag still holds */ }
-    }));
   }
 
   // "Title [videoId]", safe as a file name.

@@ -602,9 +602,6 @@
   // Arguments of the last produceDual, to run it again when the audio changes.
   let lastDualArgs = null;
   let dualPlaying = "";     // the playingLang the last plan was made with
-  // The last plan and captured URL, so a download can ask for YouTube's
-  // translation of a line's track (produceDualTlang).
-  let lastDualPlan = null;
 
   // Language of the audio being played, only on a video with several audio
   // tracks (dubs): each dub has its own ASR track (CLAUDE.md 1.1).
@@ -661,7 +658,6 @@
         if (dualDebug()) console.info("[YTDS-DUAL] " + vid + ": no caption tracks, nothing to show");
         return;
       }
-      lastDualPlan = { vid, plan, src };
       const key = [vid, nonce, primary, secondary, mode,
         plan.primary.track.vssId, plan.secondary.track.vssId].join("|");
       if (key === lastDualKey) return;
@@ -733,30 +729,6 @@
         "\n  line 1 (" + primary + "): " + show(p1) +
         "\n  line 2 (" + secondary + "): " + show(p2));
     } catch (_e) { /* never throw */ }
-  }
-
-  // YTDS-DUAL: for a download, YouTube's whole-track translation of one
-  // line's source, asked once (no retry: a 429 is the gate's business).
-  // content.js asks only when the 429 gate is open. Reply: "exportdata".
-  // Flow: docs/diagrams/export-line-source.puml.
-  async function produceDualTlang(which, exportId) {
-    const reply = (o) => post("exportdata", Object.assign({ exportId }, o));
-    const X = lastDualPlan;
-    const D = window.YTDS_dualSources;
-    const L = X && X.plan[which];
-    if (!D || !L || X.vid !== currentVideoId || !L.translate || !L.track.isTranslatable) {
-      reply({ ok: false, status: 0 });
-      return;
-    }
-    const url = D.fetchJobs(X.plan, X.src, { mode: "tlang" })[which].tlang;
-    if (!url) { reply({ ok: false, status: 0 }); return; }
-    dualUrls.add(url);              // our own request: its echo is not the player's
-    try {
-      const tcues = parseJson3(await fetchJson3Retry(url, X.vid, false));
-      reply({ ok: tcues.length > 0, tcues, status: 0 });
-    } catch (err) {
-      reply({ ok: false, status: (err && err.status) || -1 });
-    }
   }
 
   // ---- auto-dub caption mismatch (checked once per video) ------------------
@@ -965,7 +937,6 @@
         dualUrls.clear();
         lastDualKey = "";
         lastDualArgs = null;
-        lastDualPlan = null;
         // The latch itself is keyed by track, so the next video gets its own
         // second chance without resetting anything; this just stops a pending
         // timer from waking up for a video nobody is watching.
@@ -1423,9 +1394,6 @@
         checkVideoChange();
         currentVideoId = videoIdFromLocation();
         produceExport(d.targetLang, d.exportId);
-      } else if (d.type === "dual-tlang-request") {   // YTDS-DUAL
-        checkVideoChange();
-        produceDualTlang(d.which === "primary" ? "primary" : "secondary", d.exportId);
       } else if (d.type === "ttsDuck") {
         duck(!!d.on, d.pct, d.fit, !!d.nav);
       }

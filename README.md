@@ -23,9 +23,9 @@ A Chrome extension that shows **two subtitle lines on YouTube**, each in a langu
   both lines back to the defaults.
 - **Download subtitles (.zip)**: saves one `.zip` with three files for each line, each in its
   own language and timing: `.srt` (with timing), `.txt` (text only) and `.html` (a transcript
-  whose times open the video at that moment). For a line translated by Google, YouTube's own
-  translation is asked once more if YouTube's "too many requests" pause is over; otherwise the
-  missing sentences go to Google first, about 20 per request.
+  whose times open the video at that moment). The files are what the screen shows: each line
+  keeps its source and the way it is cut into sentences; sentences not yet translated go to
+  Google or Microsoft first, up to 50 per request.
 - **Keyboard shortcuts**: "Subtitles on or off" and "Show or hide line 2". They have no keys by
   default; set them at `chrome://extensions/shortcuts`.
 

@@ -27,14 +27,7 @@ else <color:blue>▾ menu</color>
   M -> X : exportDualFiles()
 end
 
-group <color:blue>Google-translated line with sentences not yet translated</color>
-  X -> BG : tlangGate (resets the 429 gate if its time is over)
-  BG --> X : gated / open
-  opt open
-    X -> X : inject.js: YouTube's whole translated track, one try\n(export-line-source.puml)
-    note right of X : ok: this line uses YouTube's translation\nand skips the Google packs below
-  end
-end
+note over X : <color:blue>Changed 2026-12-23: YouTube is not asked again;</color>\n<color:blue>each line keeps what the screen shows (export-line-source.puml)</color>
 
 group <color:blue>Google-translated line: sentences still not translated</color>
   X -> DL : <color:blue>exportBatches: packs of ≤ 50 sentences, ≤ 5000 characters</color>

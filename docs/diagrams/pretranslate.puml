@@ -19,7 +19,7 @@ group <color:blue>kept translations</color>
 end
 
 group <color:blue>translate ahead (shown lines only)</color>
-  loop <color:blue>until done, a new video, 3 failed packs or 60 packs</color>
+  loop <color:blue>until done, a new video, 2 empty packs in a row or 60 packs</color>
     alt a download is translating
       C -> C : wait 1 s
     else
@@ -33,7 +33,7 @@ group <color:blue>translate ahead (shown lines only)</color>
         G --> BG : one line per sentence
       end
       BG --> C : translation
-      note right of C : lines differ: ask the halves again;\nno answer: wait 10 s; otherwise 2 s\nbefore the next pack (Google blocks bursts)
+      note right of C : lines differ: ask the halves again;\nno answer: wait 10 s; otherwise\nchars ÷ 100 per second (Google's advice);\nMicrosoft works beside it (ms-translate.puml)
       C -> S : <color:blue>set(key, { n, t[] }) at most every 2 s;</color>\n<color:blue>keep 30 videos, drop the oldest</color>
     end
   end

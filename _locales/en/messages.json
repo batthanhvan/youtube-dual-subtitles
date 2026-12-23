@@ -1351,6 +1351,9 @@
     "message": "Drag subtitles",
     "description": "Player menu: switch; on = drag the subtitle text to move it (text can't be selected then)."
   },
+  "msTranslateLabel": {
+    "message": "Also translate with Microsoft (faster downloads; used when Google is limited)"
+  },
   "dragTextLabel": {
     "message": "Drag subtitles on the video (text can't be selected while on)",
     "description": "Popup: the switch that turns dragging the subtitle text on."

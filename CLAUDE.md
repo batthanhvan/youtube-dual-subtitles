@@ -17,7 +17,7 @@ Throughout this file, "EN" and "VI" stand for the two lines' languages with thei
 
 The long-term UI goal is minimal: a single button on the player. Until v1 ships, the focus is on the core feature.
 
-**No AI.** Translation uses only YouTube's own auto-translate (`tlang`) and the free Google Translate endpoint (`gtx`). Every upstream path to AI (bring-your-own-key LLM/DeepL, video summary, cloud text-to-speech) is blocked in configuration and hidden in the UI; the dead code is deleted later (sections 1.8 and 9).
+**No AI.** Translation uses only YouTube's own auto-translate (`tlang`), the free Google Translate endpoint (`gtx`) and, since 2026-12-23 (owner's decision), Microsoft's free translation endpoint used by Edge as a second translator (`ms-translate.js`; a popup switch, on by default). Every upstream path to AI (bring-your-own-key LLM/DeepL, video summary, cloud text-to-speech) is blocked in configuration and hidden in the UI; the dead code is deleted later (sections 1.8 and 9).
 
 Rules for changing upstream code:
 
@@ -54,7 +54,7 @@ Applied to the source track, and to each line that translates it:
 1. Captions uploaded by the video owner (manual).
 2. YouTube's automatic speech recognition captions (ASR).
 3. YouTube's auto-translate (`tlang` parameter on `/api/timedtext`).
-4. The free Google Translate endpoint (`gtx`), only when step 3 cannot be used: the track is not `isTranslatable`, an HTTP error, 429, an empty response, or a cue-count mismatch.
+4. The free Google Translate endpoint (`gtx`), only when step 3 cannot be used: the track is not `isTranslatable`, an HTTP error, 429, an empty response, or a cue-count mismatch. **Microsoft** (free, no key) works beside it: it translates the rest of the line ahead in large packs, and takes single sentences while `gtx` is rate-limited; Google takes over what Microsoft fails or does not support (`docs/diagrams/ms-translate.puml`).
 5. No source → show nothing.
 
 Consequence: as the source, an ASR track in the primary language beats a manual track in the secondary language (T14), because 1.1 looks at the primary language first.
@@ -231,7 +231,8 @@ Do not add: speech recognition (Whisper or similar), paid APIs, LLMs, new UI pag
 | `line-languages.js` | isolated world (before `content.js`), popup; Node tests | the two line languages: defaults, no duplicates, swap (1.6) | **New**, pure functions |
 | `caption-size.js` | isolated world (before `content.js`), popup; Node tests | font size like YouTube's captions: 16 px × min(width/640, height/360) × % | **New**, pure functions |
 | `subtitle-files.js` | isolated world (before `content.js`); Node tests | the TXT and HTML files of a line, and the stored `.zip` of a download | **New**, pure functions |
-| `dual-lines.js` | isolated world (before `content.js`); Node tests | what each line draws from `dualcues` (as is / YouTube's translation / gtx) and which cue shows at a time | **New**, pure functions |
+| `dual-lines.js` | isolated world (before `content.js`); Node tests | what each line draws from `dualcues` (as is / YouTube's translation / gtx) and which cue shows at a time; pack sizes and pace per service | **New**, pure functions |
+| `ms-translate.js` | worker (`importScripts`); Node tests | Microsoft's language codes, request address and answer | **New**, pure functions |
 
 Messaging already exists: MAIN → isolated through `window.postMessage` with `source: "ytds-inject"` / `"ytds-content"` and a `nonce`; isolated → worker through `chrome.runtime.sendMessage({ type })`. Extend that protocol; do not add a new one.
 
@@ -289,6 +290,7 @@ These describe YouTube's behaviour, not anyone's code, so they may be relied on 
 - **SPA and URL shapes**: `?v=`, `/shorts/<id>`, `/embed/<id>` (except `videoseries`, `live_stream`), `/live/<id>` (`inject.js:42`). Shorts use `#shorts-player`.
 - **Google gtx**: `translate.googleapis.com/translate_a/single?client=gtx&sl=…&tl=…&dt=t&q=…`. Unofficial and rate-limited (`background.js:776`, `gtxFetch`). Upstream sends `sl=auto`; pass the source code when it is known. Long text can go in a POST body (`q=` form-encoded): 55 lines, 8000 characters answered in 1.3 s with 55 lines back (2026-12-23); downloads use that (`GTX_GET_MAX_CHARS`). When Google blocks the network, gtx answers with a 302 to its CAPTCHA page `www.google.com/sorry/index?continue=…` (seen in Chrome's console, 2026-12-23); followed, the fetch fails on CORS and looks like no network, so `gtxFetch` does not follow redirects and counts one as a rate limit.
 - **Transcript panel** (checked 2026-12-23, `IuTDuvYr7f0`, network where `tlang` answered 429): the "Show transcript" panel now loads through `POST /youtubei/v1/get_panel` (`panelId: "PAmodern_transcript_view"`, `params` = protobuf with the video id, `formData.timelineViewFormData.selectedLanguageCode` = a track's `vssId` such as `.en` or `a.en`), not `get_transcript` (which answered 400 "Precondition check failed"). It returned the whole track (221 segments) with no 429, but **only the video's own tracks**: its language list held "English" and "English (auto-generated)" while the player offered 156 translation languages; `vi`, `.vi`, extra `formData` fields and extra `params` fields all returned English. So it cannot replace `tlang`.
+- **Microsoft's free translation** (checked 2026-12-23 with test sentences): the token address Edge used before, `edge.microsoft.com/translate/auth`, answers 404 (removed 2026-07-30 according to another project's notes). `POST https://edge.microsoft.com/translate/translatetext?from=en&to=vi` with a JSON array of strings and no key answers like Azure Translator v3: `[{ translations: [{ text, to }] }]`, one entry per string, in order; without `from` it detects the language (`detectedLanguage`). 300 strings / 22,000 characters took 1.0 s; 52,000 characters or 1,001 strings answered 400 "Request exceeds the maximum allowed translation size"; an unknown target (`xx`, `iw`) answers 400; 100 identical strings once answered 500 after 20 s. All 50 languages of `languages.js` were accepted after `msCode()` (zh-CN → zh-Hans, zh-TW → zh-Hant, iw → he, no → nb, sr → sr-Cyrl). It is not CORS-open to web pages; the worker reaches it through `host_permissions`. Azure documents its free tier as 2 million characters an hour, paced at 33,300 a minute.
 - **ASR cues are fragmented**: group them into sentences before gtx (`content.js:4221`, `computeSentenceGroups`).
 
 ---
@@ -334,7 +336,7 @@ git fetch upstream
 Manifest in v1 (category A changes only, 1.8):
 
 - `permissions: ["storage", "fontSettings"]` (`fontSettings` because the Subtitle fonts pane stays)
-- `host_permissions: ["https://translate.googleapis.com/*"]`
+- `host_permissions: ["https://translate.googleapis.com/*", "https://edge.microsoft.com/translate/*"]` (Microsoft added 2026-12-23)
 - **remove** `optional_host_permissions`
 - `commands`: **remove** `toggle-read-aloud`; keep `toggle-subtitles` and `toggle-translation-line`
 - keep `options_ui` and `action.default_popup` in v1 (removal is considered in step 7)
@@ -382,6 +384,7 @@ Do not request new permissions without asking the maintainer.
 | `docs/diagrams/export-srt.puml` | how the two lines become one .zip (SRT, TXT, HTML per line) | step 6 |
 | `docs/diagrams/export-line-source.puml` | where line 2's text comes from at download: YouTube's translation, asked again when the 429 gate is open, or Google | step 6 |
 | `docs/diagrams/pretranslate.puml` | a Google line translated ahead in packs and kept per video | step 6 |
+| `docs/diagrams/ms-translate.puml` | Microsoft as the second translator: packs ahead side by side with Google, single sentences while Google is limited | step 6 |
 | `docs/diagrams/export-partial-google.puml` | download of a line played from Google: all done, partly done, or YouTube's translation when the 429 gate is open | step 6 |
 | `docs/diagrams/options-pane.puml` | Settings → Options: the popup's settings inside the options page | step 6 |
 | `docs/diagrams/font-mirror.puml` | Settings → Subtitle fonts: the preview follows the two lines' languages and look | step 6 |

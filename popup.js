@@ -56,6 +56,7 @@ const DEFAULTS = {
   posMode: "preset",           // "preset" | "custom"
   selectText: false,           // lines take the pointer for select-and-copy
   dragText: false,             // YTDS-DUAL: drag the text to move it; same as content.js
+  msTranslate: true,           // YTDS-DUAL: Microsoft as the second translator; same as content.js
   posXpct: 50,
   posYpct: 90,
   // original line
@@ -2475,6 +2476,7 @@ function bindUI() {
   $("enabled").checked = state.enabled;
   $("updateNotes").checked = !!state.updateNotes;
   $("dragText").checked = !!state.dragText;   // YTDS-DUAL: was selectText
+  $("msTranslate").checked = state.msTranslate !== false;   // YTDS-DUAL
   paintLangs();
   $("backend").value = state.engine;
   $("backendGtxHint").hidden = state.engine !== "gtx";
@@ -2499,6 +2501,7 @@ function wire() {
   $("diagCopy").addEventListener("click", onDiagCopy);
   $("updateNotes").addEventListener("change", (e) => setKey("updateNotes", e.target.checked));
   $("dragText").addEventListener("change", (e) => setKey("dragText", e.target.checked));   // YTDS-DUAL: was selectText
+  $("msTranslate").addEventListener("change", (e) => setKey("msTranslate", e.target.checked));   // YTDS-DUAL
   // YTDS-DUAL: two pickers; picking the other line's language swaps them.
   for (const [id, which] of LINE_PICKERS) {
     $(id).addEventListener("change", (e) => {

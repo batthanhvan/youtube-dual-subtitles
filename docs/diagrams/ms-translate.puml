@@ -1,0 +1,56 @@
+@startuml ms-translate
+title Microsoft as the second translator (a line YouTube cannot translate)
+' New 2026-12-23 (blue). Google's per-sentence path and its lane are upstream's.
+skinparam sequenceMessageAlign left
+
+participant "content.js" as C
+participant "dual-lines.js" as DL
+participant "background.js" as BG
+participant "Google gtx\n(1 request / 1.2 s)" as G
+participant "<color:blue>Microsoft</color>\n<color:blue>edge.microsoft.com/translate</color>" as M
+
+== Translate ahead (and Download, not paced) ==
+note over C : only when "Also translate with Microsoft" is on;\noff: Google alone, as in pretranslate.puml
+par <color:blue>Microsoft worker</color>
+  loop until nothing is left for it, 2 empty packs in a row, or a new video
+    C -> DL : <color:blue>nextPack(…, "ms"): ≤ 1000 sentences, ≤ 25,000 chars,</color>\n<color:blue>from where it plays, skipping what Google is asking</color>
+    C -> BG : <color:blue>translatePack {texts[], sl, tl}</color>
+    BG -> BG : <color:blue>cached sentences answered at once</color>
+    BG -> M : <color:blue>POST ?from=sl&to=tl, JSON array (codes: msCode)</color>
+    alt answered
+      M --> BG : <color:blue>one translation per sentence (≈1 s for 22,000 chars)</color>
+      BG --> C : values[]
+      C -> C : <color:blue>ahead: wait chars ÷ 550 per second</color>
+    else 429 / redirect: back off 2 s … 60 s; 400: language refused
+      BG --> C : failed
+      C -> C : <color:blue>those sentences are left to Google</color>
+    end
+  end
+else Google worker
+  loop until nothing is left for it, 2 empty packs in a row, or a new video
+    C -> DL : nextPack(…, "gtx"): ≤ 50 sentences, ≤ 5000 chars
+    C -> BG : translate {one sentence per line}
+    BG -> G : POST
+    G --> BG : one line per sentence
+    BG --> C : translation (halves asked again if lines differ)
+    C -> C : <color:blue>ahead: wait chars ÷ 100 per second</color>
+  end
+end
+C -> C : save (pretranslate.puml); Download builds the .zip
+
+== The watched sentence ==
+C -> BG : translate {sentence, urgent}
+alt <color:blue>Google is backing off (limited)</color>
+  BG -> M : <color:blue>the sentence alone</color>
+else
+  BG -> G : the sentence
+  alt <color:blue>Google answers limited (or sheds it)</color>
+    BG -> M : <color:blue>the same sentence</color>
+  end
+end
+BG --> C : translation
+
+legend right
+  blue = new: Microsoft beside Google
+endlegend
+@enduml

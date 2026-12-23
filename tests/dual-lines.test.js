@@ -4,7 +4,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const { prepareLine, activeIndex, withEnds, gtxSourceCode,
   pendingText, lookaheadGroups, retryReady, lineEntries,
-  exportBatches, oneLine, splitBatch, nextPack, storeKey, storeOverflow } = require("../dual-lines.js");
+  exportBatches, oneLine, splitBatch, nextPack, storeKey, storeOverflow, paceMs, untranslated } = require("../dual-lines.js");
 
 const cue = (start, dur, text) => ({ start, dur, text, lastOff: start });
 const track = (languageCode, kind) => ({ languageCode, kind: kind || "manual", vssId: "." + languageCode });
@@ -179,4 +179,20 @@ test("storeOverflow: drops the oldest beyond the cap", () => {
   assert.deepEqual(storeOverflow({ a: 3, b: 1, c: 2 }, 2), ["b"]);
   assert.deepEqual(storeOverflow({ a: 1 }, 2), []);
   assert.deepEqual(storeOverflow(null, 2), []);
+});
+
+test("nextPack per service: Microsoft takes far bigger packs", () => {
+  const many = Array.from({ length: 1200 }, (_, i) => ({ text: "s" + i }));
+  assert.equal(nextPack(many, new Map(), new Set(), 0, "ms").length, 1000);
+  const long = Array.from({ length: 40 }, () => ({ text: "x".repeat(999) }));
+  assert.equal(nextPack(long, new Map(), new Set(), 0, "ms").length, 25);
+  assert.equal(nextPack(long, new Map(), new Set(), 0, "gtx").length, 5);
+});
+
+test("paceMs / untranslated", () => {
+  assert.equal(paceMs(2300, "gtx"), 23000);
+  assert.equal(paceMs(5500, "ms"), 10000);
+  assert.equal(paceMs(-5, "ms"), 0);
+  const g = [{ text: "a" }, { text: "" }, { text: "b" }, { text: "c" }];
+  assert.equal(untranslated(g, new Map([[0, "x"]])), 2);
 });

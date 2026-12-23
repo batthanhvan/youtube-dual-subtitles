@@ -82,6 +82,7 @@
     // the 0.76 floor and cutting the tail. Off by default: it trades speed
     // for completeness, and that is the listener's call (D114).
     ttsComplete: false,
+    msTranslate: true,           // YTDS-DUAL: Microsoft as the second translator (ms-translate.puml)
     engine: "auto",              // "auto" | "tlang" | "gtx" | "byo" (source of
                                  // truth since 3.4; "byo" = own key, since 3.6)
     backend: "tlang",            // legacy pre-3.4 key ("tlang" | "gtx"); kept as a
@@ -2485,7 +2486,6 @@
   // playback asks Google far less; kept in storage.local under a hash of the
   // sentences (no video id). Flow: docs/diagrams/pretranslate.puml.
   const TR_INDEX = "ytdsTrIndex";
-  const PRE_GAP_MS = 2000;   // between packs, on top of the worker's 1.2 s: Google blocks bursts
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
   function trLoad(L) {
@@ -2527,39 +2527,65 @@
     }));
   }
 
-  // One pack at a time for each Google line, in turn; the watched sentence
-  // still goes first (urgent). Stops on a new video, after 3 failed packs or
-  // DL.PRE_MAX_PACKS packs; waits while a download translates.
+  // Both services side by side, each with its own pack size and pace
+  // (DL.PACK), from where the video plays; waits while a download translates.
   async function dualPretranslate(epoch) {
     const shown = (w) => (w === "primary" ? settings.showOriginal : settings.showTranslation) !== false;
     const lines = DUAL_WHICH.filter((w) => shown(w)).map((w) => dual.lines[w])
       .filter((L) => L && L.mode === "gtx" && L.groups && L.groups.length);
     if (!lines.length) return;
     await Promise.all(lines.map((L) => L.loaded));
+    await translateLines(lines, epoch, { cancel: false, done: 0 }, true);
+  }
+
+  // YTDS-DUAL: the untranslated sentences of Google lines, by Microsoft and
+  // Google at once, a pack each (docs/diagrams/ms-translate.puml). `ahead`:
+  // paced, at most DL.PRE_MAX_PACKS a service; a download is not paced.
+  async function translateLines(lines, epoch, run, ahead) {
+    const services = settings.msTranslate !== false ? ["ms", "gtx"] : ["gtx"];
+    await Promise.all(services.map((sv) => packWorker(lines, epoch, run, ahead, sv)));
+  }
+
+  // One service. A sentence it failed is left to the other one; it stops
+  // after two packs in a row with no answer, or when nothing is left for it.
+  async function packWorker(lines, epoch, run, ahead, service) {
+    const tried = new Map(lines.map((L) => [L, new Set()]));
+    const live = () => epoch === dualEpoch && !run.cancel && (!run.isLive || run.isLive());
     let packs = 0, failures = 0;
-    while (epoch === dualEpoch && packs < DL.PRE_MAX_PACKS) {
-      if (exportRun || !settings.enabled) { await wait(1000); continue; }
-      let sent = false;
-      for (const L of lines) {
-        if (epoch !== dualEpoch) return;
-        const idx = DL.nextPack(L.groups, L.trans, L.inflight, L.lastGroup);
-        if (!idx.length) continue;
-        sent = true;
-        packs++;
-        for (const i of idx) L.inflight.add(i);
-        let failed;
-        try { failed = await dualTranslatePack(L, idx, { cancel: false, done: 0 }); }
-        finally { for (const i of idx) L.inflight.delete(i); }
-        if (epoch !== dualEpoch) return;
-        trSaveSoon(L);
-        if (failed) {
-          if (++failures >= 3) return;
-          await wait(10000);
-        } else {
-          await wait(PRE_GAP_MS);
+    while (live() && (!ahead || packs < DL.PRE_MAX_PACKS)) {
+      if (ahead && (exportRun || !settings.enabled)) { await wait(1000); continue; }
+      let L = null, idx = [];
+      for (const C of lines) {
+        const skip = { has: (i) => C.inflight.has(i) || tried.get(C).has(i) };
+        idx = DL.nextPack(C.groups, C.trans, skip, C.lastGroup, service);
+        if (idx.length) { L = C; break; }
+      }
+      if (!L) {
+        const left = lines.some((C) => C.groups.some((g, i) =>
+          DL.oneLine(g.text) && !C.trans.has(i) && !tried.get(C).has(i)));
+        if (!left) return;
+        await wait(1000);          // the rest is being asked by the other service
+        continue;
+      }
+      packs++;
+      for (const i of idx) L.inflight.add(i);
+      let failed;
+      try { failed = await dualTranslatePack(L, idx, run, service); }
+      finally { for (const i of idx) L.inflight.delete(i); }
+      if (!live()) return;
+      for (const i of idx) if (!L.trans.has(i)) tried.get(L).add(i);
+      trSaveSoon(L);
+      if (run.onProgress) run.onProgress();
+      if (failed === idx.length) {
+        if (++failures >= 2) return;
+        await wait(10000);
+      } else {
+        failures = 0;
+        if (ahead) {
+          const chars = idx.reduce((n, i) => n + DL.oneLine(L.groups[i].text).length + 1, 0);
+          await wait(DL.paceMs(chars, service));
         }
       }
-      if (!sent) return;
     }
   }
 
@@ -5793,21 +5819,42 @@
     });
   }
 
-  // A pack of sentences in one request (DL.exportBatches). When the answer
+  // YTDS-DUAL: Microsoft, the whole pack in one request (background.js);
+  // one entry per sentence, null where it has none; null when it failed.
+  function msAsk(L, idx) {
+    return new Promise((resolve) => {
+      const sent = extCall(() => chrome.runtime.sendMessage(
+        { type: "translatePack", texts: idx.map((g) => DL.oneLine(L.groups[g].text)),
+          targetLang: L.target, sourceLang: L.sourceLang },
+        (resp) => {
+          const failed = chrome.runtime.lastError;
+          resolve(!failed && resp && resp.ok && Array.isArray(resp.values) ? resp.values : null);
+        }));
+      if (!sent) resolve(null);
+    });
+  }
+
+  // A pack of sentences in one request (DL.nextPack). Google: when the answer
   // does not split into one line per sentence, the pack is asked again in two
   // halves (YTDS-DUAL: was one request per sentence, 1.2 s each), down to one
   // sentence. Returns how many stayed untranslated.
-  async function dualTranslatePack(L, idx, run) {
+  async function dualTranslatePack(L, idx, run, service) {
     if (run.cancel) return 0;
-    const raw = await gtxAsk(L, idx.length === 1 ? L.groups[idx[0]].text
-      : idx.map((g) => DL.oneLine(L.groups[g].text)).join("\n"));
-    // No answer at all (offline, limited): halving would only ask more.
-    const lines = raw === null ? idx.map(() => null)
-      : idx.length === 1 ? [raw] : DL.splitBatch(raw, idx.length);
+    let lines;
+    if (service === "ms") {
+      const v = await msAsk(L, idx);
+      lines = idx.map((_g, k) => (v && typeof v[k] === "string" && v[k] ? v[k] : null));
+    } else {
+      const raw = await gtxAsk(L, idx.length === 1 ? L.groups[idx[0]].text
+        : idx.map((g) => DL.oneLine(L.groups[g].text)).join("\n"));
+      // No answer at all (offline, limited): halving would only ask more.
+      lines = raw === null ? idx.map(() => null)
+        : idx.length === 1 ? [raw] : DL.splitBatch(raw, idx.length);
+    }
     if (!lines) {
       const half = Math.ceil(idx.length / 2);
-      return (await dualTranslatePack(L, idx.slice(0, half), run)) +
-        (await dualTranslatePack(L, idx.slice(half), run));
+      return (await dualTranslatePack(L, idx.slice(0, half), run, service)) +
+        (await dualTranslatePack(L, idx.slice(half), run, service));
     }
     let failed = 0;
     for (let k = 0; k < idx.length; k++) {
@@ -5848,26 +5895,18 @@
           break;
         }
       }
-      const jobs = [];             // [line, sentence indexes of one pack]
-      for (const w of DUAL_WHICH) {
-        const L = lines[w];
-        if (!L || L.mode !== "gtx") continue;
-        const todo = [];
-        L.groups.forEach((g, i) => { if (g.text && !L.trans.has(i)) todo.push(i); });
-        run.total += todo.length;
-        for (const pack of DL.exportBatches(todo.map((i) => L.groups[i].text))) {
-          jobs.push([L, pack.map((k) => todo[k])]);
-        }
-      }
-      for (const [L, pack] of jobs) {
-        if (run.cancel || exportRun !== run) return (result = { ok: false, reason: "cancelled" });
-        if (epoch !== dualEpoch) return (result = { ok: false, reason: "nocues" });   // the video changed
-        untranslated += await dualTranslatePack(L, pack, run);
-        trSaveSoon(L);
+      // Microsoft and Google side by side, not paced: someone is waiting.
+      const gl = DUAL_WHICH.map((w) => lines[w]).filter((L) => L && L.mode === "gtx");
+      for (const L of gl) run.total += DL.untranslated(L.groups, L.trans);
+      run.isLive = () => exportRun === run;
+      run.onProgress = () => {
         if (menuNotice) menuNotice.textContent = tsub("exportProgress",
           [String(run.done), String(run.total)], "Translating… " + run.done + "/" + run.total);
-      }
-      if (run.cancel) return (result = { ok: false, reason: "cancelled" });
+      };
+      if (run.total) await translateLines(gl, epoch, run, false);
+      if (run.cancel || exportRun !== run) return (result = { ok: false, reason: "cancelled" });
+      if (epoch !== dualEpoch) return (result = { ok: false, reason: "nocues" });   // the video changed
+      for (const L of gl) untranslated += DL.untranslated(L.groups, L.trans);
       const base = exportBaseName();
       const title = videoTitle() || cueVideoId || currentVideoId || "YouTube";
       const files = [];

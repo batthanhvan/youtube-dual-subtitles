@@ -1347,6 +1347,9 @@
     "message": "Kéo phụ đề",
     "description": "Player menu: switch; on = drag the subtitle text to move it (text can't be selected then)."
   },
+  "msTranslateLabel": {
+    "message": "Dịch thêm bằng Microsoft (tải nhanh hơn; dùng khi Google bị giới hạn)"
+  },
   "dragTextLabel": {
     "message": "Kéo phụ đề trên video (khi bật thì không chọn được chữ)",
     "description": "Popup: the switch that turns dragging the subtitle text on."

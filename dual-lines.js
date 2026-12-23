@@ -204,7 +204,29 @@
 
   // ---- whole line ahead, kept per video (docs/diagrams/pretranslate.puml) ----
 
-  const PRE_MAX_PACKS = 60;      // ≈ 3000 sentences, a 3-hour video; longer: as played
+  const PRE_MAX_PACKS = 60;      // packs per service per video; longer videos: as played
+
+  // Pack size and pace of each service when translating ahead.
+  // gtx: Google advises under 100 characters a second (CLAUDE.md section 3).
+  // ms: Microsoft refuses about 50,000 characters or 1,000 texts a request
+  //     (seen) and paces its free tier at 33,300 characters a minute.
+  const PACK = {
+    gtx: { items: BATCH_MAX, chars: BATCH_MAX_CHARS, cps: 100 },
+    ms: { items: 1000, chars: 25000, cps: 550 }
+  };
+
+  /** How long to wait after a pack of `chars` characters, in ms. */
+  function paceMs(chars, service) {
+    const p = PACK[service] || PACK.gtx;
+    return Math.round((Math.max(0, chars) / p.cps) * 1000);
+  }
+
+  /** Sentences with text that still have no translation. */
+  function untranslated(groups, trans) {
+    let n = 0;
+    groups.forEach((g, i) => { if (oneLine(g.text) && !trans.has(i)) n++; });
+    return n;
+  }
   const STORE_MAX = 30;          // videos whose translations are kept
 
   /**
@@ -215,18 +237,20 @@
    * @param {Map<number,string>} trans
    * @param {Set<number>} busy
    * @param {number} from
+   * @param {"gtx"|"ms"} [service] its pack caps (default gtx)
    * @returns {number[]}
    */
-  function nextPack(groups, trans, busy, from) {
+  function nextPack(groups, trans, busy, from, service) {
+    const cap = PACK[service] || PACK.gtx;
     const out = [];
     let chars = 0;
     const n = groups.length;
     const start = Math.min(Math.max(from | 0, 0), n);
-    for (let k = 0; k < n && out.length < BATCH_MAX; k++) {
+    for (let k = 0; k < n && out.length < cap.items; k++) {
       const i = (start + k) % n;
       const t = oneLine(groups[i].text);
       if (!t || trans.has(i) || busy.has(i)) continue;
-      if (out.length && chars + t.length + 1 > BATCH_MAX_CHARS) break;
+      if (out.length && chars + t.length + 1 > cap.chars) break;
       out.push(i);
       chars += t.length + 1;
     }
@@ -268,7 +292,8 @@
   const api = { prepareLine, activeIndex, withEnds, gtxSourceCode,
     pendingText, lookaheadGroups, retryReady, lineEntries,
     exportBatches, oneLine, splitBatch,
-    nextPack, storeKey, storeOverflow, PRE_MAX_PACKS, STORE_MAX };
+    nextPack, storeKey, storeOverflow, PRE_MAX_PACKS, STORE_MAX,
+    PACK, paceMs, untranslated };
   root.YTDS_dualLines = api;
   if (typeof module === "object" && module.exports) module.exports = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

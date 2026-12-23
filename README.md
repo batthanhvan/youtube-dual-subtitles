@@ -5,7 +5,7 @@ A Chrome extension that shows **two subtitle lines on YouTube**, each in a langu
 
 - Uses YouTube's own captions, and translates only what is missing.
 - Both lines come from **one** caption track, so they always change together.
-- Translation: YouTube's own auto-translate first, then the free Google Translate endpoint.
+- Translation: YouTube's own auto-translate first, then the free Google Translate endpoint, with Microsoft Translator (the one Edge uses) as a second translator; it can be turned off in the settings.
   **No AI service, no API key, no account.**
 - Shows nothing when the video has no captions.
 
@@ -61,8 +61,8 @@ Requires Chrome 111 or later. Not on the Chrome Web Store yet.
 
 ## Privacy
 
-Caption requests go to YouTube; sentences go to Google Translate only when YouTube cannot translate
-them. Nothing goes to the developer. Details: [`PRIVACY.md`](PRIVACY.md).
+Caption requests go to YouTube; sentences go to Google Translate and Microsoft Translator only when
+YouTube cannot translate them. Nothing goes to the developer. Details: [`PRIVACY.md`](PRIVACY.md).
 
 ## Development
 

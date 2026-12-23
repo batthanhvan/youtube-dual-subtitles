@@ -15,7 +15,7 @@
 // ahead of prefetch. No internal retries for transport errors: a failed request
 // is simply re-issued by content.js when its cue is next active.
 
-importScripts("providers.js", "languages.js", "fonts.js");
+importScripts("providers.js", "languages.js", "fonts.js", "ms-translate.js");   // YTDS-DUAL: + ms-translate.js
 const PROVIDERS = self.YTDS_PROVIDERS;
 const LANGS = self.YTDS_LANGS;
 
@@ -56,16 +56,18 @@ const cfg = {
   // the translation pane's custom entry, and two editable endpoints sharing
   // one key overwrite each other (the D105 scar).
   ttsBaseUrl: "",
-  ttsModelBy: {}         // per-provider speech-model override (settings page)
+  ttsModelBy: {},        // per-provider speech-model override (settings page)
+  msTranslate: true      // YTDS-DUAL: Microsoft as the second translator
 };
 
 const cfgReady = new Promise((resolve) => {
   chrome.storage.sync.get(
     { engine: "auto", backend: "tlang", byoProvider: "", byoModel: "", byoBaseUrl: "",
       ttsProvider: "local-speech", ttsVoice: "", ttsRegion: "", ttsBaseUrl: "",
-      ttsModelBy: {}, byoSiteBy: {} },
+      ttsModelBy: {}, byoSiteBy: {}, msTranslate: true },   // YTDS-DUAL: + msTranslate
     (got) => {
       got = got || {};
+      cfg.msTranslate = got.msTranslate !== false;   // YTDS-DUAL
       // Same read-side migration as content.js: a stored "gtx" backend was a
       // deliberate pre-3.4 choice, everything unknown lands on auto. Never
       // written back — old versions on the same sync profile read "auto" as gtx.
@@ -133,6 +135,7 @@ function cfgRefresh() {
 
 chrome.storage.onChanged.addListener((changes, area) => {
   if (area !== "sync") return;
+  if ("msTranslate" in changes) cfg.msTranslate = changes.msTranslate.newValue !== false;   // YTDS-DUAL
   let byoChanged = false;
   for (const k of ["engine", "byoProvider", "byoModel", "byoBaseUrl"]) {
     if (!(k in changes)) continue;
@@ -430,6 +433,88 @@ function laneFor() {
   return cfg.engine === "byo" ? byoLane : gtxLane;
 }
 
+// ---- YTDS-DUAL: Microsoft, the second translator --------------------------
+// Free, no key: the address Edge uses (ms-translate.js). It takes a whole pack
+// of sentences per request, so a download is translated ahead with it; Google
+// keeps the watched sentence and takes over when Microsoft fails, and the other
+// way round. Flow: docs/diagrams/ms-translate.puml.
+const MS = self.YTDS_ms;
+const MS_TIMEOUT_MS = 20000;
+const msRefused = new Set();       // "sl>tl" pairs Microsoft answered 400 to
+
+async function msFetch(texts, targetLang, sourceLang) {
+  let res;
+  try {
+    res = await fetch(MS.requestUrl(sourceLang, targetLang), {
+      method: "POST", redirect: "manual", signal: AbortSignal.timeout(MS_TIMEOUT_MS),
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(texts)
+    });
+  } catch (_e) {
+    throw tag(new Error("ms fetch failed"), { netfail: true, code: "netfail" });
+  }
+  if (res.type === "opaqueredirect" || res.status === 429 || res.status === 403 ||
+      res.status === 503 || (res.status >= 300 && res.status < 400)) {
+    throw tag(new Error("ms http " + res.status), { rateLimited: true, code: "limited" });
+  }
+  if (res.status === 400) {
+    // A language it does not have (seen with "iw"); too big is avoided by the pack caps.
+    msRefused.add((sourceLang || "") + ">" + targetLang);
+    throw tag(new Error("ms refused"), { code: "refused" });
+  }
+  if (!res.ok) throw new Error("ms http " + res.status);
+  const out = MS.parseAnswer(await res.json(), texts.length);
+  if (!out) throw new Error("ms bad answer");
+  return out;
+}
+
+const msLane = makeLane({
+  id: "ms",
+  minIntervalMs: 1000,
+  backoffBaseMs: 2000,
+  backoffMaxMs: 60000,
+  backoffShedMs: 8000,
+  coalesceMs: 0,
+  maxBatch: 1,
+  maxBatchChars: Infinity,
+  persistKey: "ytdsMsGate",
+  send: (texts, targetLang, sourceLang) => msFetch(texts, targetLang, sourceLang)
+});
+
+function backingOff(lane) {
+  return lane.backoffMs > 0 && Date.now() < lane.gateUntil;
+}
+
+function msUsable(sl, tl) {
+  return cfg.msTranslate && cfg.engine !== "byo" &&
+    !msRefused.has((sl || "") + ">" + tl) && !backingOff(msLane);
+}
+
+// A pack of sentences in one Microsoft request; the answer has one entry per
+// sentence (cached each), null where it has none.
+async function translatePackMs(texts, targetLang, sourceLang) {
+  await cfgReady;
+  await hydrated;
+  const sl = sourceLang || "";
+  if (!msUsable(sl, targetLang)) throw tag(new Error("ms not usable"), { code: "unusable" });
+  const key = (t) => `${cacheNs()}|${sl ? sl + ">" : ""}${targetLang}|${t}`;
+  const values = texts.map((t) => { const v = cacheGet(key(t)); return v === undefined ? null : v; });
+  const ask = [];
+  values.forEach((v, i) => { if (v === null) ask.push(i); });
+  if (!ask.length) return values;
+  const askTexts = ask.map((i) => texts[i]);
+  const out = await new Promise((resolve, reject) => enqueue(msLane, {
+    text: askTexts.join("\n"), targetLang, sourceLang: sl, urgent: false, noShed: true, solo: true,
+    send: () => msFetch(askTexts, targetLang, sl).then((arr) => [arr]),
+    resolve, reject
+  }));
+  ask.forEach((i, k) => {
+    const t = Array.isArray(out) && typeof out[k] === "string" ? out[k] : "";
+    if (t) { values[i] = t; cacheSet(key(texts[i]), t); }
+  });
+  return values;
+}
+
 // Persist only on state TRANSITIONS (enter/deepen/clear backoff) — a handful of
 // writes per limiting episode. Doubles as the popup's read-only status channel
 // (the "rate-limited" line reads ytdsGtxGate).
@@ -489,8 +574,8 @@ function tlangCleared() {
 
 const hydrated = sessionStore
   ? sessionStore.get({ ytdsGtxGate: null, ytdsByoGate: null, ytdsTtsGate: null,
-      ytdsTlangGate: null }).then((got) => {
-      for (const lane of [gtxLane, byoLane, ttsLane]) {
+      ytdsTlangGate: null, ytdsMsGate: null }).then((got) => {   // YTDS-DUAL: + ms
+      for (const lane of [gtxLane, byoLane, ttsLane, msLane]) {
         const g = got && got[lane.persistKey];
         if (!g) continue;
         lane.gateUntil = Number(g.gateUntil) || 0;
@@ -758,8 +843,15 @@ async function translate(text, targetLang, urgent, sourceLang, noShed) {   // YT
   const cacheKey = `${cacheNs()}|${sl ? sl + ">" : ""}${targetLang}|${text}`;
   const cached = cacheGet(cacheKey);
   if (cached !== undefined) return Promise.resolve(cached);  // hits skip the gate
-  return new Promise((resolve, reject) =>
-    enqueue(lane, { text, targetLang, sourceLang: sl, cacheKey, urgent: !!urgent, noShed: !!noShed, resolve, reject }));
+  const run = (ln) => new Promise((resolve, reject) =>
+    enqueue(ln, { text, targetLang, sourceLang: sl, cacheKey, urgent: !!urgent, noShed: !!noShed, resolve, reject }));
+  // YTDS-DUAL: Google limited → Microsoft for this sentence (ms-translate.puml).
+  if (lane !== gtxLane || !msUsable(sl, targetLang)) return run(lane);
+  if (backingOff(gtxLane)) return run(msLane);
+  return run(gtxLane).catch((err) => {
+    if (err && (err.rateLimited || err.shed) && msUsable(sl, targetLang)) return run(msLane);
+    throw err;
+  });
 }
 
 // ---------------------------------------------------------------------------
@@ -2799,6 +2891,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   if (msg && msg.type === "videoLeft") {
     dropPlaybackJobs(gtxLane, "left the video");
     dropPlaybackJobs(byoLane, "left the video");
+    dropPlaybackJobs(msLane, "left the video");   // YTDS-DUAL
     // Read-aloud is playback too, and on a run of shorts a queue of lines for
     // a video nobody is watching is exactly the traffic that earns the next
     // rate limit — which the NEXT short then waits out in silence.
@@ -2821,6 +2914,12 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         noKey: !!(err && err.noKey)
       }));
     return true; // keep the message channel open for the async response
+  }
+  if (msg && msg.type === "translatePack") {   // YTDS-DUAL: Microsoft, a pack at once
+    translatePackMs(Array.isArray(msg.texts) ? msg.texts.map(String) : [], msg.targetLang, msg.sourceLang)
+      .then((values) => sendResponse({ ok: true, values }))
+      .catch((err) => sendResponse({ ok: false, error: String(err), code: (err && err.code) || "" }));
+    return true;
   }
   if (msg && msg.type === "translateAligned") {
     translateAligned(msg.texts, msg.targetLang, msg.urgent)

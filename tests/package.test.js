@@ -15,7 +15,8 @@ const files = shippedFiles();
 
 test("manifest asks only for the permissions of CLAUDE.md section 5", () => {
   assert.deepEqual(manifest.permissions, ["storage", "fontSettings"]);
-  assert.deepEqual(manifest.host_permissions, ["https://translate.googleapis.com/*"]);
+  assert.deepEqual(manifest.host_permissions,
+    ["https://translate.googleapis.com/*", "https://edge.microsoft.com/translate/*"]);
   assert.equal(manifest.optional_permissions, undefined);
   assert.equal(manifest.optional_host_permissions, undefined);
   assert.deepEqual(Object.keys(manifest.commands).sort(), ["toggle-subtitles", "toggle-translation-line"]);

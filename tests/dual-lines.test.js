@@ -135,11 +135,11 @@ test("lineEntries: as-is cues, and one entry per Google-translated sentence", ()
   assert.deepEqual(lineEntries(null), []);
 });
 
-test("exportBatches: at most 20 sentences and 1500 characters per request", () => {
-  const packs = exportBatches(Array.from({ length: 45 }, (_, i) => "s" + i));
-  assert.deepEqual(packs.map((p) => p.length), [20, 20, 5]);
-  assert.deepEqual(packs[2], [40, 41, 42, 43, 44]);
-  const long = exportBatches(["x".repeat(1000), "y".repeat(600), "z"]);
+test("exportBatches: at most 50 sentences and 5000 characters per request", () => {
+  const packs = exportBatches(Array.from({ length: 110 }, (_, i) => "s" + i));
+  assert.deepEqual(packs.map((p) => p.length), [50, 50, 10]);
+  assert.deepEqual(packs[2], [100, 101, 102, 103, 104, 105, 106, 107, 108, 109]);
+  const long = exportBatches(["x".repeat(4000), "y".repeat(1500), "z"]);
   assert.deepEqual(long, [[0], [1, 2]]);
   assert.deepEqual(exportBatches([]), []);
 });

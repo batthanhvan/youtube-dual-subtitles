@@ -37,16 +37,16 @@ group <color:blue>Google-translated line with sentences not yet translated</colo
 end
 
 group <color:blue>Google-translated line: sentences still not translated</color>
-  X -> DL : exportBatches: packs of ≤ 20 sentences, ≤ 1500 characters
+  X -> DL : <color:blue>exportBatches: packs of ≤ 50 sentences, ≤ 5000 characters</color>
   loop each pack (stops on cancel or video change)
-    X -> BG : translate {one sentence per line, sl, tl}
-    note right of BG : the worker sends\none request per 1.2 s
+    X -> BG : translate {one sentence per line, sl, tl, <color:blue>noShed</color>}
+    note right of BG : the worker sends\none request per 1.2 s;\n<color:blue>over 1500 characters as a POST</color>\n<color:blue>noShed: waits out a backoff, never dropped</color>
     BG --> X : translation
     alt splitBatch: one line back per sentence
       X -> X : keep each line
     else line count differs, or failed
-      X -> BG : each sentence of the pack on its own
-      BG --> X : translation, or a failure\n(the sentence stays empty and is counted)
+      X -> X : <color:blue>ask the two halves again (down to one sentence)</color>
+      note right of X : a sentence that still fails\nstays empty and is counted
     end
     X -> M : progress "Translating… done/total"\n(menu download)
   end

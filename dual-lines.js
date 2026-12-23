@@ -160,8 +160,11 @@
       text: String((L.trans && L.trans.get(i)) || "").trim() }));
   }
 
-  const BATCH_MAX = 20;          // sentences per Google request when exporting
-  const BATCH_MAX_CHARS = 1500;  // keeps the GET address short
+  // YTDS-DUAL: a pack goes out as a POST (background.js gtxFetch), so its size
+  // is not capped by the address length. Seen on a real video (2026-12-23):
+  // 55 lines, 8000 characters in one POST, answered in 1.3 s, 55 lines back.
+  const BATCH_MAX = 50;          // sentences per Google request when exporting
+  const BATCH_MAX_CHARS = 5000;  // characters per request (margin under 8000)
 
   /**
    * Splits sentences into packs for one Google request each, one sentence

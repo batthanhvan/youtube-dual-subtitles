@@ -750,7 +750,7 @@ async function pump(lane, only) {
 // rather than a corner of one.
 // YTDS-DUAL: sourceLang (Google's code, "" = detect) is sent as gtx's `sl` and
 // keys the cache with the target.
-async function translate(text, targetLang, urgent, sourceLang) {
+async function translate(text, targetLang, urgent, sourceLang, noShed) {   // YTDS-DUAL: + noShed (downloads)
   await cfgReady;
   await hydrated;
   const lane = laneFor();
@@ -759,7 +759,7 @@ async function translate(text, targetLang, urgent, sourceLang) {
   const cached = cacheGet(cacheKey);
   if (cached !== undefined) return Promise.resolve(cached);  // hits skip the gate
   return new Promise((resolve, reject) =>
-    enqueue(lane, { text, targetLang, sourceLang: sl, cacheKey, urgent: !!urgent, resolve, reject }));
+    enqueue(lane, { text, targetLang, sourceLang: sl, cacheKey, urgent: !!urgent, noShed: !!noShed, resolve, reject }));
 }
 
 // ---------------------------------------------------------------------------
@@ -782,11 +782,15 @@ function looksPartial(out, text, targetLang) {
 // thrown fetch (endpoint unreachable — blocked network, offline) is marked
 // netfail so content.js can fall back to YouTube's own translation.
 async function gtxFetch(text, targetLang, attempt, sourceLang) {
-  const url =
+  const base =
     "https://translate.googleapis.com/translate_a/single" +
     "?client=gtx&sl=" + encodeURIComponent(sourceLang || "auto") +   // YTDS-DUAL: was sl=auto
     "&tl=" + encodeURIComponent(targetLang) +
-    "&dt=t&q=" + encodeURIComponent(text);
+    "&dt=t";
+  // YTDS-DUAL: a download's packs of sentences go in the body (POST), where the
+  // address length does not cap them; a subtitle sentence stays a GET as before.
+  const post = text.length > GTX_GET_MAX_CHARS;
+  const url = post ? base : base + "&q=" + encodeURIComponent(text);
 
   let res;
   try {
@@ -796,7 +800,11 @@ async function gtxFetch(text, targetLang, attempt, sourceLang) {
     // long as the operating system took to give up, minutes, with the pump
     // awaiting this one send and the subtitles stuck on "…". The fall back to
     // YouTube's own translation needs an error to fire; none was coming.
-    res = await fetch(url, { method: "GET", signal: AbortSignal.timeout(GTX_TIMEOUT_MS) });
+    res = await fetch(url, post
+      ? { method: "POST", signal: AbortSignal.timeout(GTX_TIMEOUT_MS),
+          headers: { "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8" },
+          body: "q=" + encodeURIComponent(text) }
+      : { method: "GET", signal: AbortSignal.timeout(GTX_TIMEOUT_MS) });
   } catch (_e) {
     throw tag(new Error("translate fetch failed"), { netfail: true, code: "netfail" });
   }
@@ -1551,6 +1559,7 @@ function keyForTts(providerId) {
 // wrong" rather than a budget: past it, falling
 // back to YouTube's own translation beats waiting.
 const GTX_TIMEOUT_MS = 12000;
+const GTX_GET_MAX_CHARS = 1500;   // YTDS-DUAL: longer text goes as a POST (gtxFetch)
 const BYO_TIMEOUT_MS = 45000;   // one translate/chat call; generous, because a
                                 // long batch legitimately takes a while
 const BYO_LIST_TIMEOUT_MS = 15000;  // asking a provider what models it has
@@ -2792,7 +2801,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     return false;
   }
   if (msg && msg.type === "translate") {
-    translate(msg.text, msg.targetLang, msg.urgent, msg.sourceLang)   // YTDS-DUAL: sourceLang
+    translate(msg.text, msg.targetLang, msg.urgent, msg.sourceLang, msg.noShed)   // YTDS-DUAL: sourceLang, noShed
       .then((translated) => sendResponse({ ok: true, translated }))
       .catch((err) => sendResponse({
         ok: false,

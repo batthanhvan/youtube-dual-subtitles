@@ -5696,7 +5696,8 @@
   function gtxAsk(L, text) {
     return new Promise((resolve) => {
       const sent = extCall(() => chrome.runtime.sendMessage(
-        { type: "translate", text, targetLang: L.target, sourceLang: L.sourceLang },
+        // noShed: a download waits out Google's backoff instead of being dropped.
+        { type: "translate", text, targetLang: L.target, sourceLang: L.sourceLang, noShed: true },
         (resp) => {
           const failed = chrome.runtime.lastError;
           resolve(!failed && resp && resp.ok && typeof resp.translated === "string"
@@ -5706,15 +5707,23 @@
     });
   }
 
-  // A pack of sentences in one request (DL.exportBatches); when the answer
-  // does not split into one line per sentence, each is asked on its own.
+  // A pack of sentences in one request (DL.exportBatches). When the answer
+  // does not split into one line per sentence, the pack is asked again in two
+  // halves (YTDS-DUAL: was one request per sentence, 1.2 s each), down to one
+  // sentence. Returns how many stayed untranslated.
   async function dualTranslatePack(L, idx, run) {
-    const lines = DL.splitBatch(
-      await gtxAsk(L, idx.map((g) => DL.oneLine(L.groups[g].text)).join("\n")), idx.length);
+    if (run.cancel) return 0;
+    const lines = idx.length === 1
+      ? [await gtxAsk(L, L.groups[idx[0]].text)]
+      : DL.splitBatch(await gtxAsk(L, idx.map((g) => DL.oneLine(L.groups[g].text)).join("\n")), idx.length);
+    if (!lines && idx.length > 1) {
+      const half = Math.ceil(idx.length / 2);
+      return (await dualTranslatePack(L, idx.slice(0, half), run)) +
+        (await dualTranslatePack(L, idx.slice(half), run));
+    }
     let failed = 0;
     for (let k = 0; k < idx.length; k++) {
-      if (run.cancel) break;
-      const t = lines ? lines[k] : await gtxAsk(L, L.groups[idx[k]].text);
+      const t = lines[k];
       if (t !== null) { L.trans.set(idx[k], t); L.failedAt.delete(idx[k]); } else failed++;
       run.done++;
     }

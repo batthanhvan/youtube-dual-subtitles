@@ -42,7 +42,9 @@ Open any YouTube video with captions (**CC**): the two lines appear.
 
 ## Everything on the player
 
-<img src="docs/images/menu.svg" alt="The ▾ menu: subtitles on/off, line 1 and line 2 languages with a swap button, size and bold, drag subtitles, download, reset style, settings" width="300" align="right">
+<table>
+<tr>
+<td valign="top">
 
 Click **▾** next to the extension's button on the player:
 
@@ -55,7 +57,18 @@ Click **▾** next to the extension's button on the player:
 
 More options: the toolbar icon (popup) or **Settings**.
 
-<br clear="right">
+</td>
+<td width="320">
+
+<img src="docs/images/menu.svg" alt="The ▾ menu: subtitles on/off, line 1 and line 2 languages with a swap button, size and bold, drag subtitles, download, reset style, settings" width="300">
+
+</td>
+</tr>
+</table>
+
+Videos and Shorts keep their own size, so a size that fits a wide video does not crowd a phone-shaped Short:
+
+<img src="docs/images/sizes.svg" alt="A video at 80% and a Short at 100%: two separate sliders in the popup, Size on videos and Size on Shorts; the ▾ menu's − / + changes the one you are watching" width="720">
 
 ## Download subtitles
 
@@ -110,7 +123,8 @@ lines switch together.
 <details>
 <summary><b>Subtitles too big or too small</b></summary>
 
-**▾ → − / +**. **Reset style** goes back to 80%.
+**▾ → − / +** changes the size of what you are watching (videos and Shorts have their own).
+**Reset style** puts both back to 80%.
 </details>
 
 <details>

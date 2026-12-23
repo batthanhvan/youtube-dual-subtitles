@@ -213,6 +213,60 @@
     return out;
   }
 
+  /**
+   * Manual tracks: the author's cues of one sentence joined into one block,
+   * shown by both lines (the Google line translates whole sentences). A block
+   * ends after a sentence end, or a comma once it has minChars; before a gap
+   * over PAUSE_MS, a new speaker ("- " or >>) or a sound tag; and stays within
+   * two subtitle lines and MAX_MS, cut at a comma inside it when it can.
+   * Times stay the author's: a block runs from its first cue's start to its
+   * last cue's end.
+   * @param {{ start: number, end?: number, dur?: number, text: string }[]} cues
+   */
+  function joinManualCues(cues) {
+    const list = cues || [];
+    if (!list.length) return [];
+    const lim = LIMITS[scriptOf(list.map((c) => c.text).join(""))];
+    const endOf = (c) => (typeof c.end === "number" ? c.end : c.start + (c.dur > 0 ? c.dur : 0));
+    // Chinese and Japanese join without a space; other scripts with one.
+    const NO_SPACE = /[\u3040-\u30ff\u3400-\u9fff。！？，、]/;
+    const join = (arr) => arr.reduce((t, c) => {
+      const s = String(c.text || "").trim();
+      if (!t) return s;
+      return NO_SPACE.test(t.slice(-1)) && NO_SPACE.test(s[0] || "") ? t + s : t + " " + s;
+    }, "");
+    const over = (arr) => join(arr).length > lim.maxChars || endOf(arr[arr.length - 1]) - arr[0].start > MAX_MS;
+    const out = [];
+    const emit = (arr) => {
+      const a = arr[0], z = arr[arr.length - 1];
+      out.push(Object.assign({}, a, { start: a.start, dur: Math.max(1, endOf(z) - a.start), end: undefined,
+        text: join(arr), lastOff: typeof z.lastOff === "number" ? z.lastOff : z.start, words: undefined }));
+    };
+    let cur = [];
+    for (const c of list) {
+      if (cur.length) {
+        const prev = cur[cur.length - 1];
+        if (c.start - endOf(prev) > PAUSE_MS || c.newSpeaker || /^\s*[-–—]\s/.test(c.text) ||
+            TAG_RE.test(c.text) || TAG_RE.test(prev.text)) {
+          emit(cur); cur = [];
+        }
+      }
+      // Over the limit with c: close at the last comma inside, else before c.
+      while (cur.length && over(cur.concat([c]))) {
+        let k = -1;
+        for (let j = cur.length - 1; j >= 0; j--) if (COMMA_RE.test(cur[j].text.trim())) { k = j; break; }
+        if (k < 0) k = cur.length - 1;
+        emit(cur.slice(0, k + 1));
+        cur = cur.slice(k + 1);
+      }
+      cur.push(c);
+      const t = String(c.text || "").trim();
+      if (END_RE.test(t) || (COMMA_RE.test(t) && join(cur).length >= lim.minChars)) { emit(cur); cur = []; }
+    }
+    if (cur.length) emit(cur);
+    return out;
+  }
+
   /** One sentence group per cue, the shape content.js uses for Google lines. */
   function oneGroupPerCue(cues) {
     return {
@@ -221,7 +275,7 @@
     };
   }
 
-  const api = { segmentWords, splitLongCues, oneGroupPerCue, scriptOf, wordsOf, LIMITS, MAX_MS };
+  const api = { segmentWords, splitLongCues, joinManualCues, oneGroupPerCue, scriptOf, wordsOf, LIMITS, MAX_MS };
   root.YTDS_asrSentences = api;
   if (typeof module === "object" && module.exports) module.exports = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

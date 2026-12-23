@@ -22,7 +22,8 @@ if (source track is ASR\nand a line is translated by Google?) then (yes)
   #lightblue:the Google line and the line shown as is both use these sentences:\none translation per sentence, both lines change together;
 elseif (manual source track\nand a line is translated by Google?) then (yes)
   #lightblue:splitLongCues: a cue kept as the author timed it,\nunless longer than two subtitle lines: split at sentence ends,\nthen commas, then the middle space; no word times, so each part\ngets the cue's time in proportion to its characters;
-  :a Google line groups whole cues (sentence-groups.puml);
+  #lightblue:joinManualCues: the cues of one sentence become one block\n(ends after . ? ! or a comma with 20 characters; before a gap > 700 ms,\na new speaker "- " or a sound tag; within 84 characters and 7 s,\ncut at a comma inside when it can), from the first cue's start\nto the last cue's end;
+  #lightblue:the Google line and the line shown as is both use these blocks:\none translation per block, both lines change together;
 else (no)
   :as before: YouTube's cues;
 endif

@@ -118,3 +118,52 @@ test("manual: numbers, abbreviations and addresses are not cut or spaced", () =>
   for (const c of out) assert.ok(c.text.length <= 84, c.text);
   assert.ok(!out.some((c) => /^(5 million|000|S\.|com)/.test(c.text)), out.map((c) => c.text).join(" | "));
 });
+
+test("manual: the cues of one sentence become one block with the author's times", () => {
+  const { joinManualCues } = require("../asr-sentences.js");
+  const out = joinManualCues([
+    { start: 0, end: 3000, text: "We arrive in Osaka and then we head" },
+    { start: 3000, end: 5000, text: "to the temple town of Koyasan." },
+    { start: 5000, end: 7000, text: "It is quiet." }
+  ]);
+  assert.deepEqual(out.map((c) => c.text), ["We arrive in Osaka and then we head to the temple town of Koyasan.", "It is quiet."]);
+  assert.equal(out[0].start, 0);
+  assert.equal(out[0].dur, 5000);
+  assert.equal(out[1].start, 5000);
+});
+
+test("manual: a gap, a new speaker or a tag keeps cues apart", () => {
+  const { joinManualCues } = require("../asr-sentences.js");
+  const t = (out) => out.map((c) => c.text);
+  assert.equal(joinManualCues([{ start: 0, end: 2000, text: "so we wait" }, { start: 3000, end: 4000, text: "for the bus." }]).length, 2);
+  assert.equal(joinManualCues([{ start: 0, end: 2000, text: "- Are you" }, { start: 2000, end: 4000, text: "- Yes I am." }]).length, 2);
+  assert.deepEqual(t(joinManualCues([{ start: 0, end: 2000, text: "[Music]" }, { start: 2000, end: 4000, text: "hello there." }])), ["[Music]", "hello there."]);
+});
+
+test("manual: a block stays within two lines and 7 s, cut at a comma when it can", () => {
+  const { joinManualCues } = require("../asr-sentences.js");
+  const out = joinManualCues([
+    { start: 0, end: 2000, text: "When we finally reached the top of the hill" },
+    { start: 2000, end: 4000, text: "after walking for hours" },
+    { start: 4000, end: 6000, text: "in the rain and the cold wind of the north" },
+    { start: 6000, end: 8000, text: "we saw it." }
+  ]);
+  for (const c of out) {
+    assert.ok(c.text.length <= 84, c.text);
+    assert.ok(c.dur <= 7000, String(c.dur));
+  }
+  assert.equal(out.map((c) => c.text).join(" "),
+    "When we finally reached the top of the hill after walking for hours in the rain and the cold wind of the north we saw it.");
+  const commas = joinManualCues([
+    { start: 0, end: 2000, text: "On the first day we went to the old market," },
+    { start: 2000, end: 4000, text: "then to the temple near the river" },
+    { start: 4000, end: 6000, text: "and the long bridge." }
+  ]);
+  assert.equal(commas[0].text, "On the first day we went to the old market,");
+});
+
+test("manual: Chinese cues join without a space", () => {
+  const { joinManualCues } = require("../asr-sentences.js");
+  const out = joinManualCues([{ start: 0, end: 1500, text: "我们明天" }, { start: 1500, end: 3000, text: "去北京。" }]);
+  assert.deepEqual(out.map((c) => c.text), ["我们明天去北京。"]);
+});

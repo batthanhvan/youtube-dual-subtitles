@@ -2379,18 +2379,20 @@
     // word by word, for that line and the line showing it as is, so both
     // change together (asr-sentences.js, docs/diagrams/asr-sentences.puml).
     const src = DUAL_WHICH.map((w) => d[w]).find((m) => m && m.track && Array.isArray(m.cues));
-    // Manual tracks: only cues longer than two subtitle lines are split.
+    // Manual tracks: cues longer than two subtitle lines are split, then the
+    // cues of one sentence are joined into one block for both lines.
     const gtxLine = DUAL_WHICH.some((w) => prepared[w] && prepared[w].mode === "gtx");
     const asr = !!(src && src.track.kind === "asr");
     const cut = AS && src && gtxLine
-      ? DL.withEnds(asr ? AS.segmentWords(src.cues) : AS.splitLongCues(src.cues)) : null;
+      ? DL.withEnds(asr ? AS.segmentWords(src.cues)
+        : AS.joinManualCues(DL.withEnds(AS.splitLongCues(src.cues)))) : null;
     for (const which of DUAL_WHICH) {
       const m = d[which];
       dual.targets[which] = (m && m.target) || "";
       const L = prepared[which];
       if (L && cut && cut.length && L.mode !== "tlang") L.cues = cut;
       if (L && L.mode === "gtx") {
-        const built = cut && cut.length && asr ? AS.oneGroupPerCue(L.cues) : computeSentenceGroups(L.cues);
+        const built = cut && cut.length ? AS.oneGroupPerCue(L.cues) : computeSentenceGroups(L.cues);
         L.groups = built.groups;
         L.cueToGroup = built.cueToGroup;
         L.trans = new Map();      // group index -> translated sentence

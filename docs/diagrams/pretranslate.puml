@@ -25,10 +25,15 @@ group <color:blue>translate ahead (shown lines only)</color>
     else
       C -> DL : <color:blue>nextPack: ≤ 50 sentences, ≤ 5000 chars,</color>\n<color:blue>not translated, not being asked,</color>\n<color:blue>from where it plays, then from the start</color>
       C -> BG : translate {pack, one sentence per line, noShed}
-      BG -> G : POST (over 1500 chars)
-      G --> BG : one line per sentence
+      BG -> G : POST (over 1500 chars), redirects not followed
+      alt Google blocks the network
+        G --> BG : 302 to google.com/sorry (CAPTCHA)
+        BG -> BG : rate limited: back off 2 s … 60 s
+      else
+        G --> BG : one line per sentence
+      end
       BG --> C : translation
-      note right of C : lines differ: ask the halves again;\nno answer: wait 10 s
+      note right of C : lines differ: ask the halves again;\nno answer: wait 10 s; otherwise 2 s\nbefore the next pack (Google blocks bursts)
       C -> S : <color:blue>set(key, { n, t[] }) at most every 2 s;</color>\n<color:blue>keep 30 videos, drop the oldest</color>
     end
   end

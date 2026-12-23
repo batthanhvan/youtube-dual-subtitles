@@ -2485,6 +2485,7 @@
   // playback asks Google far less; kept in storage.local under a hash of the
   // sentences (no video id). Flow: docs/diagrams/pretranslate.puml.
   const TR_INDEX = "ytdsTrIndex";
+  const PRE_GAP_MS = 2000;   // between packs, on top of the worker's 1.2 s: Google blocks bursts
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
   function trLoad(L) {
@@ -2554,6 +2555,8 @@
         if (failed) {
           if (++failures >= 3) return;
           await wait(10000);
+        } else {
+          await wait(PRE_GAP_MS);
         }
       }
       if (!sent) return;

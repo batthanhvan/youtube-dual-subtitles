@@ -801,12 +801,18 @@ async function gtxFetch(text, targetLang, attempt, sourceLang) {
     // awaiting this one send and the subtitles stuck on "…". The fall back to
     // YouTube's own translation needs an error to fire; none was coming.
     res = await fetch(url, post
-      ? { method: "POST", signal: AbortSignal.timeout(GTX_TIMEOUT_MS),
+      ? { method: "POST", signal: AbortSignal.timeout(GTX_TIMEOUT_MS), redirect: "manual",
           headers: { "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8" },
           body: "q=" + encodeURIComponent(text) }
-      : { method: "GET", signal: AbortSignal.timeout(GTX_TIMEOUT_MS) });
+      : { method: "GET", signal: AbortSignal.timeout(GTX_TIMEOUT_MS), redirect: "manual" });
   } catch (_e) {
     throw tag(new Error("translate fetch failed"), { netfail: true, code: "netfail" });
+  }
+  // YTDS-DUAL: Google's block sends a 302 to its CAPTCHA page (google.com/sorry,
+  // seen 2026-12-23); followed, it failed on CORS and looked like no network,
+  // so the lane never backed off. Not followed, it is a rate limit.
+  if (res.type === "opaqueredirect" || (res.status >= 300 && res.status < 400)) {
+    throw tag(new Error("translate redirected (blocked)"), { rateLimited: true, code: "limited" });
   }
   if (res.status === 429 || res.status === 403 || res.status === 503) {
     throw tag(new Error("translate http " + res.status), { rateLimited: true, code: "limited" });

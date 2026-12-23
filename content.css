@@ -289,6 +289,16 @@ button.ytds-toggle:focus-visible {
   -webkit-user-select: text;
 }
 
+/* YTDS-DUAL: "Drag subtitles" on: the text is the grip (no corner grip). */
+#ytds-overlay.ytds-dragmode .ytds-line {
+  pointer-events: auto;
+  cursor: grab;
+  touch-action: none;          /* pointer drag without scroll/zoom */
+  user-select: none;
+  -webkit-user-select: none;
+}
+#ytds-overlay.ytds-dragmode.ytds-drag .ytds-line { cursor: grabbing; }
+
 /* While dragging, the box floats as one frosted pane: the user is moving a
    thing, not loose text. A translucent white wash was invisible over bright
    footage (a red BBC banner ate it), so this blurs what is behind it instead.

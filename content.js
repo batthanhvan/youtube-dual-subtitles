@@ -103,6 +103,9 @@
     // through is a contract every viewer relies on. Most people never copy a
     // line; the ones who do turn this on once.
     selectText: false,
+    // YTDS-DUAL: text is selectable unless this is on; on, dragging the text
+    // moves the subtitles (no corner grip). docs/diagrams/drag-text.puml.
+    dragText: false,
     posXpct: 50,                 // % of player width  (overlay center x) when custom
     posYpct: 90,                 // % of player height (overlay center y) when custom
     // original line
@@ -226,7 +229,7 @@
   }
   // Vertical space the grip occupies above the subtitle box (top offset + its
   // own height); keep in step with .ytds-handle in content.css.
-  const HANDLE_ROOM_PX = 60;
+  const HANDLE_ROOM_PX = 0;   // YTDS-DUAL: no grip any more (was 60)
 
   let settings = { ...DEFAULTS };
 
@@ -692,8 +695,14 @@
     for (const el of [transEl, origEl]) {
       el.addEventListener("mousedown", onLineMouseDown);
       el.addEventListener("contextmenu", onLineContextMenu);
+      // YTDS-DUAL: in drag mode the text itself is the grip (no corner grip).
+      el.addEventListener("pointerdown", onLinePointerDown);
+      el.addEventListener("pointermove", onHandlePointerMove);
+      el.addEventListener("pointerup", onHandlePointerUp);
+      el.addEventListener("pointercancel", onHandlePointerUp);
+      el.addEventListener("click", onLineClick);
+      el.addEventListener("dblclick", onLineDblClick);
     }
-    buildHandle();                  // drag grip (its listeners die with overlay)
     overlay.classList.toggle("ytds-shorts", isShorts());
     player.appendChild(overlay);
     observePlayerControls(player);  // lift the overlay off the control bar
@@ -845,7 +854,7 @@
       dragGrabDx = 0;
       dragGrabDy = 0;
     }
-    handleEl.classList.add("ytds-dragging");
+    if (handleEl) handleEl.classList.add("ytds-dragging");   // YTDS-DUAL: no grip
     // Lift the whole box while it is being moved: without it the user is
     // dragging text with no visible edges and cannot tell what they grabbed.
     overlay.classList.add("ytds-drag");
@@ -854,9 +863,23 @@
     // the cursor exactly, not float `controlsLift` px above it.
     controlsLift = 0;
     overlay.classList.add("ytds-notrans");
-    try { handleEl.setPointerCapture(e.pointerId); } catch (_e) { /* ignore */ }
+    try { e.currentTarget.setPointerCapture(e.pointerId); } catch (_e) { /* ignore */ }   // YTDS-DUAL: the line, not the grip
     e.preventDefault();
     e.stopPropagation();
+  }
+
+  // YTDS-DUAL: the text is the grip, only while "Drag" is on. Clicks and
+  // double-clicks on it must not reach the player (pause, full screen).
+  function onLinePointerDown(e) {
+    if (!settings.dragText || e.button !== 0) return;
+    onHandlePointerDown(e);
+  }
+  function onLineClick(e) {
+    if (settings.dragText) e.stopPropagation();
+  }
+  function onLineDblClick(e) {
+    if (!settings.dragText) return;
+    onHandleDblClick(e);             // double-click the text: back to the preset place
   }
 
   function onHandlePointerMove(e) {
@@ -899,13 +922,13 @@
   function onHandlePointerUp(e) {
     if (!dragging) return;
     dragging = false;
-    handleEl.classList.remove("ytds-dragging");
+    if (handleEl) handleEl.classList.remove("ytds-dragging");   // YTDS-DUAL: no grip
     if (overlay) {
       overlay.classList.remove("ytds-notrans");
       overlay.classList.remove("ytds-drag");
     }
     computeLift();                 // ease back off the control bar if needed
-    try { handleEl.releasePointerCapture(e.pointerId); } catch (_e) { /* ignore */ }
+    try { e.currentTarget.releasePointerCapture(e.pointerId); } catch (_e) { /* ignore */ }   // YTDS-DUAL: the line
     // Only persist when a REAL drag happened. A bare click (no movement) must
     // not flip posMode to custom or move the box, and must not race the
     // dblclick reset (which clears this timer anyway).
@@ -1252,7 +1275,7 @@
     overlay.classList.toggle("ytds-empty", empty);
     // The moment there is something on screen is the moment the grip is worth
     // pointing at — before that there is no box to drag.
-    if (!empty) { maybeHintHandle(); maybeHintMenu(); }
+    if (!empty) maybeHintMenu();    // YTDS-DUAL: no grip to hint
     // Synchronously, in the same task as the text change: leaving this to the
     // rAF in scheduleLift() let a taller line paint one frame outside the
     // player before being pulled back (measured 76px of overflow for a frame
@@ -1272,7 +1295,7 @@
   // on, only these two nodes stand still.
   let pendingOrig = null, pendingTrans = null;
   function selectionInside(el) {
-    if (!settings.selectText || !el) return false;
+    if (settings.dragText || !el) return false;   // YTDS-DUAL: selectable unless dragging
     let s = null;
     try { s = window.getSelection(); } catch (_e) { return false; }
     if (!s || s.isCollapsed || !s.anchorNode) return false;
@@ -1347,13 +1370,13 @@
   let selectGesture = false;
   let strayClickArmed = false;
   function onLineMouseDown(e) {
-    if (!settings.selectText || e.button !== 0) return;
+    if (settings.dragText || e.button !== 0) return;   // YTDS-DUAL
     selectGesture = true;
     strayClickArmed = false;
     e.stopPropagation();
   }
   function onLineContextMenu(e) {
-    if (!settings.selectText) return;
+    if (settings.dragText) return;   // YTDS-DUAL
     e.stopPropagation();
   }
   function onAnyMouseUp(e) {
@@ -1372,8 +1395,10 @@
 
   function applySelectText() {
     if (!overlay) return;
-    overlay.classList.toggle("ytds-select", !!settings.selectText);
-    if (!settings.selectText) { selectGesture = false; flushHeldLines(); }
+    // YTDS-DUAL: two modes, never both: select text (default) or drag.
+    overlay.classList.toggle("ytds-select", !settings.dragText);
+    overlay.classList.toggle("ytds-dragmode", !!settings.dragText);
+    if (settings.dragText) { selectGesture = false; flushHeldLines(); }
   }
 
   // ---- video summary --------------------------------------------------------
@@ -1724,6 +1749,8 @@
     enabled: '<svg class="ytds-mi-icon" ' + MENU_SVG_ATTRS + '><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M6.5 12.2h6.5M6.5 15.4h9.5"/></svg>',
     ttsEnabled: '<svg class="ytds-mi-icon" ' + MENU_SVG_ATTRS + '><path d="M4.5 10v4h3l4.5 3.8V6.2L7.5 10h-3z"/><path d="M15.2 9.6a3.6 3.6 0 0 1 0 4.8M17.6 7.6a6.6 6.6 0 0 1 0 8.8"/></svg>',
     selectText: '<svg class="ytds-mi-icon" ' + MENU_SVG_ATTRS + '><rect x="3.2" y="6.6" width="13.6" height="4.8" rx="1.4"/><path d="M6 9h8M6 16.4h12"/></svg>',
+    // YTDS-DUAL: "Drag subtitles": four arrows.
+    dragText: '<svg class="ytds-mi-icon" ' + MENU_SVG_ATTRS + '><path d="M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3"/></svg>',
     summary: '<svg class="ytds-mi-icon" ' + MENU_SVG_ATTRS + '><rect x="5" y="4" width="14" height="16" rx="2"/><path d="M8.5 9h7M8.5 12.5h7M8.5 16h4.5"/></svg>',
     // YTDS-DUAL: arrow down into a tray, for the download row.
     exportSrt: '<svg class="ytds-mi-icon" ' + MENU_SVG_ATTRS + '><path d="M12 4.5v10M7.8 10.6L12 14.8l4.2-4.2"/><path d="M5 15.5v3h14v-3"/></svg>',
@@ -1742,7 +1769,7 @@
     // YTDS-DUAL: hidden (AI): the "Read aloud" row.
     // Its own SHORT key, not the popup checkbox's sentence: a menu row is a
     // name, and the sentence wrapped to two lines and read as an action.
-    { key: "selectText", label: () => ct("menuSelectText", "选中复制") },
+    { key: "dragText", label: () => ct("menuDragText", "Drag subtitles") },   // YTDS-DUAL: was selectText
     // YTDS-DUAL: hidden (AI): the "Summary" row.
     // YTDS-DUAL: download both lines as one SRT file.
     { key: "exportSrt", label: () => ct("exportSrt", "下载字幕 (.zip)"), action: true, noGo: true,
@@ -1852,7 +1879,7 @@
         settings[row.key] = next;              // optimistic, like onToggleClick
         paintMenuRows();
         if (row.key === "enabled") { updateToggleState(); applyStateToDom(); syncCaptions(); }
-        if (row.key === "selectText") applySelectText();
+        if (row.key === "selectText" || row.key === "dragText") applySelectText();   // YTDS-DUAL: + dragText
         // Read-aloud is the one key whose storage round-trip is audible: the
         // press said off, a reply already in flight said a whole line, and
         // onChanged only stopped things a beat later. Do locally what the

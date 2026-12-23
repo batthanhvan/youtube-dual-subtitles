@@ -272,8 +272,9 @@
                the page is a hint nobody follows. -->
           <span class="pos-hint">
             <span id="posHintText" data-i18n="posHint">也可直接在视频上拖动字幕框</span>
-            <span aria-hidden="true"> · </span>
-            <button type="button" class="link pos-try" id="tryDrag"
+            <span aria-hidden="true" data-ytds-hidden> · </span>
+            <!-- YTDS-DUAL: hidden (no grip to flash; dragging is the "Drag subtitles" switch). -->
+            <button type="button" class="link pos-try" id="tryDrag" data-ytds-hidden
                     data-i18n="posTryDrag">试一下</button>
           </span>
           <button type="button" class="link" id="resetPos" data-i18n="resetPos">重置位置</button>
@@ -285,9 +286,10 @@
         <input type="range" id="rowGap" min="0" max="30" step="1" />
       </div>
 
+      <!-- YTDS-DUAL: was "select text"; text is selectable unless this is on. -->
       <label class="chk">
-        <input type="checkbox" id="selectText" />
-        <span data-i18n="selectTextLabel">允许选中复制字幕文本</span>
+        <input type="checkbox" id="dragText" />
+        <span data-i18n="dragTextLabel">Drag subtitles on the video</span>
       </label>
     </section>
 

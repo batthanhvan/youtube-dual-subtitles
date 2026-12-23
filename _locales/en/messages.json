@@ -156,7 +156,7 @@
     "message": "Bottom"
   },
   "posHint": {
-    "message": "You can also drag the subtitle box on the video"
+    "message": "Turn on Drag subtitles, then drag the text on the video"
   },
   "posTryDrag": {
     "message": "try it"
@@ -795,7 +795,7 @@
     "message": "Player illustration: a small arrow next to the subtitle button, bottom right, opens a small menu"
   },
   "menuHintBubble": {
-    "message": "Select text, reset position, settings — all behind this little arrow"
+    "message": "Drag subtitles, reset position, settings — all behind this little arrow"
   },
   "troubleTitle": {
     "message": "Something not working"
@@ -1346,5 +1346,13 @@
   },
   "fontYoutube": {
     "message": "YouTube (default)"
+  },
+  "menuDragText": {
+    "message": "Drag subtitles",
+    "description": "Player menu: switch; on = drag the subtitle text to move it (text can't be selected then)."
+  },
+  "dragTextLabel": {
+    "message": "Drag subtitles on the video (text can't be selected while on)",
+    "description": "Popup: the switch that turns dragging the subtitle text on."
   }
 }

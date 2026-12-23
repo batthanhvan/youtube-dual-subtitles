@@ -50,6 +50,7 @@ const DEFAULTS = {
   position: "bottom",          // "top" | "center" | "bottom"
   posMode: "preset",           // "preset" | "custom"
   selectText: false,           // lines take the pointer for select-and-copy
+  dragText: false,             // YTDS-DUAL: drag the text to move it; same as content.js
   posXpct: 50,
   posYpct: 90,
   // original line
@@ -2452,7 +2453,7 @@ function bindLineControls() {
 function bindUI() {
   $("enabled").checked = state.enabled;
   $("updateNotes").checked = !!state.updateNotes;
-  $("selectText").checked = !!state.selectText;
+  $("dragText").checked = !!state.dragText;   // YTDS-DUAL: was selectText
   paintLangs();
   $("backend").value = state.engine;
   $("backendGtxHint").hidden = state.engine !== "gtx";
@@ -2476,7 +2477,7 @@ function wire() {
   $("enabled").addEventListener("change", (e) => setKey("enabled", e.target.checked));
   $("diagCopy").addEventListener("click", onDiagCopy);
   $("updateNotes").addEventListener("change", (e) => setKey("updateNotes", e.target.checked));
-  $("selectText").addEventListener("change", (e) => setKey("selectText", e.target.checked));
+  $("dragText").addEventListener("change", (e) => setKey("dragText", e.target.checked));   // YTDS-DUAL: was selectText
   // YTDS-DUAL: two pickers; picking the other line's language swaps them.
   for (const [id, which] of LINE_PICKERS) {
     $(id).addEventListener("change", (e) => {
@@ -2831,7 +2832,7 @@ function wire() {
       // "Back to how it was when first installed" — so the first-run hints come
       // back too: the drag grip's and the corner arrow's budgets are re-seeded
       // exactly as background.js seeds them on install.
-      chrome.storage.local.set({ handleHintsLeft: 3, menuHintsLeft: 3 });
+      chrome.storage.local.set({ menuHintsLeft: 3 });   // YTDS-DUAL: no grip, no grip hint
       // ttsComplete and the two per-provider memories are written straight to
       // sync by other surfaces and are not in this file's DEFAULTS, so
       // set(DEFAULTS) above cannot reach them. They survived a reset that says

@@ -2585,7 +2585,7 @@ chrome.runtime.onInstalled.addListener((details) => {
     // Let the drag grip show itself on the first few videos. Install only:
     // an upgrade must not pester people who already know how to drag.
     // The corner-menu arrow rides along — new installs have never seen it.
-    try { chrome.storage.local.set({ handleHintsLeft: 3, menuHintsLeft: 3 }); } catch (_e) {}
+    try { chrome.storage.local.set({ menuHintsLeft: 3 }); } catch (_e) {}   // YTDS-DUAL: no grip hint
     // The extension's own page, not the site: it works offline, it is already
     // in the user's language, and step 2 (the subtitle box can be dragged) is
     // the one thing new users demonstrably miss.

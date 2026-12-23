@@ -1,0 +1,32 @@
+@startuml drag-text
+' Moving the subtitles by dragging their text (content.js). Replaces upstream's
+' corner grip and its "select text" switch (blue = this project, // YTDS-DUAL:).
+title Select text (default) or drag the text
+
+start
+:Viewer presses on a subtitle line;
+if (settings.dragText?\n(popup or ▾ menu "Drag subtitles", off by default)) then (off)
+  :Select mode (overlay.ytds-select):\nthe browser selects the text;
+  :mousedown and the stray click stopped,\nso YouTube does not pause;
+  :Lines being selected keep their text\nuntil the selection ends (upstream);
+else (on)
+  #E3F2FD:Drag mode (overlay.ytds-dragmode):\ntext not selectable, cursor "grab";
+  #E3F2FD:pointerdown on the line → onHandlePointerDown\n(pointer captured by the line);
+  :pointermove → posMode "custom", posXpct / posYpct\n(kept inside the player, applyPosition);
+  :pointerup → save once to chrome.storage.sync;
+  #E3F2FD:click on the line stopped: no pause;\ndouble-click → resetSubtitlePosition (preset place)\nand stopped: no full screen;
+endif
+stop
+
+note right
+  No corner grip, no grip icon,
+  no grip first-run hint (handleHintsLeft).
+  The popup's "try it" link is hidden.
+  Reset position stays in the popup
+  and the ▾ menu (reset-position.puml).
+end note
+
+legend right
+  blue: new in this project
+endlegend
+@enduml

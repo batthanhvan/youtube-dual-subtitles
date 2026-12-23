@@ -136,7 +136,7 @@ Use upstream's `DEFAULTS` object (`content.js:59`; a copy lives in `popup.js` an
 | F09 | Follows the player | Seeking, speed, SPA navigation, Shorts, embed, live, fullscreen, pre-roll ads | Upstream |
 | F10 | Translation cache | No re-translation for the same video, track and target | Upstream |
 | F11 | Fault tolerance | 429 or no network → switch source or retry with backoff; never break the YouTube page | Upstream |
-| F12 | Drag to position | Drag the subtitle box on the video; double-click to reset | Upstream |
+| F12 | Drag to position | Turn on "Drag subtitles", then drag the subtitle text; double-click it to reset. No corner grip (`docs/diagrams/drag-text.puml`) | Changed |
 | F13 | Keyboard shortcut | `chrome.commands` `toggle-subtitles`, bound at `chrome://extensions/shortcuts` | Upstream |
 | F14 | Choose the two languages | Two pickers in the popup with a swap button, EN + VI by default, swap instead of duplicates, applied at once (1.6) | Changed (`popup.*`, upstream's `targetLang` picker) |
 
@@ -157,12 +157,12 @@ Surveyed in `popup.html`, `options.html`, `content.js` (`MENU_ROWS`, `ensureTogg
 | Toggle button in `.ytp-right-controls`, with a ▾ arrow opening a menu | | B | Keep (its label already uses the new name) |
 | Menu: "Subtitles" | on/off | B | Keep |
 | Menu: "Read aloud" | text-to-speech | **A** | Remove from `MENU_ROWS` |
-| Menu: "Select text" | lets the user select subtitle text | B | Keep |
+| Menu: "Select text" | lets the user select subtitle text | — | Replaced by "Drag subtitles" (`dragText`, off by default): off = the text is selectable, on = dragging the text moves the subtitles (`docs/diagrams/drag-text.puml`) |
 | Menu: "Summary" | LLM video summary | **A** | Remove from `MENU_ROWS` |
 | Menu: "Download subtitles (.zip)" | — | new | Added: one `.zip` with `.srt`, `.txt` and `.html` for each line, progress over the player (`docs/diagrams/export-srt.puml`) |
-| Menu: "Reset position" | — | new | Added: puts the subtitles back after a drag, like double-clicking the grip or the popup's "Reset position" (`docs/diagrams/reset-position.puml`) |
+| Menu: "Reset position" | — | new | Added: puts the subtitles back after a drag, like double-clicking the text in drag mode or the popup's "Reset position" (`docs/diagrams/reset-position.puml`) |
 | Menu: "Settings" | opens the options page | B | Keep |
-| Two-line overlay, drag handle, double-click reset, first-run hints | | B | Keep (mapping 1.5) |
+| Two-line overlay, drag handle, double-click reset, first-run hints | | B / changed | Keep the overlay and the menu hint (mapping 1.5). The corner grip, its icon and its first-run hint are removed: the text is dragged instead |
 | Summary panel | | **A** | Unreachable once the menu row is gone |
 
 #### Popup (`popup.html`, `popup.js`)
@@ -177,7 +177,7 @@ Surveyed in `popup.html`, `options.html`, `content.js` (`MENU_ROWS`, `ensureTogg
 | Bring-your-own-key panel | | **A** | Hide |
 | "Summary" button | | **A** | Hide |
 | "Read aloud" card | | **A** | Hide |
-| Layout: line order, position, drag hint, reset, line spacing, select text | | B | Keep |
+| Layout: line order, position, drag hint, reset, line spacing, select text | | B / changed | Keep; "select text" becomes "Drag subtitles on the video", the hint's "try it" link is hidden |
 | Line style: tabs "Translation" / "Original"; show, font, **font size**, text/background/outline colour, opacity | Font size: `lineSize` slider 12–48 px (`popup.html:323`), one value per line: `origSize` (default 22, EN line) and `transSize` (default 24, VI line), applied at `content.js:1162`/`:1169` | **A** (labels) / B | Relabel the tabs "Line 1" / "Line 2" (`tabOrig`, `tabTrans`). Changed after step 6: font size is a percentage of YouTube's caption size (50–300 %, default 100 % = YouTube's 100 %), scaled with the player (`caption-size.js`); default font "YouTube" (YouTube's caption font stack), background opacity 0.75 like YouTube (`docs/diagrams/caption-size.puml`) |
 | Export SRT | built for one source + one translation, offers BYO | **A** | Rebuilt for the two lines (`exportDualFiles` in `content.js`, `subtitle-files.js`, `docs/diagrams/export-srt.puml`): one `.zip`, each line in its own `.srt`, `.txt` and `.html` with its own timing; a Google line first asks YouTube's whole-track translation again when the 429 gate is open (`produceDualTlang` in `inject.js`, `docs/diagrams/export-line-source.puml`); the choice of lines and the own-key row stay hidden |
 | Footer: Feedback, Site, GitHub, Rate | point to upstream's site, repo and store listing | **A** | Hide, or point to this project once it has them |
@@ -376,6 +376,7 @@ Do not request new permissions without asking the maintainer.
   | `docs/diagrams/line-languages.puml` | how the popup's two pickers set the pair and the video picks it up | step 4 |
 | `docs/diagrams/pack.puml` | how `npm run pack` builds the zip | step 6 |
 | `docs/diagrams/reset-position.puml` | the three ways to put the subtitles back after a drag | step 6 |
+| `docs/diagrams/drag-text.puml` | select the text (default) or drag it to move the subtitles | step 6 |
 | `docs/diagrams/export-srt.puml` | how the two lines become one .zip (SRT, TXT, HTML per line) | step 6 |
 | `docs/diagrams/export-line-source.puml` | where line 2's text comes from at download: YouTube's translation, asked again when the 429 gate is open, or Google | step 6 |
 | `docs/diagrams/export-partial-google.puml` | download of a line played from Google: all done, partly done, or YouTube's translation when the 429 gate is open | step 6 |

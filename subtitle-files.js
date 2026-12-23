@@ -61,9 +61,43 @@
       .map((r) => ({ start: r.start, end: r.end, one: r.one, two: r.two.join(" ") }));
   }
 
+  // Page look: a time chip, line 1, line 2 muted under a side bar. The views
+  // are radio buttons read by CSS :has(), so the page needs no script; a
+  // browser without :has() shows the default view.
+  const PAGE_CSS = [
+    ":root{--bg:#fff;--fg:#0f0f0f;--mut:#58616b;--line:#e3e3e3;--chip:#f0f0f0;--hover:#f6f7f8;--bar:#cfd6de}",
+    "@media (prefers-color-scheme:dark){:root{--bg:#0f0f0f;--fg:#f1f1f1;--mut:#a7afb8;--line:#333;--chip:#272727;--hover:#1b1b1b;--bar:#424a53;color-scheme:dark}}",
+    "body{margin:0;background:var(--bg);color:var(--fg);font:17px/1.55 system-ui,-apple-system,\"Segoe UI\",Roboto,\"Noto Sans\",sans-serif}",
+    "main{max-width:54em;margin:0 auto;padding:0 1.25em 4em}",
+    "h1{font-size:1.45em;line-height:1.3;margin:1.4em 0 .25em}",
+    ".meta{color:var(--mut);font-size:.9em;margin:0}.meta a{color:inherit}",
+    "nav{position:sticky;top:0;z-index:1;background:var(--bg);padding:.8em 0;margin-bottom:.4em;border-bottom:1px solid var(--line)}",
+    ".seg{display:inline-flex;flex-wrap:wrap;gap:2px;padding:3px;border:1px solid var(--line);border-radius:999px}",
+    ".seg label{position:relative;padding:.2em .85em;border-radius:999px;cursor:pointer;font-size:.85em;color:var(--mut);white-space:nowrap}",
+    ".seg input{position:absolute;opacity:0;pointer-events:none}",
+    ".seg label:has(input:checked){background:var(--fg);color:var(--bg)}",
+    ".seg label:has(input:focus-visible){outline:2px solid #3ea6ff}",
+    ".c{display:grid;grid-template-columns:4.4em 1fr;column-gap:1em;padding:.65em .6em;border-radius:10px}",
+    ".c:hover{background:var(--hover)}.c p{margin:0}",
+    ".t{grid-row:span 2;align-self:start;margin-top:.2em;padding:.3em 0;border-radius:6px;background:var(--chip);color:var(--fg);" +
+      "text-align:center;text-decoration:none;font:500 .78em/1.2 ui-monospace,Consolas,monospace}",
+    ".t:hover{background:#f00;color:#fff}",
+    ".l1,.l2{grid-column:2}",
+    ".l2{margin-top:.2em!important;padding-left:.7em;border-left:3px solid var(--bar);color:var(--mut)}",
+    "@media (min-width:44em){body:has(#v2:checked) main{max-width:72em}" +
+      "body:has(#v2:checked) .c{grid-template-columns:4.4em 1fr 1fr}" +
+      "body:has(#v2:checked) .t{grid-row:auto}" +
+      "body:has(#v2:checked) .l2{grid-column:3;margin-top:0!important;padding-left:1em;border-left:1px solid var(--line)}}",
+    "body:has(#v3:checked) .l2{filter:blur(.35em);transition:filter .15s}",
+    "body:has(#v3:checked) .c:hover .l2,body:has(#v3:checked) .c:focus-within .l2{filter:none}",
+    "body:has(#v4:checked) .l2{display:none}",
+    "@media print{nav{display:none}.l2{filter:none!important;display:block!important}.c{break-inside:avoid}}"
+  ].join("\n");
+
   /**
    * One page with both lines: each row is its time, linked to that second of
-   * the video, then line 1, then line 2.
+   * the video, then line 1, then line 2. Views: stacked, side by side, line 2
+   * blurred until pointed at, line 1 only.
    * @param {Entry[]} one line 1
    * @param {Entry[]} two line 2
    * @param {{ title: string, langs: [string, string], videoId: string }} meta
@@ -72,23 +106,30 @@
     const vid = encodeURIComponent(meta.videoId || "");
     const watch = "https://www.youtube.com/watch?v=" + vid;
     const [l1, l2] = (meta.langs || ["", ""]).map((l) => esc(l || ""));
+    const [n1, n2] = (meta.langs || ["", ""]).map((l, i) => esc((l || String(i + 1)).toUpperCase()));
     const rows = pairLines(one, two).map((r) =>
-      "<div class=\"c\"><a href=\"" + watch + "&amp;t=" + Math.floor(r.start / 1000) + "s\">" +
-      clock(r.start) + " → " + clock(r.end) + "</a>" +
-      (r.one ? "<p lang=\"" + l1 + "\">" + esc(r.one) + "</p>" : "") +
-      (r.two ? "<p class=\"l2\" lang=\"" + l2 + "\">" + esc(r.two) + "</p>" : "") + "</div>");
+      "<div class=\"c\"><a class=\"t\" href=\"" + watch + "&amp;t=" + Math.floor(r.start / 1000) + "s\" title=\"" +
+      clock(r.start) + " → " + clock(r.end) + "\">" + clock(r.start) + "</a>" +
+      (r.one ? "<p class=\"l1\" lang=\"" + l1 + "\">" + esc(r.one) + "</p>" : "") +
+      (r.two ? "<p class=\"l2\" lang=\"" + l2 + "\" tabindex=\"0\">" + esc(r.two) + "</p>" : "") + "</div>");
+    const view = (id, label, hint, on) => "<label title=\"" + hint + "\"><input type=\"radio\" name=\"v\" id=\"" + id + "\"" +
+      (on ? " checked" : "") + ">" + label + "</label>";
     return [
       "<!DOCTYPE html>",
       "<html lang=\"" + l1 + "\">",
-      "<head><meta charset=\"utf-8\"><title>" + esc(meta.title) + "</title>",
-      "<style>body{font:16px/1.5 sans-serif;max-width:46em;margin:2em auto;padding:0 1em}" +
-        ".c{margin:0 0 1em}.c p{margin:0}.l2{color:#555}" +
-        "a{color:#065fd4;text-decoration:none;font-size:.85em;font-variant-numeric:tabular-nums}</style>",
-      "</head><body>",
+      "<head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">",
+      "<title>" + esc(meta.title) + "</title>",
+      "<style>\n" + PAGE_CSS + "\n</style>",
+      "</head><body><main>",
       "<h1>" + esc(meta.title) + "</h1>",
-      vid ? "<p><a href=\"" + watch + "\">" + watch + "</a></p>" : "",
+      "<p class=\"meta\">" + n1 + " · " + n2 + (vid ? " · <a href=\"" + watch + "\">youtube.com/watch?v=" + vid + "</a>" : "") + "</p>",
+      "<nav><span class=\"seg\">" +
+        view("v1", n1 + " / " + n2, "Stacked", true) +
+        view("v2", n1 + " | " + n2, "Side by side", false) +
+        view("v3", n1 + " / ···", "Line 2 hidden until pointed at", false) +
+        view("v4", n1, "Line 1 only", false) + "</span></nav>",
       ...rows,
-      "</body></html>",
+      "</main></body></html>",
       ""
     ].join("\n");
   }

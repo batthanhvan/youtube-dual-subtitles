@@ -54,7 +54,7 @@ loop <color:blue>line 1, then line 2 (each on its own timing)</color>
   X -> B : buildSrt → "<title> [<id>].en.srt"
   X -> SF : txtText → ".en.txt" (no timing)
 end
-X -> SF : <color:blue>bilingualHtml → ".en+vi.html": each row = time, line 1, line 2</color>\n<color:blue>(pairLines: line 2 joins the line-1 entry it overlaps most;</color>\n<color:blue>the time links to youtube.com/watch?v=<id>&t=<seconds>s)</color>
+X -> SF : <color:blue>bilingualHtml → ".en+vi.html": each row = time, line 1, line 2</color>\n<color:blue>(pairLines: line 2 joins the line-1 entry it overlaps most;</color>\n<color:blue>the time links to youtube.com/watch?v=<id>&t=<seconds>s)</color>\n<color:blue>views by CSS only: stacked, side by side,</color>\n<color:blue>line 2 blurred until pointed at, line 1 only</color>
 X -> SF : zipStore (stored, UTF-8 names)
 X -> U : file download "<title> [<id>].en+vi.zip"
 X --> PP : ok, count, untranslated

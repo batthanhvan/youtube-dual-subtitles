@@ -30,8 +30,9 @@ test("bilingualHtml: time links to that second, both lines with their lang, esca
     { title: "T <1>", langs: ["en", "vi"], videoId: "abc_123" });
   assert.match(html, /<html lang="en">/);
   assert.match(html, /<title>T &lt;1&gt;<\/title>/);
-  assert.match(html, /href="https:\/\/www\.youtube\.com\/watch\?v=abc_123&amp;t=75s">1:15 → 1:17<\/a>/);
-  assert.match(html, /<p lang="en">a &lt; b<\/p><p class="l2" lang="vi">a &amp; &quot;c&quot;<\/p>/);
+  assert.match(html, /href="https:\/\/www\.youtube\.com\/watch\?v=abc_123&amp;t=75s" title="1:15 → 1:17">1:15<\/a>/);
+  assert.match(html, /<p class="l1" lang="en">a &lt; b<\/p><p class="l2" lang="vi" tabindex="0">a &amp; &quot;c&quot;<\/p>/);
+  assert.match(html, /id="v1" checked>EN \/ VI<\/label>/);     // views named by the two languages
   assert.equal((html.match(/class="c"/g) || []).length, 1);   // the empty line-1 entry has no row
 });
 

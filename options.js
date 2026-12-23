@@ -1125,8 +1125,16 @@ function loadOptionsFrame() {
   f.addEventListener("load", () => {
     try {
       const doc = f.contentDocument;
-      const fit = () => { f.style.height = doc.documentElement.scrollHeight + "px"; };
-      new ResizeObserver(fit).observe(doc.body);
+      // The body's own height (not scrollHeight, which never drops below the
+      // frame), applied a frame later and only on change: resizing inside the
+      // observer's callback made Chrome report "ResizeObserver loop completed
+      // with undelivered notifications".
+      let last = 0;
+      const fit = () => {
+        const h = Math.ceil(doc.body.getBoundingClientRect().height);
+        if (h && h !== last) { last = h; f.style.height = h + "px"; }
+      };
+      new ResizeObserver(() => requestAnimationFrame(fit)).observe(doc.body);
       fit();
     } catch (_e) { /* ignore */ }
   });

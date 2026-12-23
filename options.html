@@ -400,13 +400,22 @@
       </div>
       <div class="ofont-look">
         <!-- YTDS-DUAL: each line's font (origFont / transFont), as in the popup;
-             replaces the "Check for" language picker, kept hidden. -->
+             replaces the "Check for" language picker, kept hidden. "Preview
+             here" picks the line a font from the lists is tried on. -->
         <div class="ofont-pick">
-          <label for="fontPickOrig" data-i18n="line1Lang">Line 1</label>
+          <div class="ofont-pick-hd">
+            <label for="fontPickOrig" data-i18n="line1Lang">Line 1</label>
+            <button type="button" class="ofont-on" id="fontOnOrig" aria-pressed="false"
+                    data-i18n="fontsPreviewHere">Preview here</button>
+          </div>
           <select id="fontPickOrig"></select>
         </div>
         <div class="ofont-pick">
-          <label for="fontPickTrans" data-i18n="line2Lang">Line 2</label>
+          <div class="ofont-pick-hd">
+            <label for="fontPickTrans" data-i18n="line2Lang">Line 2</label>
+            <button type="button" class="ofont-on" id="fontOnTrans" aria-pressed="false"
+                    data-i18n="fontsPreviewHere">Preview here</button>
+          </div>
           <select id="fontPickTrans"></select>
         </div>
         <label class="ohint" for="fontLang" data-ytds-hidden data-i18n="fontsLangLabel">按语言看</label>

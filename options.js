@@ -1238,9 +1238,9 @@ function recentLang() {
   const target = fontTargetLang();
   return fontLangsSeen.find((c) => c !== target && LANGS && LANGS.get(c)) || "";
 }
-// YTDS-DUAL: the pane looks at the line whose font picker was used last
-// (line 2 at first): its language is what "Only fonts…" and the notes check,
-// and a font being tried shows on that line. The white line is line 1.
+// YTDS-DUAL: the line being looked at, chosen with its "Preview here" button
+// (line 2 at first): a font tried from the lists shows on it, and its
+// language is what "Only fonts…" and the notes check. The white line is line 1.
 let fontCheckLine = "trans";
 function checkLang() {
   return String((fontCheckLine === "orig" ? state.primaryLanguage : state.secondaryLanguage) || recentLang() || "en");
@@ -1603,14 +1603,20 @@ function onFontPick(line) {
   if (!sel) return;
   state[key] = sel.value;
   try { chrome.storage.sync.set({ [key]: sel.value }); } catch (_e) { /* ignore */ }
-  lookAtLine(line);
   paintMirrorFonts();
 }
 function lookAtLine(line) {
+  paintFontOnButtons(line);
   if (fontCheckLine === line) return;
   fontCheckLine = line;
   paintFontOnlyLabel();
   fontsTargetChanged();
+}
+function paintFontOnButtons(line) {
+  for (const [id, l] of [["fontOnOrig", "orig"], ["fontOnTrans", "trans"]]) {
+    const b = $(id);
+    if (b) b.setAttribute("aria-pressed", String((line || fontCheckLine) === l));
+  }
 }
 
 // The language dropdown: the translation language first, then the original
@@ -3493,8 +3499,9 @@ function wire() {
   for (const line of ["orig", "trans"]) {
     const sel = $(line === "orig" ? "fontPickOrig" : "fontPickTrans");
     sel.addEventListener("change", () => onFontPick(line));
-    sel.addEventListener("focus", () => lookAtLine(line));
+    $(line === "orig" ? "fontOnOrig" : "fontOnTrans").addEventListener("click", () => lookAtLine(line));
   }
+  paintFontOnButtons();
   $("fontReset").addEventListener("click", () => {
     fontKept = null;
     persistFonts();

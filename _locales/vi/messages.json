@@ -1379,5 +1379,9 @@
   "menuLarger": {
     "message": "Phụ đề lớn hơn",
     "description": "Player menu: size + button (screen readers)."
+  },
+  "fontsPreviewHere": {
+    "message": "Xem trước ở đây",
+    "description": "Subtitle fonts: makes this line the one a font from the lists is tried on."
   }
 }

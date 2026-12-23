@@ -12,7 +12,7 @@ O -> O : <color:blue>readLinePair(): targetLang = line 2's language</color>\n<co
 O -> O : sampleFor(white = <color:blue>line 1's language</color>)\nsampleFor(yellow = line 2's language)
 O -> O : <color:blue>paintFontPickers(): Line 1 / Line 2 font selects</color>\n<color:blue>(YouTube, System default, kept fonts; "can't draw" per line's language)</color>\n<color:blue>replace the hidden "Check for" picker</color>
 O -> O : paintMirrorFonts(): each line's font;\n<color:blue>a tried font only on the line looked at</color>
-O -> O : <color:blue>the line looked at = the picker used last (line 2 at first):</color>\n<color:blue>"Only fonts that can draw <its language>" and the notes check it</color>
+O -> O : <color:blue>the line looked at = its "Preview here" button (line 2 at first):</color>\n<color:blue>"Only fonts that can draw <its language>" and the notes check it</color>
 O -> O : <color:blue>paintMirrorLook(): order, gap, colour, background,</color>\n<color:blue>outline, bold, size (16 px × % at a 640×360 player), shown or not</color>
 O -> S : <color:blue>a line font picked here → origFont / transFont</color>
 P -> S : a change to languages or look

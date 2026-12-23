@@ -1235,6 +1235,8 @@
     const [ko, kt] = sizeKeys();
     origEl.style.fontSize = CS.captionPx(r.width, r.height, CS.sizePct(settings[ko], ko), shorts) + "px";
     transEl.style.fontSize = CS.captionPx(r.width, r.height, CS.sizePct(settings[kt], kt), shorts) + "px";
+    fitRowWidth(origEl);            // the rows change with the size
+    fitRowWidth(transEl);
   }
 
   // YTDS-DUAL: Shorts keep their own size (origSizeShorts / transSizeShorts).
@@ -1247,6 +1249,17 @@
   function fitRowWidth(el) {
     if (!CS || !el) return;
     el.style.maxWidth = "min(100%, " + CS.rowWidthEm(el.textContent) + "em)";
+    // Wrapped text keeps its box at the max width (CSS), leaving empty
+    // background beside short balanced rows: fit the box to the widest row.
+    el.style.width = "";
+    if (!el.textContent || !el.offsetParent) return;
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    const rows = range.getClientRects();
+    if (rows.length < 2) return;
+    let w = 0;
+    for (const r of rows) w = Math.max(w, r.width);
+    if (w > 0) el.style.width = Math.ceil(w) + 1 + "px";
   }
 
   function styleOverlay() {

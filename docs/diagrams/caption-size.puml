@@ -40,7 +40,7 @@ note right of CS
   <color:green>longer text: half its length + 6 a row,</color>
   <color:green>so it stays on two rows</color>
 end note
-SO -> SO : <color:green>line max-width = min(100%, that em)</color>\n<color:green>overlay max-width 92 % (was min(92 %, 1100 px))</color>
+SO -> SO : <color:green>line max-width = min(100%, that em);</color>\n<color:green>two rows or more: width = widest row (Range.getClientRects),</color>\n<color:green>else the box keeps the max width beside short balanced rows</color>\n<color:green>(also after each size change)</color>\n<color:green>overlay max-width 92 % (was min(92 %, 1100 px))</color>
 RO -> A : player resized\n(theater mode, fullscreen, window)
 note over SO
   font default "youtube" (fonts.js):

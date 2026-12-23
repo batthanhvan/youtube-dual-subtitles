@@ -9,13 +9,13 @@ The extension has no server of its own. The developer receives no data from it.
 | What | Sent to | When |
 |---|---|---|
 | Requests for the captions of the video you are watching, and for YouTube's translation of them | **YouTube** (`www.youtube.com/api/timedtext`). The requests are made from the YouTube page, like the player's own | While a video with captions plays and the extension is on |
-| Sentences of those captions, with the language to translate into and, when known, the captions' language | **Google Translate** (`translate.googleapis.com`), under Google's policy: https://policies.google.com/privacy | Only when YouTube cannot translate a line itself (for example it answers "too many requests"). Then, if you press **Download SRT**, all sentences of that line not yet translated are sent, about 20 per request |
+| Sentences of those captions, with the language to translate into and, when known, the captions' language | **Google Translate** (`translate.googleapis.com`), under Google's policy: https://policies.google.com/privacy | Only when YouTube cannot translate a line itself (for example it answers "too many requests"). Then, if you press **Download subtitles**, all sentences of that line not yet translated are sent, about 20 per request |
 
 Nothing else leaves your browser.
 
 ## How the data is used
 
-Caption text is used only to show the two subtitle lines and to make an SRT file when you press **Download SRT**. It is not saved, except in an SRT file you download.
+Caption text is used only to show the two subtitle lines and to make the subtitle files when you press **Download subtitles**. It is not saved, except in the files you download.
 
 ## Data stored in your browser
 

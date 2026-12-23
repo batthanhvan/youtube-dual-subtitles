@@ -160,38 +160,6 @@
       text: String((L.trans && L.trans.get(i)) || "").trim() }));
   }
 
-  /**
-   * Pairs line 1 and line 2 for one SRT file. The line with fewer entries
-   * sets the timing; each entry of the other joins the entry its middle falls
-   * in (or the nearest one), so no text is lost or written twice.
-   * @param {{start:number,end:number,text:string}[]} one line 1
-   * @param {{start:number,end:number,text:string}[]} two line 2
-   * @returns {{start:number,end:number,text:string,trans:string}[]} text = line 1, trans = line 2
-   */
-  function pairForSrt(one, two) {
-    const oneIsBase = two.length === 0 || (one.length > 0 && one.length <= two.length);
-    const base = oneIsBase ? one : two;
-    const rest = oneIsBase ? two : one;
-    const joined = base.map(() => []);
-    for (const e of rest) {
-      if (!e.text) continue;
-      const mid = (e.start + e.end) / 2;
-      let best = -1, bestGap = Infinity;
-      for (let i = 0; i < base.length; i++) {
-        const b = base[i];
-        const gap = mid < b.start ? b.start - mid : mid >= b.end ? mid - b.end : 0;
-        if (gap < bestGap) { bestGap = gap; best = i; }
-        if (gap === 0) break;
-      }
-      if (best >= 0) joined[best].push(e.text);
-    }
-    return base.map((b, i) => {
-      const other = joined[i].join(" ");
-      return { start: b.start, end: b.end,
-        text: oneIsBase ? b.text : other, trans: oneIsBase ? other : b.text };
-    });
-  }
-
   const BATCH_MAX = 20;          // sentences per Google request when exporting
   const BATCH_MAX_CHARS = 1500;  // keeps the GET address short
 
@@ -232,7 +200,7 @@
   }
 
   const api = { prepareLine, activeIndex, withEnds, gtxSourceCode,
-    pendingText, lookaheadGroups, retryReady, lineEntries, pairForSrt,
+    pendingText, lookaheadGroups, retryReady, lineEntries,
     exportBatches, oneLine, splitBatch };
   root.YTDS_dualLines = api;
   if (typeof module === "object" && module.exports) module.exports = api;

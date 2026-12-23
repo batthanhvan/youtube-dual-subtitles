@@ -1745,7 +1745,7 @@
     { key: "selectText", label: () => ct("menuSelectText", "选中复制") },
     // YTDS-DUAL: hidden (AI): the "Summary" row.
     // YTDS-DUAL: download both lines as one SRT file.
-    { key: "exportSrt", label: () => ct("exportSrt", "下载 SRT"), action: true, noGo: true,
+    { key: "exportSrt", label: () => ct("exportSrt", "下载字幕 (.zip)"), action: true, noGo: true,
       run: () => { exportDualFromMenu(); } },
     // YTDS-DUAL: put the subtitles back where they were before any drag.
     { key: "resetPos", label: () => ct("resetPos", "重置位置"), action: true, noGo: true,
@@ -4980,7 +4980,7 @@
       return;                                               // sync reply
     }
     if (msg.type !== "exportSrt") return;                   // not ours — ignore
-    (DUAL_LINES ? exportDualSrt(msg.variant) : handleExport(msg.variant, msg.byo))   // YTDS-DUAL
+    (DUAL_LINES ? exportDualFiles() : handleExport(msg.variant, msg.byo))   // YTDS-DUAL
       .then(sendResponse)
       .catch(() => sendResponse({ ok: false, reason: "nocues" }));
     return true;                                            // async reply
@@ -5101,11 +5101,11 @@
     return (document.title || "").replace(/\s*-\s*YouTube\s*$/i, "").trim();
   }
 
-  function srtFilename(variant, dualTag) {   // YTDS-DUAL: + dualTag
+  function srtFilename(variant) {
     const vid = cueVideoId || currentVideoId || "";
     let title = videoTitle() || vid || "youtube";
     title = title.replace(/[\\/:*?"<>|\n\r\t]+/g, "_").replace(/\s+/g, " ").trim().slice(0, 80);
-    const tag = dualTag ? dualTag : variant === "orig" ? "orig"   // YTDS-DUAL
+    const tag = variant === "orig" ? "orig"
               : variant === "trans" ? settings.targetLang
               : settings.targetLang + "+orig";
     return title + (vid ? " [" + vid + "]" : "") + "." + tag + ".srt";
@@ -5538,14 +5538,15 @@
     return failed;
   }
 
-  async function exportDualSrt(variant) {
-    const v = (variant === "orig" || variant === "trans") ? variant : "bi";
+  // Download: a .zip with an .srt, a .txt and an .html for each line.
+  // Google-translated sentences not asked yet are translated first.
+  const SF = self.YTDS_subtitleFiles;
+  async function exportDualFiles() {
     if (!dual || dual.vid !== currentVideoId) return { ok: false, reason: "nocues" };
-    const which = v === "bi" ? DUAL_WHICH : [v === "orig" ? "primary" : "secondary"];
     const epoch = dualEpoch;
     const jobs = [];               // [line, sentence indexes of one pack]
     let total = 0;
-    for (const w of which) {
+    for (const w of DUAL_WHICH) {
       const L = dual.lines[w];
       if (!L || L.mode !== "gtx") continue;
       const todo = [];
@@ -5569,21 +5570,54 @@
           [String(run.done), String(run.total)], "Translating… " + run.done + "/" + run.total);
       }
       if (run.cancel) return (result = { ok: false, reason: "cancelled" });
-      const one = DL.lineEntries(dual.lines.primary);
-      const two = DL.lineEntries(dual.lines.secondary);
-      const cues = v === "bi" ? DL.pairForSrt(one, two)
-        : v === "orig" ? one.map((e) => ({ start: e.start, end: e.end, text: e.text }))
-        : two.map((e) => ({ start: e.start, end: e.end, trans: e.text }));
-      const built = buildSrt(cues, v);
-      if (!built.count) return (result = { ok: false, reason: "nocues" });
-      const tag = v === "bi" ? dual.targets.primary + "+" + dual.targets.secondary
-        : dual.targets[which[0]];
-      result = triggerDownload(built.text, srtFilename(v, tag))
-        ? { ok: true, count: built.count, variant: v, untranslated }
+      const base = exportBaseName();
+      const title = videoTitle() || cueVideoId || currentVideoId || "YouTube";
+      const files = [];
+      let count = 0;
+      for (const w of DUAL_WHICH) {
+        const lang = dual.targets[w];
+        const entries = DL.lineEntries(dual.lines[w]);
+        const srt = buildSrt(entries.map((e) => ({ start: e.start, end: e.end, text: e.text })), "orig");
+        if (!srt.count) continue;
+        count = Math.max(count, srt.count);
+        // BOM so editors read the text files as UTF-8 (CJK); the page says so itself.
+        files.push({ name: base + "." + lang + ".srt", text: "\ufeff" + srt.text },
+          { name: base + "." + lang + ".txt", text: "\ufeff" + SF.txtText(entries) },
+          { name: base + "." + lang + ".html",
+            text: SF.htmlText(entries, { title, lang, videoId: cueVideoId || currentVideoId || "" }) });
+      }
+      if (!files.length) return (result = { ok: false, reason: "nocues" });
+      const zip = new Blob([SF.zipStore(files)], { type: "application/zip" });
+      result = downloadBlob(zip, base + "." + dual.targets.primary + "+" + dual.targets.secondary + ".zip")
+        ? { ok: true, count, untranslated }
         : { ok: false, reason: "nocues" };
       return result;
     } finally {
       if (exportRun === run) { exportRun = null; exportLast = result || null; }
+    }
+  }
+
+  // "Title [videoId]", safe as a file name.
+  function exportBaseName() {
+    const vid = cueVideoId || currentVideoId || "";
+    const title = (videoTitle() || vid || "youtube")
+      .replace(/[\\/:*?"<>|\n\r\t]+/g, "_").replace(/\s+/g, " ").trim().slice(0, 80);
+    return title + (vid ? " [" + vid + "]" : "");
+  }
+
+  function downloadBlob(blob, filename) {
+    try {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      a.style.display = "none";
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(() => { try { URL.revokeObjectURL(url); a.remove(); } catch (_e) { /* ignore */ } }, 2000);
+      return true;
+    } catch (_e) {
+      return false;
     }
   }
 
@@ -5593,7 +5627,7 @@
     if (exportRun) return;                        // one download at a time
     menuNotice = playerNotice(ct("exportWorking", "正在生成…"), 0);
     let r;
-    try { r = await exportDualSrt("bi"); } finally { dropNotice(menuNotice); menuNotice = null; }
+    try { r = await exportDualFiles(); } finally { dropNotice(menuNotice); menuNotice = null; }
     if (r.ok) {
       let msg = ct("exportDone", "已下载字幕") + " (" + r.count + ")";
       if (r.untranslated) msg += " · " + tsub("exportUntranslated", [String(r.untranslated)],

@@ -42,6 +42,7 @@
         "dual-lines.js",
         "line-languages.js",
         "caption-size.js",
+        "subtitle-files.js",
         "content.js"
       ],
       "css": [

@@ -1,28 +1,30 @@
 @startuml export-srt
-' SRT of the two lines (content.js exportDualSrt, dual-lines.js). New in blue
-' (// YTDS-DUAL:); buildSrt, srtFilename and triggerDownload are upstream's.
-title Download the two lines as SRT
+' Download of the two lines as a .zip (content.js exportDualFiles,
+' dual-lines.js, subtitle-files.js). New in blue (// YTDS-DUAL:); buildSrt
+' is upstream's.
+title Download the two lines: one .zip, SRT + TXT + HTML per line
 
 actor Viewer as U
 participant "popup.js\nExport card" as PP
 participant "▾ menu" as M #E3F2FD
 box "content.js (YouTube tab)" #F5F5F5
-  participant "exportDualSrt()" as X #E3F2FD
+  participant "exportDualFiles()" as X #E3F2FD
   participant "dual-lines.js" as DL #E3F2FD
-  participant "buildSrt / triggerDownload\n(upstream)" as B
+  participant "buildSrt\n(upstream)" as B
+  participant "subtitle-files.js" as SF #E3F2FD
 end box
 participant "background.js\n(gtx)" as BG
 
 alt popup
-  U -> PP : choose Both lines / Line 1 / Line 2,\nDownload SRT
-  PP -> X : exportSrt {variant}
+  U -> PP : Download subtitles (.zip)
+  PP -> X : exportSrt
   loop every 700 ms while it runs
     PP -> X : exportStatus
     X --> PP : done / total
   end
-else <color:blue>▾ menu (both lines)</color>
-  U -> M : Download SRT
-  M -> X : variant = "bi"
+else <color:blue>▾ menu</color>
+  U -> M : Download subtitles (.zip)
+  M -> X : exportDualFiles()
 end
 
 group <color:blue>Google-translated line: sentences not yet translated</color>
@@ -41,19 +43,18 @@ group <color:blue>Google-translated line: sentences not yet translated</color>
   end
 end
 
-X -> DL : lineEntries(line 1), lineEntries(line 2)
-note right of DL
-  as is / YouTube translation: one entry per cue
-  Google: one entry per sentence
-end note
-X -> DL : pairForSrt (both lines only)
-note right of DL
-  the line with fewer entries sets the timing;
-  each entry of the other joins the entry its
-  middle falls in (or the nearest)
-end note
-X -> B : buildSrt (line order from the "order" setting),\nfile "<title> [<id>].en+vi.srt"
-B -> U : file download
+loop <color:blue>line 1, then line 2 (each on its own timing)</color>
+  X -> DL : lineEntries(line)
+  note right of DL
+    as is / YouTube translation: one entry per cue
+    Google: one entry per sentence (empty if not translated)
+  end note
+  X -> B : buildSrt → "<title> [<id>].en.srt"
+  X -> SF : txtText → ".en.txt" (no timing)
+  X -> SF : htmlText → ".en.html"\n(each time links to that second of the video)
+end
+X -> SF : zipStore (stored, UTF-8 names)
+X -> U : file download "<title> [<id>].en+vi.zip"
 X --> PP : ok, count, untranslated
 M -> U : notice over the player (count, sentences left empty)
 @enduml

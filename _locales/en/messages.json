@@ -264,7 +264,7 @@
     "message": "Line 2"
   },
   "exportSrt": {
-    "message": "Download SRT"
+    "message": "Download subtitles (.zip)"
   },
   "exportWorking": {
     "message": "Generating…"

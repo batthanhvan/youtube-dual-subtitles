@@ -67,8 +67,8 @@
   const PAGE_CSS = [
     ":root{--bg:#fff;--fg:#0f0f0f;--mut:#58616b;--line:#e3e3e3;--chip:#f0f0f0;--hover:#f6f7f8;--bar:#cfd6de}",
     "@media (prefers-color-scheme:dark){:root{--bg:#0f0f0f;--fg:#f1f1f1;--mut:#a7afb8;--line:#333;--chip:#272727;--hover:#1b1b1b;--bar:#424a53;color-scheme:dark}}",
-    "body{margin:0;background:var(--bg);color:var(--fg);font:17px/1.55 system-ui,-apple-system,\"Segoe UI\",Roboto,\"Noto Sans\",sans-serif}",
-    "main{max-width:54em;margin:0 auto;padding:0 1.25em 4em}",
+    "html{scrollbar-gutter:stable}body{margin:0;background:var(--bg);color:var(--fg);font:17px/1.55 system-ui,-apple-system,\"Segoe UI\",Roboto,\"Noto Sans\",sans-serif}",
+    "main{max-width:58em;margin:0 auto;padding:0 1.25em 4em}",
     "h1{font-size:1.45em;line-height:1.3;margin:1.4em 0 .25em}",
     ".meta{color:var(--mut);font-size:.9em;margin:0}.meta a{color:inherit}",
     "nav{position:sticky;top:0;z-index:1;background:var(--bg);padding:.8em 0;margin-bottom:.4em;border-bottom:1px solid var(--line)}",
@@ -84,13 +84,18 @@
     ".t:hover{background:#f00;color:#fff}",
     ".l1,.l2{grid-column:2}",
     ".l2{margin-top:.2em!important;padding-left:.7em;border-left:3px solid var(--bar);color:var(--mut)}",
-    "@media (min-width:44em){body:has(#v2:checked) main{max-width:72em}" +
+    "@media (min-width:44em){" +
       "body:has(#v2:checked) .c{grid-template-columns:4.4em 1fr 1fr}" +
       "body:has(#v2:checked) .t{grid-row:auto}" +
       "body:has(#v2:checked) .l2{grid-column:3;margin-top:0!important;padding-left:1em;border-left:1px solid var(--line)}}",
     "body:has(#v3:checked) .l2{filter:blur(.35em);transition:filter .15s}",
     "body:has(#v3:checked) .c:hover .l2,body:has(#v3:checked) .c:focus-within .l2{filter:none}",
     "body:has(#v4:checked) .l2{display:none}",
+    // Narrow screens: the time goes above the text, and side by side is not offered.
+    "@media (max-width:43.99em){.seg label:has(#v2){display:none}}",
+    "@media (max-width:34em){body{font-size:16px}main{padding:0 .9em 3em}" +
+      ".c{grid-template-columns:1fr;padding:.6em .4em}.t{grid-row:auto;justify-self:start;padding:.25em .6em;margin:0 0 .3em}" +
+      ".l1,.l2{grid-column:1}}",
     "@media print{nav{display:none}.l2{filter:none!important;display:block!important}.c{break-inside:avoid}}"
   ].join("\n");
 

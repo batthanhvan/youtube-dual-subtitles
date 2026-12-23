@@ -695,7 +695,7 @@
     "message": "Hình minh họa trình phát: mũi tên nhỏ cạnh nút phụ đề ở góc dưới bên phải mở ra một menu nhỏ"
   },
   "menuHintBubble": {
-    "message": "Kéo phụ đề, đặt lại vị trí, cài đặt — tất cả nằm sau mũi tên nhỏ này"
+    "message": "Kéo phụ đề, đặt lại kiểu, cài đặt — tất cả nằm sau mũi tên nhỏ này"
   },
   "langManage": {
     "message": "Quản lý ngôn ngữ…"
@@ -1350,5 +1350,9 @@
   "dragTextLabel": {
     "message": "Kéo phụ đề trên video (khi bật thì không chọn được chữ)",
     "description": "Popup: the switch that turns dragging the subtitle text on."
+  },
+  "resetStyle": {
+    "message": "Đặt lại kiểu",
+    "description": "Player menu and popup: puts position, font, size and colours of both lines back to the defaults."
   }
 }

@@ -795,7 +795,7 @@
     "message": "Player illustration: a small arrow next to the subtitle button, bottom right, opens a small menu"
   },
   "menuHintBubble": {
-    "message": "Drag subtitles, reset position, settings — all behind this little arrow"
+    "message": "Drag subtitles, reset style, settings — all behind this little arrow"
   },
   "troubleTitle": {
     "message": "Something not working"
@@ -1354,5 +1354,9 @@
   "dragTextLabel": {
     "message": "Drag subtitles on the video (text can't be selected while on)",
     "description": "Popup: the switch that turns dragging the subtitle text on."
+  },
+  "resetStyle": {
+    "message": "Reset style",
+    "description": "Player menu and popup: puts position, font, size and colours of both lines back to the defaults."
   }
 }

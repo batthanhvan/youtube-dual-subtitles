@@ -951,7 +951,24 @@
     resetSubtitlePosition();          // YTDS-DUAL: shared with the menu row
   }
 
-  // YTDS-DUAL: upstream's double-click reset, also run by the ▾ menu row.
+  // YTDS-DUAL: "Reset style" (▾ menu): both lines back to the defaults for
+  // position, font, size, colours, background and outline. Same list as
+  // popup.js STYLE_KEYS. docs/diagrams/reset-position.puml.
+  const STYLE_KEYS = ["position", "posMode", "posXpct", "posYpct",
+    "origFont", "origSize", "origColor", "origBg", "origBgOpacity", "origStroke", "origStrokeOpacity",
+    "transFont", "transSize", "transColor", "transBg", "transBgOpacity", "transStroke", "transStrokeOpacity"];
+  function resetSubtitleStyle() {
+    resetSubtitlePosition();          // also cancels a pending drag save
+    const back = {};
+    for (const k of STYLE_KEYS) back[k] = DEFAULTS[k];
+    Object.assign(settings, back);
+    styleOverlay();
+    applyPosition();
+    extCall(() => chrome.storage.sync.set(back));
+  }
+
+  // YTDS-DUAL: upstream's double-click reset, also run by double-clicking the
+  // text in drag mode.
   function resetSubtitlePosition() {
     // Cancel any pending drag-save timer; otherwise the still-pending write from
     // the preceding pointerup(s) fires ~60ms later and clobbers this reset back
@@ -1774,9 +1791,9 @@
     // YTDS-DUAL: download both lines as one SRT file.
     { key: "exportSrt", label: () => ct("exportSrt", "下载字幕 (.zip)"), action: true, noGo: true,
       run: () => { exportDualFromMenu(); } },
-    // YTDS-DUAL: put the subtitles back where they were before any drag.
-    { key: "resetPos", label: () => ct("resetPos", "重置位置"), action: true, noGo: true,
-      run: () => resetSubtitlePosition() },
+    // YTDS-DUAL: position, font, size and colours back to the defaults.
+    { key: "resetPos", label: () => ct("resetStyle", "Reset style"), action: true, noGo: true,
+      run: () => resetSubtitleStyle() },
     { key: "openOptions", label: () => ct("openOptions", "设置"), action: true,
       run: () => extCall(() => chrome.runtime.sendMessage({ type: "openOptions" })) }
   ];

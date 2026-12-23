@@ -1,35 +1,44 @@
 @startuml reset-position
-' Putting the subtitles back after a drag (content.js). The menu row and the
-' double-click on the text are new (blue, // YTDS-DUAL:); the popup button is
-' upstream's. Upstream's corner grip is gone (drag-text.puml).
-title Reset the subtitles' position
+' "Reset style" (▾ menu and popup) and the double-click on the text
+' (content.js, popup.js). Blue = this project (// YTDS-DUAL:). Upstream's
+' corner grip is gone (drag-text.puml); upstream's popup button reset only
+' the position and now resets the style.
+title Reset style, or only the position
 
 actor Viewer as U
-participant "popup.js" as PP
+participant "popup.js" as PP #E3F2FD
 box "content.js (YouTube tab)" #F5F5F5
   participant "subtitle text\n(drag mode)" as G #E3F2FD
   participant "▾ menu" as M #E3F2FD
+  participant "resetSubtitleStyle()" as RS #E3F2FD
   participant "resetSubtitlePosition()" as R
 end box
 database "chrome.storage.sync" as S
 
-alt <color:blue>"Drag subtitles" on, double-click the text (new)</color>
+alt <color:blue>▾ menu → "Reset style"</color>
+  U -> M : click the row
+  M -> RS : <color:blue>row.run()</color>
+  M -> M : close the menu
+  RS -> R : position first (cancels a pending drag save)
+  RS -> RS : <color:blue>STYLE_KEYS ← DEFAULTS,</color>\n<color:blue>styleOverlay(), applyPosition()</color>
+  RS -> S : <color:blue>the STYLE_KEYS values</color>
+else <color:blue>popup → "Reset style"</color>
+  U -> PP : click
+  PP -> PP : <color:blue>STYLE_KEYS ← DEFAULTS, bindUI()</color>
+  PP -> S : <color:blue>the STYLE_KEYS values</color>
+  S -> R : onStorageChanged → styleOverlay → applyPosition
+else <color:blue>"Drag subtitles" on, double-click the text: position only</color>
   U -> G : double-click
   G -> R : <color:blue>onLineDblClick → onHandleDblClick</color>
-else <color:blue>▾ menu → "Reset position" (new)</color>
-  U -> M : click the row
-  M -> R : <color:blue>row.run()</color>
-  M -> M : close the menu
-else popup → "Reset position" (upstream)
-  U -> PP : click
-  PP -> S : posMode = "preset"
-  S -> R : onStorageChanged → styleOverlay → applyPosition
+  R -> R : cancel a pending drag save,\nposMode = "preset", applyPosition()
+  R -> S : posMode = "preset"
 end
-R -> R : cancel a pending drag save,\nposMode = "preset", applyPosition()
-R -> S : posMode = "preset"
 note right of S
-  the chosen preset (top / bottom)
-  is kept; only the dragged
-  position is dropped
+  STYLE_KEYS, both lines:
+  position (preset bottom, no drag),
+  font, size, text colour,
+  background + opacity, outline + opacity.
+  Not reset: languages, line order,
+  line spacing, shown/hidden lines.
 end note
 @enduml

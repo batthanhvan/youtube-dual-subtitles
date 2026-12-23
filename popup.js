@@ -73,6 +73,11 @@ const DEFAULTS = {
   transStrokeOpacity: 0
 };
 
+// YTDS-DUAL: what "Reset style" puts back (same list as content.js).
+const STYLE_KEYS = ["position", "posMode", "posXpct", "posYpct",
+    "origFont", "origSize", "origColor", "origBg", "origBgOpacity", "origStroke", "origStrokeOpacity",
+    "transFont", "transSize", "transColor", "transBg", "transBgOpacity", "transStroke", "transStrokeOpacity"];
+
 // The stored font value -> font-family, through the one builder in fonts.js
 // (same call content.js makes, so the preview here and the overlay there
 // cannot disagree). It quotes and escapes the name: a font name is an outside
@@ -2676,8 +2681,14 @@ function wire() {
       chrome.storage.sync.set({ position: state.position, posMode: "preset" });
       paintSegs(); paintPreview();
     }));
+  // YTDS-DUAL: "Reset style": position, font, size and colours of both lines
+  // back to DEFAULTS. Same list as content.js STYLE_KEYS.
   $("resetPos").addEventListener("click", () => {
-    setKey("posMode", "preset"); paintSegs();
+    const back = {};
+    for (const k of STYLE_KEYS) back[k] = DEFAULTS[k];
+    Object.assign(state, back);
+    chrome.storage.sync.set(back);
+    bindUI();
   });
 
   // "try dragging": flash the grip on the page. Answering with the label itself

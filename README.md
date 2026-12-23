@@ -18,8 +18,9 @@ A Chrome extension that shows **two subtitle lines on YouTube**, each in a langu
 - **Select or move the text**: subtitle text can be selected and copied. To move the subtitles,
   turn on **Drag subtitles** (▾ menu or popup) and drag the text; double-click it to put it back.
 - **Player button** (next to YouTube's settings): turns the subtitles on or off; its ▾ menu has
-  "Drag subtitles", "Download subtitles (.zip)", "Reset position" and "Settings". The download and
-  "Reset position" are in the popup too.
+  "Drag subtitles", "Download subtitles (.zip)", "Reset style" and "Settings". The download and
+  "Reset style" are in the popup too. "Reset style" puts the position, font, size and colours of
+  both lines back to the defaults.
 - **Download subtitles (.zip)**: saves one `.zip` with three files for each line, each in its
   own language and timing: `.srt` (with timing), `.txt` (text only) and `.html` (a transcript
   whose times open the video at that moment). For a line translated by Google, YouTube's own

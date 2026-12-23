@@ -1524,10 +1524,11 @@ function setLineFold(open, persist) {
 }
 function initLineFold() {
   try {
-    chrome.storage.local.get({ uiLineOpen: false }, (got) => {
-      setLineFold(!!(got && got.uiLineOpen), false);
+    // YTDS-DUAL: open by default (was folded); a card the user folds stays folded.
+    chrome.storage.local.get({ uiLineOpen: true }, (got) => {
+      setLineFold(!(got && got.uiLineOpen === false), false);
     });
-  } catch (_e) { /* stays folded */ }
+  } catch (_e) { /* stays open */ }
 }
 
 // ---- diagnostics ------------------------------------------------------------

@@ -298,9 +298,10 @@
          intense for a week after install and then never touched, so the ten
          controls only stay on screen for the people actually using them
          (§5-4). The chevron transition is decorative, so it may animate. -->
-    <section class="card card-fold" id="lineCard">
+    <!-- YTDS-DUAL: open by default, so the first paint does not jump. -->
+    <section class="card card-fold open" id="lineCard">
       <button type="button" class="fold-head" id="lineFold"
-              aria-expanded="false" aria-controls="lineBody">
+              aria-expanded="true" aria-controls="lineBody">
         <h2 class="card-title" data-i18n="secLineStyle">行样式</h2>
         <!-- A closed card has to say what is inside it: "Line style" is our
              word, "font, colour, size" is what the store listing promises.
@@ -310,7 +311,7 @@
              stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
              aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
       </button>
-      <div id="lineBody" hidden>
+      <div id="lineBody">
       <div class="tabs" id="lineTabs" role="tablist" aria-label="字幕行" data-i18n-aria="lineTabsAria">
         <button class="tab" id="tab-trans" data-line="trans" type="button" role="tab"
                 aria-controls="lineEditor" aria-selected="true" data-i18n="tabTrans">译文</button>

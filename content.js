@@ -2897,8 +2897,9 @@
       for (const C of lines) {
         const skip = { has: (i) => C.inflight.has(i) || C.packing.has(i) || tried.get(C).has(i) };
         const vEl = getVideo();
-        idx = DL.nextPack(C.groups, C.trans, skip, C.lastGroup, service, packs === 0,   // YTDS-DUAL: small first,
-          vEl ? vEl.playbackRate : 1);                                                // sized by time
+        idx = DL.nextPack(C.groups, C.trans, skip, C.lastGroup, service, ahead && packs === 0,   // YTDS-DUAL: small first,
+          vEl ? vEl.playbackRate : 1, ahead,                                          // then 60 s of video a pack,
+          ahead && vEl ? vEl.currentTime + DL.AHEAD_SEC : undefined);                 // at most 5 min ahead
         if (idx.length) { L = C; break; }
       }
       if (!L) {

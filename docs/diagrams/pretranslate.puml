@@ -23,7 +23,10 @@ group <color:blue>translate ahead (shown lines only)</color>
     alt a download is translating
       C -> C : wait 1 s
     else
-      C -> DL : <color:blue>nextPack: ≤ 50 sentences, ≤ 5000 chars,</color>\n<color:blue>not translated, not being asked,</color>\n<color:blue>from where it plays, then from the start</color>
+      C -> DL : <color:blue>nextPack: ≤ 50 sentences, ≤ 5000 chars,</color>\n<color:blue>not translated, not being asked,</color>\n<color:blue>from where it plays,</color> <color:purple>at most 5 min ahead (AHEAD_SEC),</color>\n<color:purple>no wrap to the start (changed 2026-12-24: was the whole line)</color>
+      alt <color:purple>4 min or more already translated ahead</color>
+        C -> C : <color:purple>wait 1 s (playback moves the horizon);</color>\n<color:purple>under 4 min: one 60 s pack refills it (~1 request a minute)</color>
+      end
       C -> BG : translate {pack, one sentence per line, noShed}
       BG -> G : POST (over 1500 chars), redirects not followed
       alt Google blocks the network

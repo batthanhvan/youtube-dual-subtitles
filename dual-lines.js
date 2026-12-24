@@ -314,6 +314,17 @@
   const ANSWER_MS = { gtx: 1500, ms: 1000 };
   const FIRST_EXTRA = 3;
 
+  // YTDS-DUAL: while watching, translate at most this far ahead of the play
+  // position (seconds of video); the rest waits for playback or a download
+  // (asked 2026-12-24: fewer requests while watching, so Google limits less).
+  const AHEAD_SEC = 300;
+
+  // YTDS-DUAL: while watching, a later pack covers this much video (× rate).
+  // Fixed, not growing: the subtitle extensions compared (2026-12-24) all use
+  // fixed packs over a short window ahead; 60 s keeps ahead of playback with
+  // one request a minute per service, and a 5-minute horizon is 5 packs.
+  const PACK_SPAN_SEC = 60;
+
   /** Seconds of video the first pack must cover, for `chars` characters in it. */
   function firstPackSpan(chars, service, rate) {
     const answer = ANSWER_MS[service] || ANSWER_MS.gtx;
@@ -346,9 +357,14 @@
    * @param {boolean} [first] the service's first pack: as many sentences as
    *   play until the next pack can answer (firstPackSpan), FIRST_PACK caps it
    * @param {number} [rate] playback rate, for the first pack's span
+   * @param {boolean} [watching] a later pack while watching: the sentences of
+   *   PACK_SPAN_SEC of video (× rate), under the service's caps. Left out (a
+   *   download): full packs at once.
+   * @param {number} [until] while watching: no sentence starting after this
+   *   time (seconds), and no wrap to the start (AHEAD_SEC)
    * @returns {number[]}
    */
-  function nextPack(groups, trans, busy, from, service, first, rate) {
+  function nextPack(groups, trans, busy, from, service, first, rate, watching, until) {
     const full = PACK[service] || PACK.gtx;
     const cap = first ? { items: Math.min(full.items, FIRST_PACK.items),
       chars: Math.min(full.chars, FIRST_PACK.chars) } : full;
@@ -359,16 +375,26 @@
     // Sentence times known (seconds): the first pack ends FIRST_EXTRA sentences
     // after the span it must cover; it never wraps to the start of the video.
     const t0 = first && start < n && Number.isFinite(groups[start].start) ? groups[start].start : null;
+    const horizon = Number.isFinite(until) ? until : null;   // YTDS-DUAL: AHEAD_SEC
+    const span = watching && !first ? PACK_SPAN_SEC * Math.max(1, Number(rate) || 1) : 0;   // YTDS-DUAL
+    let spanFrom = null;
     let extra = 0;
     for (let k = 0; k < n && out.length < cap.items; k++) {
       const i = (start + k) % n;
-      if (t0 !== null && i < start) break;
+      if ((t0 !== null || horizon !== null) && i < start) break;
+      if (horizon !== null && Number.isFinite(groups[i].start) && groups[i].start > horizon) break;
+      if (span && Number.isFinite(groups[i].start) && spanFrom !== null && groups[i].start - spanFrom > span) break;
+      // YTDS-DUAL: refill only when less than AHEAD_SEC - one pack is left
+      // translated ahead: one 60 s pack a minute, not one sentence a pack.
+      if (span && horizon !== null && !out.length && Number.isFinite(groups[i].start) &&
+          groups[i].start > horizon - span) break;
       const t = oneLine(groups[i].text);
       if (!t || trans.has(i) || busy.has(i)) continue;
       if (out.length && chars + t.length + 1 > cap.chars) break;
       if (t0 !== null && out.length && groups[i].start - t0 > firstPackSpan(chars + t.length + 1, service, rate) &&
           ++extra > FIRST_EXTRA) break;
       out.push(i);
+      if (spanFrom === null) spanFrom = groups[i].start;
       chars += t.length + 1;
     }
     return out;
@@ -480,7 +506,7 @@
     pendingText, lookaheadGroups, retryReady, lineEntries,
     exportBatches, oneLine, splitBatch,
     nextPack, storeKey, storeOverflow, tlangKey, packCues, unpackCues, PRE_MAX_PACKS, STORE_MAX,
-    PACK, FIRST_PACK, paceMs, firstPackSpan, untranslated, breakBefore, breakAfter };
+    PACK, FIRST_PACK, paceMs, firstPackSpan, AHEAD_SEC, PACK_SPAN_SEC, untranslated, breakBefore, breakAfter };
   root.YTDS_dualLines = api;
   if (typeof module === "object" && module.exports) module.exports = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

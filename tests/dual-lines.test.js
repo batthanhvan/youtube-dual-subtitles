@@ -335,3 +335,44 @@ test("nextPack: a first pack with sentence times covers until the next pack can 
   // later packs keep the full caps
   assert.equal(nextPack(g, new Map(), new Set(), 0, "ms", false, 1).length, 100);
 });
+
+test("nextPack while watching: a later pack covers 60 s of video (× rate); a download takes full packs", () => {
+  const { PACK_SPAN_SEC } = require("../dual-lines.js");
+  assert.equal(PACK_SPAN_SEC, 60);
+  const g = Array.from({ length: 3000 }, (_, i) => ({ text: "x".repeat(20), start: i * 2 }));   // 2 s apart
+  const none = new Map(), busy = new Set();
+  assert.equal(nextPack(g, none, busy, 0, "ms", false, 1, true).length, 31);    // 0..60 s
+  assert.equal(nextPack(g, none, busy, 0, "ms", false, 2, true).length, 61);    // 2x: 120 s
+  const short = Array.from({ length: 3000 }, (_, i) => ({ text: "x", start: i * 0.5 }));
+  assert.equal(nextPack(short, none, busy, 0, "gtx", false, 1, true).length, 50);   // Google's cap first
+  assert.equal(nextPack(g, none, busy, 0, "ms", false, 1).length, 1000);           // download
+});
+
+test("nextPack while watching: nothing past the horizon, no wrap; a download has none", () => {
+  const { AHEAD_SEC } = require("../dual-lines.js");
+  assert.equal(AHEAD_SEC, 300);
+  const g = Array.from({ length: 1000 }, (_, i) => ({ text: "x".repeat(20), start: i * 2 }));   // 2 s apart
+  const none = new Map(), busy = new Set();
+  // at 100 s (sentence 50), horizon 400 s: sentences 50..200
+  const p = nextPack(g, none, busy, 50, "ms", false, 1, false, 100 + AHEAD_SEC);
+  assert.equal(p[0], 50);
+  assert.equal(p[p.length - 1], 200);
+  // near the end it does not wrap to the start
+  assert.deepEqual(nextPack(g, none, busy, 998, "ms", false, 1, true, 1996 + AHEAD_SEC), [998, 999]);
+  // a download: the whole track
+  assert.equal(nextPack(g, none, busy, 50, "ms", false, 1).length, 1000);
+});
+
+test("nextPack while watching: refills only when under 4 minutes are left ahead", () => {
+  const { AHEAD_SEC } = require("../dual-lines.js");
+  const g = Array.from({ length: 1000 }, (_, i) => ({ text: "x".repeat(20), start: i * 2 }));
+  // translated up to 300 s (sentences 0..150); playing at 10 s: 290 s ahead → wait
+  const done = new Map(Array.from({ length: 151 }, (_, i) => [i, "t"]));
+  assert.deepEqual(nextPack(g, done, new Set(), 5, "ms", false, 1, true, 10 + AHEAD_SEC), []);
+  // at 61 s the next untranslated sentence (302 s) is 241 s ahead: still waits
+  assert.deepEqual(nextPack(g, done, new Set(), 30, "ms", false, 1, true, 61 + AHEAD_SEC), []);
+  // at 63 s it is 239 s ahead (< 240): one 60 s pack, 302..362 s
+  const p = nextPack(g, done, new Set(), 31, "ms", false, 1, true, 63 + AHEAD_SEC);
+  assert.equal(p[0], 151);
+  assert.equal(g[p[p.length - 1]].start, 362);
+});

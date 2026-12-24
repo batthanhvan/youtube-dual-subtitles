@@ -46,7 +46,7 @@ Open any YouTube video with captions (**CC**): the two lines appear.
 <tr>
 <td valign="top">
 
-Click **▾** next to the extension's button on the player:
+Click **▾** next to the extension's button on the player (on Shorts: top right, next to ⋮):
 
 - switch subtitles on or off
 - pick line 1 and line 2 — **⇄** swaps them
@@ -124,6 +124,7 @@ lines switch together.
 <summary><b>Subtitles too big or too small</b></summary>
 
 **▾ → − / +** changes the size of what you are watching (videos and Shorts have their own).
+On Shorts the button and its ▾ sit at the top right, next to ⋮.
 **Reset style** puts both back to 80%.
 </details>
 

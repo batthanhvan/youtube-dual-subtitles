@@ -809,7 +809,12 @@
     // control bar's height varies with player size and theater mode.
     const pr = player.getBoundingClientRect();
     const br = toggleBtn.getBoundingClientRect();
-    if (br.width && br.height && pr.width) {
+    if (br.width && br.height && pr.width && br.top < pr.top + pr.height / 2) {
+      // YTDS-DUAL: a Short's button is at the top: the bubble goes below it.
+      b.style.right = Math.max(8, Math.round(pr.right - br.right - 2)) + "px";
+      b.style.top = Math.round(br.bottom - pr.top + 10) + "px";
+      b.classList.add("ytds-menu-bubble-below");
+    } else if (br.width && br.height && pr.width) {
       b.style.right = Math.max(8, Math.round(pr.right - br.right - 2)) + "px";
       b.style.bottom = Math.round(pr.bottom - br.top + 10) + "px";
     } else {
@@ -2098,6 +2103,18 @@
     const pr = player.getBoundingClientRect();
     const br = toggleBtn.getBoundingClientRect();
     menuEl.style.right = Math.max(8, Math.round(pr.right - br.right)) + "px";
+    // YTDS-DUAL: a Short's button is at the top: the menu hangs below it.
+    if (br.top < pr.top + pr.height / 2) {
+      const top = Math.max(4, Math.round(br.bottom - pr.top) + 6);
+      menuEl.style.top = top + "px";
+      player.appendChild(menuEl);
+      menuEl.style.maxHeight = Math.max(96, pr.height - top - 8) + "px";
+      const mw0 = menuEl.getBoundingClientRect().width;
+      const r1 = parseFloat(menuEl.style.right) || 0;
+      const spill0 = mw0 + r1 - (pr.width - 4);
+      if (spill0 > 0) menuEl.style.right = Math.max(4, r1 - spill0) + "px";
+      return;
+    }
     menuEl.style.bottom = Math.max(48, Math.round(pr.bottom - br.top) + 4) + "px";
     player.appendChild(menuEl);
     // Never taller than the player: a mini-player is ~225px high, and richer
@@ -2157,18 +2174,46 @@
   let controlsObserver = null;
   let controlsObserved = null;   // the element it is bound to
 
+  // YTDS-DUAL: a Short has no .ytp-right-controls; its own buttons sit in
+  // ytd-shorts-player-controls over the top of the video (pause and volume on
+  // the left, ⋮ on the right; seen 2026-12-24). The button goes left of ⋮.
+  // YouTube reuses that element from Short to Short; take the one over the
+  // player now.
+  function isShortsPage() { return /^\/shorts\//.test(location.pathname); }
+
+  function shortsControls(player) {
+    if (!player) return null;
+    const pr = player.getBoundingClientRect();
+    for (const el of document.querySelectorAll("ytd-shorts-player-controls #right-controls")) {
+      const r = el.getBoundingClientRect();
+      if (r.width && r.left >= pr.left - 1 && r.right <= pr.right + 1 &&
+          r.top >= pr.top - 1 && r.top < pr.top + pr.height / 2) return el;
+    }
+    return null;
+  }
+
   function ensureToggleButton(retries) {
     // A retry can still be pending from before the reload — the controls were
     // not ready yet — and it must not put a dead button into a player the live
     // script has already taken over.
     if (orphaned) return;
     const player = getPlayer();
-    const rc = player && player.querySelector(".ytp-right-controls");
+    const shorts = isShortsPage();   // YTDS-DUAL
+    const rc = shorts ? shortsControls(player) : player && player.querySelector(".ytp-right-controls");
     if (!rc) {                              // controls not ready yet — retry briefly
       if (retries > 0) setTimeout(() => ensureToggleButton(retries - 1), 500);
       return;
     }
-    if (toggleBtn && toggleBtn.isConnected) { updateToggleState(); return; }
+    if (toggleBtn && toggleBtn.isConnected && rc.contains(toggleBtn)) { updateToggleState(); return; }
+    // YTDS-DUAL: between a video and a Short the same button moves bars.
+    if (toggleBtn && toggleBtn.isConnected) {
+      closeMenu();
+      toggleBtn.classList.toggle("ytds-toggle-shorts", shorts);
+      rc.insertBefore(toggleBtn, rc.firstChild);
+      updateToggleState();
+      observeControls(rc);
+      return;
+    }
     toggleBtn = document.createElement("button");
     toggleBtn.className = "ytp-button ytds-toggle";
     toggleBtn.type = "button";
@@ -2194,6 +2239,7 @@
     // No listener of its own: onToggleClick runs in the CAPTURE phase on the
     // button, so it sees the arrow's clicks first and routes them to the menu.
     toggleBtn.appendChild(moreEl);
+    toggleBtn.classList.toggle("ytds-toggle-shorts", shorts);   // YTDS-DUAL
     rc.insertBefore(toggleBtn, rc.firstChild);   // leftmost of the right group
     updateToggleState();
     observeControls(rc);
@@ -2246,17 +2292,21 @@
   // player the watchdog that puts our button back was quietly not running.
   // Same shape liftObserver already uses.
   function observeControls(rc) {
-    if (controlsObserver && controlsObserved === rc) return;
+    // YTDS-DUAL: a Short's whole control bar is rebuilt on every swipe (seen
+    // 2026-12-24; the reel renderer around it stays), so watch the renderer.
+    const reel = isShortsPage() && rc.closest("ytd-reel-video-renderer");
+    const target = reel || rc;
+    if (controlsObserver && controlsObserved === target) return;
     if (controlsObserver) controlsObserver.disconnect();
-    controlsObserved = rc;
+    controlsObserved = target;
     controlsObserver = new MutationObserver(() => {
       if (!toggleBtn || !toggleBtn.isConnected) {
         toggleBtn = null;
         closeMenu();               // its anchor just went; coordinates are stale
-        ensureToggleButton(0);
+        ensureToggleButton(reel ? 4 : 0);   // YTDS-DUAL: the new bar may lag
       }
     });
-    controlsObserver.observe(rc, { childList: true });
+    controlsObserver.observe(target, { childList: true, subtree: !!reel });
   }
 
   // ---- auto-enable YouTube's caption track ---------------------------------

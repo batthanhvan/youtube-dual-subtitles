@@ -156,7 +156,7 @@ Surveyed in `popup.html`, `options.html`, `content.js` (`MENU_ROWS`, `ensureTogg
 
 | Item | Today | Cat. | Action |
 |---|---|:---:|---|
-| Toggle button in `.ytp-right-controls`, with a ▾ arrow opening a menu | | B | Keep (its label already uses the new name) |
+| Toggle button in `.ytp-right-controls`, with a ▾ arrow opening a menu | | B | Keep (its label already uses the new name). On Shorts, which have no `.ytp-right-controls`, the same button sits in the Short's own top bar (`ytd-shorts-player-controls #right-controls`, left of ⋮) as a 48 px capsule like its buttons, and the menu opens below it; that bar is rebuilt on every swipe, so the reel renderer is watched to put the button back (added 2026-12-24, `docs/diagrams/menu-controls.puml`) |
 | Menu: "Subtitles" | on/off | B | Keep |
 | Menu: languages and size | — | new | Added under "Subtitles": Line 1 / Line 2 language pickers with a swap button (kept languages + "Manage languages…"), the size − N % + for both lines (±10 %), and a Bold tick beside it (both lines; half-ticked when only one is bold). The everyday controls; the rest stays in Settings (`docs/diagrams/menu-controls.puml`) |
 | Menu: "Read aloud" | text-to-speech | **A** | Remove from `MENU_ROWS` |

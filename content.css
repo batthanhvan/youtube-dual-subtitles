@@ -166,6 +166,20 @@ button.ytds-toggle:focus-visible {
   background: rgba(255, 255, 255, .16);
   top: 7px; bottom: 7px;               /* the pill sits inside the capsule */
 }
+/* YTDS-DUAL: on a Short, a capsule like the Short's own buttons (48 px,
+   rgba(0,0,0,.3), white; measured 2026-12-24), left of its ⋮ button. */
+.ytds-toggle.ytds-toggle-shorts {
+  display: inline-flex; align-items: center; justify-content: center;
+  box-sizing: border-box; width: 64px; height: 48px; margin: 0 8px 0 0;
+  padding: 0 14px 0 8px; border: 0; border-radius: 24px;
+  background: rgba(0, 0, 0, .3); cursor: pointer;
+  pointer-events: auto; flex: none;
+}
+.ytds-toggle.ytds-toggle-shorts:hover { background: rgba(0, 0, 0, .5); }
+.ytds-toggle.ytds-toggle-shorts svg { width: 26px; height: 26px; }
+.ytds-toggle.ytds-toggle-shorts .ytds-toggle-more { width: 22px; right: 4px; font-size: 10px; }
+.ytds-toggle.ytds-toggle-shorts .ytds-toggle-more:hover { top: 10px; bottom: 10px; }
+.ytds-toggle.ytds-toggle-shorts:focus-visible { border-radius: 24px; }
 .ytds-menu {
   box-sizing: border-box;              /* the max-height cap must include the
                                           padding and border, or a 162px cap
@@ -430,6 +444,13 @@ button.ytds-toggle:focus-visible {
   background: #1f2124;
   border-right: 1px solid rgba(255, 255, 255, 0.14);
   border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+}
+/* YTDS-DUAL: below a Short's button, the tail points up. */
+.ytds-menu-bubble.ytds-menu-bubble-below::after {
+  bottom: auto; top: -6px;
+  border-right: 0; border-bottom: 0;
+  border-left: 1px solid rgba(255, 255, 255, 0.14);
+  border-top: 1px solid rgba(255, 255, 255, 0.14);
 }
 @media (prefers-reduced-motion: reduce) {
   #ytds-overlay.ytds-hint .ytds-handle { animation: none; }

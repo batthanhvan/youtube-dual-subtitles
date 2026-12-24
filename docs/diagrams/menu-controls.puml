@@ -1,6 +1,7 @@
 @startuml menu-controls
 ' The player's ▾ menu: the two lines' languages and the size
 ' (content.js buildMenuControl / paintMenuControls). Blue = this project.
+' Purple = added 2026-12-24: the button and menu on Shorts.
 title Player menu: languages, size and bold
 
 actor Viewer as U
@@ -16,6 +17,10 @@ note over M
   + "Manage languages…"
 end note
 
+group <color:purple>where the button goes (ensureToggleButton)</color>
+  M -> M : <color:purple>video: .ytp-right-controls (upstream)</color>\n<color:purple>Short: ytd-shorts-player-controls #right-controls over the player,</color>\n<color:purple>left of ⋮, a 48 px capsule; the menu opens below it</color>
+  M -> M : <color:purple>a swipe rebuilds the Short's bar: the reel renderer is watched</color>\n<color:purple>(subtree) and the button put back (up to 4 tries, 500 ms)</color>
+end
 U -> M : pick a language for a line
 M -> S : <color:blue>pickLanguage(): the pair (the same language as the other line swaps them)</color>
 U -> M : ⇄

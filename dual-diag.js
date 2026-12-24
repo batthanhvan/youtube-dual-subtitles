@@ -25,6 +25,8 @@
     if (!st) return "no answer from the page";
     if (st.err && st.err.ago < 600) return "an error in " + st.err.where + " " + st.err.ago + "s ago (see last-error)";
     if (!st.on) return "subtitles are turned off";
+    // YTDS-DUAL: the home page, search, a channel: nothing to show is right.
+    if (!st.vid) return "";
     if (!st.got) return "no subtitle data arrived for this video (see the timeline: plan, nocues, ignored)";
     if (st.dualVid && st.vid && st.dualVid !== st.vid) return "the lines belong to " + st.dualVid + ", the page shows " + st.vid;
     if (!st.dualVid) return "the lines were cleared after they arrived (see teardown in the timeline)";

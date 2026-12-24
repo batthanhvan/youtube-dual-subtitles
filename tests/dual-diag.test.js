@@ -20,6 +20,8 @@ const healthy = () => ({
 
 test("dualVerdict: nothing wrong on a healthy page", () => {
   assert.equal(dualVerdict(healthy()), "");
+  // the home page or a search: no video, nothing to show, no problem
+  assert.equal(dualVerdict(Object.assign(healthy(), { vid: "", got: 0, dualVid: "" })), "");
 });
 
 test("dualVerdict names the first thing that keeps the lines off the screen", () => {

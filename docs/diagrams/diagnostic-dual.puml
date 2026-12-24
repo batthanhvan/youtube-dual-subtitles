@@ -39,7 +39,7 @@ note right of C
 end note
 G -> F : <color:purple>queueText, blockLines (each time Google / Microsoft refused:</color>\n<color:purple>when, how many refusals, until it answered again), dualDiagLines</color>
 G -> F : <color:purple>requestLines (background.js reqLog, storage.session, ≤ 2000, no text):</color>\n<color:purple>requests sent per service by result and kind (screen / ahead / pack /</color>\n<color:purple>bridge / download), cache answers, busiest minute, last 10 min,</color>\n<color:purple>and what was sent in the 10 min / 1 min before each block</color>
-F -> F : <color:purple>dualVerdict: the first of off · no data · other video ·</color>\n<color:purple>cleared · loop stopped · box not visible · ad · a line with a</color>\n<color:purple>sentence now and nothing shown · a recent error</color>
+F -> F : <color:purple>dualVerdict: the first of off · (no video on the page: ok, 2026-12-24) · no data · other video ·</color>\n<color:purple>cleared · loop stopped · box not visible · ad · a line with a</color>\n<color:purple>sentence now and nothing shown · a recent error</color>
 F --> G : <color:purple>"dual: ok" or "dual: PROBLEM: …", then the lines;</color>\n<color:purple>link: the video at the second watched (videoLink)</color>
 G --> U : clipboard
 @enduml

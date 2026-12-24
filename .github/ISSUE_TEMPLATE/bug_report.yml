@@ -1,0 +1,40 @@
+name: Bug report
+description: Subtitles missing, wrong, late or out of place
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. The diagnostic below is what lets the problem be found,
+        usually without asking you anything else.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you saw, and what you expected instead.
+      placeholder: The second line stayed empty for the first 10 seconds.
+    validations:
+      required: true
+  - type: input
+    id: video
+    attributes:
+      label: Video link
+      description: The video or Short where it happened (with the time, if you can).
+      placeholder: https://www.youtube.com/watch?v=...&t=42s
+  - type: textarea
+    id: diagnostic
+    attributes:
+      label: Diagnostic info
+      description: |
+        Click the extension's icon (popup) or open Settings → About, press
+        **Copy diagnostic info** right after the problem, then paste it here.
+        It holds no account data; see PRIVACY.md for what it contains.
+      render: text
+    validations:
+      required: true
+  - type: checkboxes
+    id: steps
+    attributes:
+      label: Before posting
+      options:
+        - label: I copied the diagnostic in the tab where the problem happened, without reloading it first.

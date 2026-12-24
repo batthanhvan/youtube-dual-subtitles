@@ -122,6 +122,10 @@ npm test
 | Text style: LF, 2-space indent, no trailing spaces (`.editorconfig`) | `tests/text-style.test.js` |
 | Real videos | Load unpacked; cases T01–T19 of `CLAUDE.md` 1.4; log in `tests/manual-videos.md` |
 
+GitHub Actions runs `npm test` on every push and pull request (`.github/workflows/test.yml`).
+Bug reports use `.github/ISSUE_TEMPLATE/bug_report.yml`, which asks for the
+**Copy diagnostic info** text.
+
 ## Coding guidelines
 
 | ✅ Do | ❌ Don't |
@@ -159,5 +163,10 @@ flowchart LR
   E --> F[Load it in Chrome,<br/>try a few videos]
 ```
 
+Add the version's user-facing changes to `CHANGELOG.md`.
+`node scripts/store-images.js` draws the Chrome Web Store pictures (screenshots in English and
+Vietnamese, icon, promo tiles) and GitHub's social preview from `docs/images/*.svg` into `store/`
+(not committed; needs Chrome, `CHROME=<path>` if it is elsewhere;
+`docs/diagrams/store-images.puml`).
 `npm run pack` zips only **committed** files the extension needs and refuses while they have
 uncommitted edits.

@@ -162,7 +162,8 @@ Want to get in touch? Email [phunganpp@gmail.com](mailto:phunganpp@gmail.com).
 
 ## Contributing
 
-Code: [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md) · Terms: [`CONTRIBUTING.md`](CONTRIBUTING.md)
+Code: [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md) · Terms: [`CONTRIBUTING.md`](CONTRIBUTING.md) ·
+Changes: [`CHANGELOG.md`](CHANGELOG.md) · Security: [`SECURITY.md`](SECURITY.md)
 
 ## License
 

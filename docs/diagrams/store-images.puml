@@ -1,0 +1,29 @@
+@startuml store-images
+title node scripts/store-images.js: pictures for the Chrome Web Store and GitHub (new, 2026-12-24)
+
+start
+:find Chrome (CHROME, else the usual install paths);
+if (found?) then (no)
+  :stop: "set CHROME to its path";
+  stop
+endif
+:one HTML page per picture in a temp folder,
+images from docs/images/*.svg (base href);
+note right
+  5 screenshots x (en, vi) 1280x800
+  icon 128x128 (logo 96x96, transparent edge)
+  small tile 440x280, marquee 1400x560
+  social preview 1280x640 (GitHub)
+end note
+repeat
+  :Chrome --headless --screenshot at the picture's size;
+  if (colour type, byte 25 of the PNG) then (not RGB, and not the icon)
+    :stop: the store wants 24-bit PNG without alpha;
+    stop
+  endif
+  :store/<name>.png;
+repeat while (more pictures?)
+:remove the temp folder;
+note right: store/ is in .gitignore: the pictures are made again, not committed
+stop
+@enduml

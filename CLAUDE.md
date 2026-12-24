@@ -404,6 +404,7 @@ Do not request new permissions without asking the maintainer.
 | `docs/diagrams/menu-controls.puml` | the player menu's language pickers, swap and size −/+ | step 6 |
 | `docs/diagrams/caption-size.puml` | font size like YouTube's captions, following the player's size | step 6 |
 | `docs/diagrams/diagnostic-dual.puml` | "Copy diagnostic info": the two lines' state, the verdict, queues and timeline | after v1 |
+| `docs/diagrams/store-images.puml` | `node scripts/store-images.js`: store and GitHub pictures from `docs/images/*.svg` into `store/` | after v1 |
 - Write resolver tests before resolver code. `captionTracks` fixtures must look like YouTube's (`vssId`, `kind`, `isTranslatable`, `baseUrl`); they are hand-written, never copied from GPL/AGPL projects.
 - Do not guess YouTube's behaviour. Verify a new fact (reference code or a real video) and add it to section 3 with a source.
 - Before calling a feature done: `npm test`, load unpacked, try it on real YouTube, and say which cases of 1.4 were tried for real and which were not.

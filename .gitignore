@@ -9,3 +9,6 @@ desktop.ini
 
 # Built zips (npm run pack)
 dist/
+
+# Store and GitHub pictures (node scripts/store-images.js)
+store/

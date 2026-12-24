@@ -110,4 +110,9 @@ note over C, D
   and drops its state. Upstream's scraping of YouTube's own captions
   (startFallback) is off: it would show the player's language.
 end note
+note over C, D #F3E5F5
+  <color:purple>Changed 2026-12-24: a navigation for the video already drawn</color>
+  <color:purple>(URL poll and yt-navigate-finish both fire) keeps the lines:</color>
+  <color:purple>no teardown, noted "navigation again" in the diagnostic.</color>
+end note
 @enduml

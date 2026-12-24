@@ -6503,6 +6503,15 @@
 
   function onNav() {
     if (orphaned) return;
+    // YTDS-DUAL: the URL poll below and yt-navigate-finish can both report the
+    // same video (seen 2026-12-24, bDRJCBCWqc8: 0.7 s apart). Tearing down
+    // lines already drawn for it left the video blank until CC was toggled:
+    // nothing new asked the player for the track. The lines stay.
+    const navVid = videoIdFromLocation();
+    if (navVid && navVid === currentVideoId && dual && dual.vid === navVid && dualGot > 0) {
+      dualNote("navigation again: " + navVid + ", lines kept");
+      return;
+    }
     sumClose();                      // the summary belongs to the video being left
 
     // Whatever is still queued belongs to the video being left: we would throw

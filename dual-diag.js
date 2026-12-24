@@ -62,6 +62,22 @@
     return "queue: " + one("google", qs.gtx) + " · " + one("microsoft", qs.ms);
   }
 
+  // Clock time hh:mm:ss.s (UTC, like the report's "time:").
+  const clock = (ms) => new Date(ms).toISOString().slice(11, 21);
+
+  /**
+   * The worker's translation events (background.js laneTrace), clock time:
+   * what was sent to which service, how long it took, refusals, moves.
+   * @param {[number, string][]} trace
+   */
+  function workerLines(trace) {
+    const tr = Array.isArray(trace) ? trace : [];
+    const out = ["worker timeline (clock time, UTC):"];
+    for (const [at, text] of tr) out.push("  " + clock(at) + " " + text);
+    if (!tr.length) out.push("  (empty: the worker restarted or sent nothing yet)");
+    return out;
+  }
+
   /**
    * The lines of the dual part for one page.
    * @param {object} st content.js dualStatus()
@@ -88,7 +104,8 @@
       : (d.ok ? "done" : "failed (" + d.reason + ")") + (d.untranslated ? ", " + d.untranslated + " untranslated" : "")));
     L.push("last-error" + n + ": " + (st.err ? st.err.where + ": " + st.err.msg + " (" + st.err.ago + "s ago)" : "none"));
     const tr = st.trace || [];
-    L.push("timeline" + n + " (seconds since the page loaded, now " + secs(st.now || 0) + "):");
+    L.push("timeline" + n + " (seconds since the page loaded" +
+      (st.wall ? " at " + clock(st.wall - (st.now || 0)) + " UTC" : "") + ", now " + secs(st.now || 0) + "):");
     for (const [at, text] of tr) L.push("  " + secs(at) + " " + text);
     if (!tr.length) L.push("  (empty)");
     return L;
@@ -144,7 +161,7 @@
     return out;
   }
 
-  const api = { dualVerdict, dualDiagLines, queueText, buildPrint, videoLink, BUILD_FILES, errLogLines };
+  const api = { dualVerdict, dualDiagLines, queueText, buildPrint, videoLink, BUILD_FILES, errLogLines, workerLines };
   root.YTDS_dualDiag = api;
   if (typeof module === "object" && module.exports) module.exports = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

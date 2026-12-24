@@ -247,8 +247,9 @@
       }
     } catch (_e) { L.push("gates: unavailable"); }
     // YTDS-DUAL: what waits in the worker's queues (a download among them).
+    let qs = null;   // YTDS-DUAL: also the worker timeline, printed after the pages
     try {
-      const qs = await new Promise((res) => {
+      qs = await new Promise((res) => {
         const t = setTimeout(() => res(null), 800);
         chrome.runtime.sendMessage({ type: "queueStatus" }, (r) => { void chrome.runtime.lastError; clearTimeout(t); res(r); });
       });
@@ -331,6 +332,7 @@
         }
       });
     }
+    if (self.YTDS_dualDiag && qs && qs.ok) L.push(...self.YTDS_dualDiag.workerLines(qs.trace));   // YTDS-DUAL
     L.push("time: " + new Date().toISOString());
     return L.join("\n");
   }

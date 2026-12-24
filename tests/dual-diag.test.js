@@ -101,3 +101,18 @@ test("BUILD_FILES all exist", () => {
   const path = require("node:path");
   for (const f of require("../dual-diag.js").BUILD_FILES) assert.ok(fs.existsSync(path.join(__dirname, "..", f)), f);
 });
+
+test("workerLines: clock time per event, or why it is empty", () => {
+  const { workerLines } = require("../dual-diag.js");
+  assert.deepEqual(workerLines([]), ["worker timeline (clock time, UTC):", "  (empty: the worker restarted or sent nothing yet)"]);
+  const at = Date.UTC(2026, 11, 24, 6, 30, 5, 400);
+  assert.deepEqual(workerLines([[at, "gtx failed 410ms: 429 (limited)"]]),
+    ["worker timeline (clock time, UTC):", "  06:30:05.4 gtx failed 410ms: 429 (limited)"]);
+});
+
+test("dualDiagLines: the timeline says when the page loaded", () => {
+  const { dualDiagLines } = require("../dual-diag.js");
+  const wall = Date.UTC(2026, 11, 24, 6, 30, 45, 800);
+  const out = dualDiagLines({ on: true, vid: "x", got: 1, loop: true, overlay: "visible", now: 26900, wall, trace: [], lines: {} }, "");
+  assert.ok(out.some((l) => l === "timeline (seconds since the page loaded at 06:30:18.9 UTC, now 26.9):"), out.join("\n"));
+});

@@ -321,6 +321,14 @@ function cacheSet(key, val) {
 // ---------------------------------------------------------------------------
 // lanes
 // ---------------------------------------------------------------------------
+// YTDS-DUAL: the translation lanes' last events (sent, answered, refused,
+// backoff, moved), clock time, for "Copy diagnostic info" (queueStatus).
+const laneTrace = [];
+function laneNote(text) {
+  laneTrace.push([Date.now(), String(text)]);
+  if (laneTrace.length > 40) laneTrace.shift();
+}
+
 function makeLane(opts) {
   return {
     id: opts.id,
@@ -471,7 +479,11 @@ async function msFetch(texts, targetLang, sourceLang) {
 
 const msLane = makeLane({
   id: "ms",
-  minIntervalMs: 1000,
+  // YTDS-DUAL: a pump of its own for the sentence on screen, so it never waits
+  // behind a pack in flight; 250 ms apart (Microsoft limits characters a
+  // minute, and content.js paces packs by characters: DL.paceMs).
+  urgentSlot: true,
+  minIntervalMs: 250,
   backoffBaseMs: 2000,
   backoffMaxMs: 60000,
   backoffShedMs: 8000,
@@ -523,7 +535,8 @@ function persistGate(lane) {
   if (!sessionStore || !lane.persistKey) return;
   try {
     sessionStore.set({
-      [lane.persistKey]: { gateUntil: lane.gateUntil, backoffMs: lane.backoffMs, ts: Date.now() }
+      [lane.persistKey]: { gateUntil: lane.gateUntil, backoffMs: lane.backoffMs, ts: Date.now(),
+        limitedAt: lane.limitedAt || 0 }   // YTDS-DUAL: googleLately survives a worker restart
     });
   } catch (_e) { /* ignore */ }
 }
@@ -581,6 +594,7 @@ const hydrated = sessionStore
         if (!g) continue;
         lane.gateUntil = Number(g.gateUntil) || 0;
         lane.backoffMs = Number(g.backoffMs) || 0;
+        lane.limitedAt = Number(g.limitedAt) || 0;   // YTDS-DUAL
       }
       const tg = got && got.ytdsTlangGate;
       if (tg) {
@@ -676,14 +690,21 @@ function enqueue(lane, job) {
   pump(lane, lane.urgentSlot ? (job.urgent ? "urgent" : "normal") : "");
 }
 
+function googleLately() {
+  return !!gtxLane.limitedAt && Date.now() - gtxLane.limitedAt < 10 * 60 * 1000;
+}
+
 // YTDS-DUAL: Google just refused. Everything queued behind it would wait the
 // whole backoff (2 s to 60 s) — the sentence on screen included, which is how
 // the start of a video stayed untranslated. Jobs Microsoft can take go there now.
 function moveToMs(lane) {
+  let moved = 0;
   for (const q of [lane.qUrgent, lane.qNormal]) {
     const stay = q.filter((job) => !(job.toMs && job.toMs()));   // in order
+    moved += q.length - stay.length;
     q.splice(0, q.length, ...stay);
   }
+  if (moved) laneNote("moved " + moved + " from google to microsoft");
 }
 
 // Take the next batch: the head job decides the target language (one request
@@ -756,6 +777,12 @@ async function pump(lane, only) {
       const batch = takeBatch(lane, only);
       if (!batch.length) break;
       lane.gateUntil = Date.now() + lane.minIntervalMs;
+      const sentAt = Date.now();   // YTDS-DUAL: laneTrace
+      if (lane.id === "gtx" || lane.id === "ms") {
+        laneNote(lane.id + " send " + batch.length + (batch.some((j) => j.urgent) ? " (on screen)" : "") +
+          ", " + batch.reduce((n, j) => n + j.text.length, 0) + " chars, " +
+          (lane.qUrgent.length + lane.qNormal.length) + " left");
+      }
       // Which backoff episode this send belongs to: read before the request and
       // compared after it, so a second reply carrying the SAME refusal does not
       // double a backoff the first one already doubled. Reading a field cannot
@@ -791,6 +818,7 @@ async function pump(lane, only) {
           lane.backoffMs = 0;
           persistGate(lane);
         }
+        if (lane.id === "gtx" || lane.id === "ms") laneNote(lane.id + " ok " + (Date.now() - sentAt) + "ms");
         if (lane.id === "byo") noteByoStatus("");
         const nsHeld = cacheNs() === nsBefore;
         batch.forEach((job, i) => {
@@ -806,6 +834,10 @@ async function pump(lane, only) {
         // it would leave these jobs held by a promise nobody settles — from
         // the content script's side, the worker simply stops answering.
         for (const job of batch) job.reject(err);
+        if (lane.id === "gtx" || lane.id === "ms") {
+          laneNote(lane.id + " failed " + (Date.now() - sentAt) + "ms: " + ((err && (err.code || err.status)) || "") +
+            (err && err.rateLimited ? " (limited)" : "") + " " + String((err && err.message) || err).slice(0, 60));
+        }
         if (err && err.rateLimited && era === lane.era) {
           lane.era++;
           lane.backoffMs = lane.backoffMs
@@ -813,7 +845,9 @@ async function pump(lane, only) {
             : lane.backoffBaseMs;
           // 0–25% jitter so parallel tabs don't retry in lockstep
           lane.gateUntil = Date.now() + Math.round(lane.backoffMs * (1 + Math.random() * 0.25));
+          lane.limitedAt = Date.now();                               // YTDS-DUAL: googleLately
           persistGate(lane);
+          laneNote(lane.id + " backoff " + lane.backoffMs + "ms");   // YTDS-DUAL
           if (lane === gtxLane) moveToMs(lane);   // YTDS-DUAL
         }
         if (lane.id === "byo") noteByoStatus((err && err.code) || "failed");
@@ -863,8 +897,18 @@ async function translate(text, targetLang, urgent, sourceLang, noShed) {   // YT
     enqueue(ln, job);
   });
   // YTDS-DUAL: Google limited → Microsoft for this sentence (ms-translate.puml).
-  if (lane !== gtxLane || !msUsable(sl, targetLang)) return run(lane);
+  if (lane !== gtxLane || !msUsable(sl, targetLang)) {
+    // YTDS-DUAL: why the sentence on screen waits for Google (laneTrace).
+    if (urgent && lane === gtxLane && backingOff(gtxLane)) {
+      laneNote("on screen waits for google: microsoft " + (!cfg.msTranslate ? "off" : backingOff(msLane) ? "backing off"
+        : msRefused.has(sl + ">" + targetLang) ? "refused " + sl + ">" + targetLang : "unusable"));
+    }
+    return run(lane);
+  }
   if (backingOff(gtxLane)) return run(msLane);
+  // YTDS-DUAL: Google refused in the last 10 minutes: the sentence on screen
+  // goes to Microsoft first; packs keep trying Google, which finds out when it is back.
+  if (urgent && googleLately()) return run(msLane).catch(() => run(gtxLane));
   return run(gtxLane).catch((err) => {
     if (err && (err.rateLimited || err.shed) && msUsable(sl, targetLang)) return run(msLane);
     throw err;
@@ -2875,7 +2919,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         download: all.filter((j) => j.noShed).length,
         backoffMs: lane.backoffMs || 0, gateLeftMs: Math.max(0, (lane.gateUntil || 0) - Date.now()) };
     };
-    try { sendResponse({ ok: true, gtx: one(gtxLane), ms: one(msLane) }); } catch (_e) { sendResponse({ ok: false }); }
+    try { sendResponse({ ok: true, gtx: one(gtxLane), ms: one(msLane), trace: laneTrace.slice() }); } catch (_e) { sendResponse({ ok: false }); }
     return false;
   }
   if (msg && msg.type === "tlangLimited") {

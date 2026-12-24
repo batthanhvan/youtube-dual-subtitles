@@ -2529,6 +2529,7 @@
       err: dualErr ? { where: dualErr.where, msg: dualErr.msg,
         ago: Math.round((performance.now() - dualErr.at) / 1000) } : null,
       now: Math.round(performance.now()),
+      wall: Date.now(),             // lines the timeline up with the worker's (clock time)
       trace: dualTrace.slice()
     };
   }

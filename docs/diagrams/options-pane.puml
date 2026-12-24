@@ -11,6 +11,7 @@ database "chrome.storage.sync" as S
 participant "popup (toolbar)\nand content.js" as X
 
 U -> O : open Settings (menu ▾, gear, <color:purple>first run #start</color>)
+note over O : <color:purple>before the script runs: the HTML shows Getting started (English);</color>\n<color:purple>the API key pane and provider list are data-ytds-hidden</color>
 O -> O : showSection(hash)\n<color:blue>unknown or hidden → "options"</color>
 opt <color:purple>#start (first run, or the nav's first item)</color>
   O -> O : <color:purple>secWelcome: hero, 3 steps (open a video; ▾ menu;</color>\n<color:purple>a Short: the button top right), cards: GitHub star, Issues,</color>\n<color:purple>GitHub Sponsors, PayPal (new tab each)</color>

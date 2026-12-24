@@ -429,7 +429,7 @@
    * The next pack to translate ahead: sentences not translated and not being
    * asked, from group `from` to the end, then from the start; same caps as a
    * download pack.
-   * @param {{text:string}[]} groups
+   * @param {{text:string, start?:number}[]} groups start in ms
    * @param {Map<number,string>} trans
    * @param {Set<number>} busy
    * @param {number} from
@@ -454,7 +454,12 @@
     const start = Math.min(Math.max(from | 0, 0), n);
     // Sentence times known (seconds): the first pack ends FIRST_EXTRA sentences
     // after the span it must cover; it never wraps to the start of the video.
-    const t0 = first && start < n && Number.isFinite(groups[start].start) ? groups[start].start : null;
+    // YTDS-DUAL: sentence times are in ms (YouTube's tStartMs); the spans,
+    // the horizon and `until` are in seconds. Comparing ms with seconds cut
+    // every pack after its first sentence (2026-12-24: Google sent no pack,
+    // Microsoft's held one sentence).
+    const sec = (i) => (Number.isFinite(groups[i].start) ? groups[i].start / 1000 : NaN);
+    const t0 = first && start < n && Number.isFinite(sec(start)) ? sec(start) : null;
     const horizon = Number.isFinite(until) ? until : null;   // YTDS-DUAL: AHEAD_SEC
     const span = watching && !first ? PACK_SPAN_SEC * Math.max(1, Number(rate) || 1) : 0;   // YTDS-DUAL
     let spanFrom = null;
@@ -462,19 +467,18 @@
     for (let k = 0; k < n && out.length < cap.items; k++) {
       const i = (start + k) % n;
       if ((t0 !== null || horizon !== null) && i < start) break;
-      if (horizon !== null && Number.isFinite(groups[i].start) && groups[i].start > horizon) break;
-      if (span && Number.isFinite(groups[i].start) && spanFrom !== null && groups[i].start - spanFrom > span) break;
+      if (horizon !== null && sec(i) > horizon) break;
+      if (span && spanFrom !== null && sec(i) - spanFrom > span) break;
       // YTDS-DUAL: refill only when less than AHEAD_SEC - one pack is left
       // translated ahead: one 60 s pack a minute, not one sentence a pack.
-      if (span && horizon !== null && !out.length && Number.isFinite(groups[i].start) &&
-          groups[i].start > horizon - span) break;
+      if (span && horizon !== null && !out.length && sec(i) > horizon - span) break;
       const t = oneLine(groups[i].text);
       if (!t || trans.has(i) || busy.has(i)) continue;
       if (out.length && chars + t.length + 1 > cap.chars) break;
-      if (t0 !== null && out.length && groups[i].start - t0 > firstPackSpan(chars + t.length + 1, service, rate) &&
+      if (t0 !== null && out.length && sec(i) - t0 > firstPackSpan(chars + t.length + 1, service, rate) &&
           ++extra > FIRST_EXTRA) break;
       out.push(i);
-      if (spanFrom === null) spanFrom = groups[i].start;
+      if (spanFrom === null && Number.isFinite(sec(i))) spanFrom = sec(i);
       chars += t.length + 1;
     }
     return out;

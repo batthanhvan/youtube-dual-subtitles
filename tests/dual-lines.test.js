@@ -322,7 +322,7 @@ test("mislabeledScript leaves real tracks alone", () => {
 test("nextPack: a first pack with sentence times covers until the next pack can answer, and 3 more", () => {
   const { firstPackSpan } = require("../dual-lines.js");
   // one 40-character sentence every 3 s
-  const g = Array.from({ length: 100 }, (_, i) => ({ text: "x".repeat(40), start: 10 + i * 3 }));
+  const g = Array.from({ length: 100 }, (_, i) => ({ text: "x".repeat(40), start: (10 + i * 3) * 1000 }));
   // Microsoft: 1 s of answers + 41 chars / 550 per second ≈ 1.07 s: sentence 0 covers it
   // (the next one starts 3 s later, past the span), then 3 extra
   assert.ok(Math.abs(firstPackSpan(41, "ms", 1) - 1.075) < 0.01);
@@ -341,11 +341,11 @@ test("nextPack: a first pack with sentence times covers until the next pack can 
 test("nextPack while watching: a later pack covers 60 s of video (× rate); a download takes full packs", () => {
   const { PACK_SPAN_SEC } = require("../dual-lines.js");
   assert.equal(PACK_SPAN_SEC, 60);
-  const g = Array.from({ length: 3000 }, (_, i) => ({ text: "x".repeat(20), start: i * 2 }));   // 2 s apart
+  const g = Array.from({ length: 3000 }, (_, i) => ({ text: "x".repeat(20), start: (i * 2) * 1000 }));   // 2 s apart
   const none = new Map(), busy = new Set();
   assert.equal(nextPack(g, none, busy, 0, "ms", false, 1, true).length, 31);    // 0..60 s
   assert.equal(nextPack(g, none, busy, 0, "ms", false, 2, true).length, 61);    // 2x: 120 s
-  const short = Array.from({ length: 3000 }, (_, i) => ({ text: "x", start: i * 0.5 }));
+  const short = Array.from({ length: 3000 }, (_, i) => ({ text: "x", start: (i * 0.5) * 1000 }));
   assert.equal(nextPack(short, none, busy, 0, "gtx", false, 1, true).length, 50);   // Google's cap first
   assert.equal(nextPack(g, none, busy, 0, "ms", false, 1).length, 1000);           // download
 });
@@ -353,7 +353,7 @@ test("nextPack while watching: a later pack covers 60 s of video (× rate); a do
 test("nextPack while watching: nothing past the horizon, no wrap; a download has none", () => {
   const { AHEAD_SEC } = require("../dual-lines.js");
   assert.equal(AHEAD_SEC, 300);
-  const g = Array.from({ length: 1000 }, (_, i) => ({ text: "x".repeat(20), start: i * 2 }));   // 2 s apart
+  const g = Array.from({ length: 1000 }, (_, i) => ({ text: "x".repeat(20), start: (i * 2) * 1000 }));   // 2 s apart
   const none = new Map(), busy = new Set();
   // at 100 s (sentence 50), horizon 400 s: sentences 50..200
   const p = nextPack(g, none, busy, 50, "ms", false, 1, false, 100 + AHEAD_SEC);
@@ -367,7 +367,7 @@ test("nextPack while watching: nothing past the horizon, no wrap; a download has
 
 test("nextPack while watching: refills only when under 4 minutes are left ahead", () => {
   const { AHEAD_SEC } = require("../dual-lines.js");
-  const g = Array.from({ length: 1000 }, (_, i) => ({ text: "x".repeat(20), start: i * 2 }));
+  const g = Array.from({ length: 1000 }, (_, i) => ({ text: "x".repeat(20), start: (i * 2) * 1000 }));
   // translated up to 300 s (sentences 0..150); playing at 10 s: 290 s ahead → wait
   const done = new Map(Array.from({ length: 151 }, (_, i) => [i, "t"]));
   assert.deepEqual(nextPack(g, done, new Set(), 5, "ms", false, 1, true, 10 + AHEAD_SEC), []);
@@ -376,7 +376,7 @@ test("nextPack while watching: refills only when under 4 minutes are left ahead"
   // at 63 s it is 239 s ahead (< 240): one 60 s pack, 302..362 s
   const p = nextPack(g, done, new Set(), 31, "ms", false, 1, true, 63 + AHEAD_SEC);
   assert.equal(p[0], 151);
-  assert.equal(g[p[p.length - 1]].start, 362);
+  assert.equal(g[p[p.length - 1]].start, 362000);
 });
 
 test("failedAtFor: a failed sentence is asked again when a service opens, within 1-10 s", () => {
@@ -426,4 +426,16 @@ test("playerNotReady: no line because the player's data was not this video's", (
   assert.equal(playerNotReady({ primary: null, secondary: null, playerVid: "v1" }), false);   // really no captions
   assert.equal(playerNotReady({ primary: null, secondary: null }), false);                    // older inject
   assert.equal(playerNotReady({ primary: { cues: [] }, secondary: null, playerVid: "" }), false);
+});
+
+test("nextPack with real times (ms) while watching: packs hold many sentences", () => {
+  // the shape of a real line: tStartMs, a sentence every 2.2 s, video at 0 s
+  const g = Array.from({ length: 600 }, (_, i) => ({ text: "x".repeat(45), start: 160 + i * 2200 }));
+  const first = nextPack(g, new Map(), new Set(), 0, "ms", true, 1, true, 0 + 300);
+  assert.ok(first.length >= 4, "first pack: " + first.length);     // was 1 (ms compared with seconds)
+  const busy = new Set(first);
+  const gtx = nextPack(g, new Map(), busy, 0, "gtx", true, 1, true, 300);
+  assert.ok(gtx.length >= 4, "Google first pack: " + gtx.length);  // was 0
+  const later = nextPack(g, new Map(), new Set([...first, ...gtx]), 0, "ms", false, 1, true, 300);
+  assert.ok(later.length >= 25, "60 s pack: " + later.length);     // 60 s / 2.2 s ≈ 27
 });

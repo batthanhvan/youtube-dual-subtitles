@@ -89,12 +89,22 @@
     // YTDS-DUAL: which code Chrome runs, not just the version number: the
     // same 1.0.0 can be an old unzipped copy or a folder not reloaded.
     try {
-      const files = ["inject.js", "content.js", "dual-sources.js", "dual-lines.js", "background.js"];
+      const files = self.YTDS_dualDiag.BUILD_FILES;
       const texts = await Promise.all(files.map((f) => fetch(chrome.runtime.getURL(f)).then((r) => r.text())));
       const m = chrome.runtime.getManifest();
       L.push("build: " + self.YTDS_dualDiag.buildPrint(texts) + (m && m.update_url ? " (store)" : " (unpacked)"));
     } catch (_e) { L.push("build: unknown"); }
     L.push("browser: " + navigator.userAgent);
+    // YTDS-DUAL: errors of the popup, Settings and worker (err-log.js), and
+    // whether Chrome gives this build's strings at all (empty = the page
+    // shows upstream's Chinese defaults).
+    try {
+      const got = await chrome.storage.local.get({ ytdsErrLog: [] });
+      L.push(...self.YTDS_dualDiag.errLogLines(got.ytdsErrLog));
+    } catch (e) { L.push("extension-errors: unreadable (" + String((e && e.message) || e).slice(0, 80) + ")"); }
+    try {
+      L.push("strings: " + (chrome.i18n.getMessage("extName") ? "ok" : "EMPTY (Chrome gives no text for this build)"));
+    } catch (_e) { L.push("strings: unreadable"); }
     let ui = "";
     try { ui = (chrome.i18n && chrome.i18n.getUILanguage()) || ""; } catch (_e) { /* ignore */ }
     // Read the settings this page does not keep in `state`. state holds what the

@@ -123,7 +123,28 @@
     return "https://www.youtube.com/watch?v=" + m[2] + (s ? "&t=" + s + "s" : "");
   }
 
-  const api = { dualVerdict, dualDiagLines, queueText, buildPrint, videoLink };
+  // The files whose text makes the "build:" print (diag.js, scripts/build-print.js).
+  const BUILD_FILES = ["inject.js", "content.js", "dual-sources.js", "dual-lines.js", "background.js",
+    "popup.js", "options.js", "diag.js", "dual-diag.js", "err-log.js"];
+
+  /**
+   * The errors err-log.js kept, newest last: a header that says how many, and
+   * one line each ("<time> <page> <kind>: <text> @ <file:line>").
+   * @param {{at:string,page:string,kind:string,text:string,where:string}[]} list
+   */
+  function errLogLines(list) {
+    const l = Array.isArray(list) ? list : [];
+    if (!l.length) return ["extension-errors: none"];
+    const out = ["extension-errors: " + l.length + " (popup, Settings, worker; newest last)"];
+    for (const e of l) {
+      const text = String((e && e.text) || "").split("\n").slice(0, 3).join(" | ");
+      out.push("  " + (e && e.at || "?") + " " + (e && e.page || "?") + " " + (e && e.kind || "?") + ": " +
+        text + (e && e.where ? " @ " + e.where : ""));
+    }
+    return out;
+  }
+
+  const api = { dualVerdict, dualDiagLines, queueText, buildPrint, videoLink, BUILD_FILES, errLogLines };
   root.YTDS_dualDiag = api;
   if (typeof module === "object" && module.exports) module.exports = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

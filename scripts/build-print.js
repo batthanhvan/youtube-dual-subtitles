@@ -5,5 +5,5 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { buildPrint } = require("../dual-diag.js");
 const ROOT = path.join(__dirname, "..");
-const files = ["inject.js", "content.js", "dual-sources.js", "dual-lines.js", "background.js"];
+const { BUILD_FILES: files } = require("../dual-diag.js");
 console.log(buildPrint(files.map((f) => fs.readFileSync(path.join(ROOT, f), "utf8"))));

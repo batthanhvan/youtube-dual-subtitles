@@ -136,7 +136,8 @@ On Shorts the button and its ▾ sit at the top right, next to ⋮.
 Popup or **Settings → About** → **Copy diagnostic info**, then paste it into a
 [new issue](https://github.com/batthanhvan/youtube-dual-subtitles/issues).
 It copies to your clipboard only: extension version, browser, settings, translation status,
-video ids, and for each line its source, what it shows now (a few words) and a short timeline.
+video ids, and for each line its source, what it shows now (a few words) and a short timeline,
+plus the extension's own recent errors (so a broken Settings page can be reported from the popup).
 Its `dual:` line says what keeps the subtitles off the screen. Read it before posting.
 </details>
 

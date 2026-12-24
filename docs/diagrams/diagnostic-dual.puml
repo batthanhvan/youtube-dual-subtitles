@@ -19,6 +19,7 @@ C -> C : <color:purple>dualNote(): last 30 events, time since the page loaded:</
 == on the button ==
 U -> G : Copy diagnostic info
 G -> G : <color:purple>build: fingerprint of inject / content / dual-sources /</color>\n<color:purple>dual-lines / background (buildPrint); unpacked or store</color>
+G -> G : <color:purple>extension-errors: storage.local ytdsErrLog, written by err-log.js</color>\n<color:purple>(first script of popup / Settings / worker: errors, scripts that fail</color>\n<color:purple>to load, rejections; last 12) and strings: ok / EMPTY</color>
 G -> B : <color:purple>queueStatus</color>
 B --> G : <color:purple>per lane: urgent, ahead, for a download, gate</color>
 G -> C : engineStatus (upstream)

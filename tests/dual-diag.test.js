@@ -86,3 +86,18 @@ test("videoLink: id and second only", () => {
   assert.equal(videoLink("shorts -k2pmVZUHrc", 5), "https://www.youtube.com/shorts/-k2pmVZUHrc");
   assert.equal(videoLink("youtube /feed/subscriptions", 3), "");
 });
+
+test("errLogLines: none, or one line per kept error", () => {
+  const { errLogLines } = require("../dual-diag.js");
+  assert.deepEqual(errLogLines([]), ["extension-errors: none"]);
+  const out = errLogLines([{ at: "2026-12-24T07:00:00.000Z", page: "options.html", kind: "error",
+    text: "TypeError: x is null\n    at a (options.js:1:2)\n    at b\n    at c", where: "options.js:1200:5" }]);
+  assert.equal(out[0], "extension-errors: 1 (popup, Settings, worker; newest last)");
+  assert.equal(out[1], "  2026-12-24T07:00:00.000Z options.html error: TypeError: x is null |     at a (options.js:1:2) |     at b @ options.js:1200:5");
+});
+
+test("BUILD_FILES all exist", () => {
+  const fs = require("node:fs");
+  const path = require("node:path");
+  for (const f of require("../dual-diag.js").BUILD_FILES) assert.ok(fs.existsSync(path.join(__dirname, "..", f)), f);
+});

@@ -15,6 +15,7 @@
 // ahead of prefetch. No internal retries for transport errors: a failed request
 // is simply re-issued by content.js when its cue is next active.
 
+importScripts("err-log.js");   // YTDS-DUAL: first, so a failing import is kept for the diagnostic
 importScripts("providers.js", "languages.js", "fonts.js", "ms-translate.js");   // YTDS-DUAL: + ms-translate.js
 const PROVIDERS = self.YTDS_PROVIDERS;
 const LANGS = self.YTDS_LANGS;

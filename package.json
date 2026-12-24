@@ -1,6 +1,6 @@
 {
   "name": "dual-subtitles-for-youtube-auto-translate",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
   "description": "Chrome extension: two subtitle lines on YouTube in languages you choose (English on top, Vietnamese below by default).",
   "license": "SEE LICENSE IN README.md",

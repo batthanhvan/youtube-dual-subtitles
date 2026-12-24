@@ -1431,7 +1431,7 @@
     "message": "Trên Shorts, nút và ▾ nằm ở góc trên bên phải, cạnh ⋮; − / + ở đó chỉ đổi cỡ chữ của Shorts."
   },
   "welS3Alt": {
-    "message": "Một Shorts dọc có hai dòng phụ đề, cạnh thanh chỉnh cỡ chữ"
+    "message": "Một Shorts: nút phụ đề và mũi tên ở góc trên bên phải, cạnh ⋮; menu mở xuống bên dưới"
   },
   "welSupTitle": {
     "message": "Thấy hữu ích? Giúp dự án lớn lên"
@@ -1440,7 +1440,7 @@
     "message": "Gắn sao trên GitHub"
   },
   "welStarBody": {
-    "message": "Để người khác cũng tìm thấy."
+    "message": "Miễn phí, chỉ một cú nhấp, và giúp người khác tìm thấy."
   },
   "welIssue": {
     "message": "Báo lỗi"

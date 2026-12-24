@@ -66,6 +66,8 @@ More options: the toolbar icon (popup) or **Settings**.
 </tr>
 </table>
 
+<img src="docs/images/menu-where.svg" alt="Where the button and its ▾ menu are: on a video at the bottom right, before CC, the menu opening above; on a Short at the top right, next to ⋮, the menu opening below" width="720">
+
 Videos and Shorts keep their own size, so a size that fits a wide video does not crowd a phone-shaped Short:
 
 <img src="docs/images/sizes.svg" alt="A video at 80% and a Short at 100%: two separate sliders in the popup, Size on videos and Size on Shorts; the ▾ menu's − / + changes the one you are watching" width="720">
@@ -144,7 +146,7 @@ Microsoft Translator. Nothing goes to the developer. [Details](PRIVACY.md)
 
 ## Support
 
-If this extension helps you, please **star ⭐ the repository** so others can find it too.
+If this extension helps you, please **star ⭐ the repository**: it's free, takes one click, and helps others find it.
 
 If you appreciate my work, a small gesture like buying me a coffee ☕ would mean a lot:
 

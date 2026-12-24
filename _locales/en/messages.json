@@ -1446,7 +1446,7 @@
     "description": "Getting started, step 3 text."
   },
   "welS3Alt": {
-    "message": "A vertical Short with two subtitle lines, next to a size slider",
+    "message": "A Short: the subtitle button and its arrow at the top right, next to ⋮; its menu opens below",
     "description": "Getting started, step 3 drawing: screen reader text."
   },
   "welSupTitle": {
@@ -1458,7 +1458,7 @@
     "description": "Getting started card: link to the repository."
   },
   "welStarBody": {
-    "message": "So others can find it too.",
+    "message": "It's free, takes one click, and helps others find it.",
     "description": "Getting started card text."
   },
   "welIssue": {

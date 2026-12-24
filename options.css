@@ -738,3 +738,27 @@ input[hidden] { display: none; }
   .orow { flex-wrap: wrap; }
   .oskins { flex-basis: 100%; grid-template-columns: minmax(0, 1fr); }
 }
+
+/* YTDS-DUAL: Getting started (secWelcome): a short hero, upstream's steps,
+   then four cards to star, report and support the project. */
+.owel-hero { display: flex; align-items: center; gap: 16px; margin: 0 0 18px; }
+.owel-hero img { border-radius: 14px; flex: none; }
+.owel-hero h2 { margin: 0 0 4px; font-size: 20px; font-weight: 650; letter-spacing: -.01em; text-wrap: balance; }
+.owel-hero p { margin: 0; color: var(--muted); font-size: 14.5px; }
+.owel-h { margin: 26px 0 10px; }
+.owel-sup { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.owel-card {
+  display: flex; flex-direction: column; gap: 4px; padding: 14px 16px;
+  background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
+  color: var(--txt); text-decoration: none; transition: border-color .15s, background .15s;
+}
+.owel-card:hover { border-color: var(--accent); background: var(--accent-dim); }
+.owel-card b { font-size: 14.5px; font-weight: 600; }
+.owel-card span:not(.owel-ic) { color: var(--muted); font-size: 13px; line-height: 1.45; }
+.owel-ic { font-size: 20px; line-height: 1; margin-bottom: 4px; }
+.owel-foot { margin: 16px 2px 0; }
+@media (max-width: 720px) {
+  .ostep, .ostep:nth-child(even) { grid-template-columns: 1fr; }
+  .ostep:nth-child(even) .ostep-txt { order: 0; }
+}
+@media (max-width: 520px) { .owel-sup { grid-template-columns: 1fr; } }

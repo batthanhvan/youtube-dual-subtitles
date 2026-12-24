@@ -1379,11 +1379,15 @@
   "fontsOnlyFor": {
     "message": "Chỉ phông chữ vẽ được $LANG$",
     "description": "Subtitle fonts: filter switch; $LANG$ = the language of the line being looked at.",
-    "placeholders": { "lang": { "content": "$1" } }
+    "placeholders": {
+      "lang": {
+        "content": "$1"
+      }
+    }
   },
   "menuSmaller": {
     "message": "Phụ đề nhỏ hơn",
-    "description": "Player menu: size \u2212 button (screen readers)."
+    "description": "Player menu: size − button (screen readers)."
   },
   "menuLarger": {
     "message": "Phụ đề lớn hơn",
@@ -1392,5 +1396,71 @@
   "fontsPreviewHere": {
     "message": "Xem trước ở đây",
     "description": "Subtitle fonts: makes this line the one a font from the lists is tried on."
+  },
+  "welIntro": {
+    "message": "Hai dòng phụ đề, không cần cài đặt gì. Đây là tất cả những gì cần biết."
+  },
+  "welTitle": {
+    "message": "Hai dòng phụ đề trên mọi video YouTube"
+  },
+  "welLead": {
+    "message": "Không cần cài đặt: mở một video có phụ đề là xong."
+  },
+  "welS1Title": {
+    "message": "Mở một video"
+  },
+  "welS1Body": {
+    "message": "Dòng 1 và dòng 2 tự hiện, mỗi dòng một ngôn ngữ bạn chọn. Ưu tiên phụ đề của chính YouTube; khi YouTube không dịch được thì Google hoặc Microsoft dịch."
+  },
+  "welS1Alt": {
+    "message": "Trình phát có hai dòng phụ đề"
+  },
+  "welS2Title": {
+    "message": "Mọi thứ nằm trong ▾ trên trình phát"
+  },
+  "welS2Body": {
+    "message": "Mũi tên cạnh nút của tiện ích: bật/tắt phụ đề, hai ngôn ngữ (⇄ để đảo), cỡ chữ và chữ đậm, kéo phụ đề, tải phụ đề, đặt lại kiểu."
+  },
+  "welS2Alt": {
+    "message": "Thanh điều khiển của trình phát: mũi tên cạnh nút phụ đề mở một menu nhỏ"
+  },
+  "welS3Title": {
+    "message": "Shorts có cỡ chữ riêng"
+  },
+  "welS3Body": {
+    "message": "Trên Shorts, nút và ▾ nằm ở góc trên bên phải, cạnh ⋮; − / + ở đó chỉ đổi cỡ chữ của Shorts."
+  },
+  "welS3Alt": {
+    "message": "Một Shorts dọc có hai dòng phụ đề, cạnh thanh chỉnh cỡ chữ"
+  },
+  "welSupTitle": {
+    "message": "Thấy hữu ích? Giúp dự án lớn lên"
+  },
+  "welStar": {
+    "message": "Gắn sao trên GitHub"
+  },
+  "welStarBody": {
+    "message": "Để người khác cũng tìm thấy."
+  },
+  "welIssue": {
+    "message": "Báo lỗi"
+  },
+  "welIssueBody": {
+    "message": "Hoặc góp ý tưởng. Giới thiệu → Sao chép thông tin chẩn đoán sẽ giúp ích."
+  },
+  "welSponsor": {
+    "message": "GitHub Sponsors"
+  },
+  "welSponsorBody": {
+    "message": "Ủng hộ hằng tháng."
+  },
+  "welCoffee": {
+    "message": "Mời một ly cà phê"
+  },
+  "welCoffeeBody": {
+    "message": "Cảm ơn một lần qua PayPal."
+  },
+  "welFoot": {
+    "message": "Miễn phí và mã nguồn mở (GPLv3). Không tài khoản, không AI, không theo dõi."
   }
 }

@@ -190,7 +190,7 @@ Surveyed in `popup.html`, `options.html`, `content.js` (`MENU_ROWS`, `ensureTogg
 
 | Pane | Today | Cat. | Action |
 |---|---|:---:|---|
-| Getting started | upstream's guide | C | Hidden: replaced by **Options**, the popup's settings in a frame (`popup.html?in=settings`, no gear, no Download card; `docs/diagrams/options-pane.puml`). First run opens `#options` |
+| Getting started | upstream's guide | C | Replaced 2026-12-24 by this project's welcome (`secWelcome`, first in the navigation, first run opens `#start`): three steps with upstream's drawing style (open a video; the ▾ menu; on a Short the button at the top right, size kept apart), then cards to star the repository, report a problem (Issues), GitHub Sponsors and PayPal, the same links as the README's Support. Upstream's `secStart` stays hidden. Next comes **Options**, the popup's settings in a frame (`popup.html?in=settings`, no gear, no Download card); a Settings page opened without a hash still lands on Options (`docs/diagrams/options-pane.puml`) |
 | Translation service | API keys for LLM/DeepL, local model | **A** | Hide from the navigation |
 | Translation languages | which languages the `targetLang` list offers | B | Keep: it now narrows both language pickers (1.6) |
 | Subtitle fonts | system fonts, font import | B | Keep (needs the `fontSettings` permission). Its preview shows the two lines as the popup does: line 1 and line 2 languages, order and look; two font pickers (Line 1, Line 2), each with two ticks, "Preview here" (a font from the lists is tried on that line) and "Only fonts that can draw <its language>" (one or both lines), replace "Check for" (`docs/diagrams/font-mirror.puml`) |

@@ -1,7 +1,8 @@
 @startuml options-pane
 ' Settings → "Options": the popup's settings inside the options page
 ' (options.html / options.js, popup.html?in=settings). Blue = this project.
-title Settings page: the Options pane
+' Purple = changed 2026-12-24: Getting started is this project's welcome.
+title Settings page: Getting started and the Options pane
 
 actor Viewer as U
 participant "options.js" as O
@@ -9,8 +10,11 @@ participant "popup.html?in=settings\n(popup.js in a frame)" as P #E3F2FD
 database "chrome.storage.sync" as S
 participant "popup (toolbar)\nand content.js" as X
 
-U -> O : open Settings (menu ▾, gear, first run #options)
-O -> O : showSection(hash)\n<color:blue>unknown, hidden or "start" → "options"</color>
+U -> O : open Settings (menu ▾, gear, <color:purple>first run #start</color>)
+O -> O : showSection(hash)\n<color:blue>unknown or hidden → "options"</color>
+opt <color:purple>#start (first run, or the nav's first item)</color>
+  O -> O : <color:purple>secWelcome: hero, 3 steps (open a video; ▾ menu;</color>\n<color:purple>a Short: the button top right), cards: GitHub star, Issues,</color>\n<color:purple>GitHub Sponsors, PayPal (new tab each)</color>
+end
 O -> P : <color:blue>loadOptionsFrame(): src = popup.html?in=settings (once)</color>
 P -> P : <color:blue>IN_SETTINGS: html.ytds-in-settings</color>\n<color:blue>no fixed width, no gear, no Download card</color>
 P -> O : <color:blue>height = body height, set a frame later and only on change</color>\n<color:blue>(ResizeObserver; grows and shrinks, no observer loop)</color>
@@ -20,9 +24,9 @@ S -> X : onChanged: the video and an open popup follow
 U -> P : "Manage languages…" / "Manage fonts…"
 P -> O : <color:blue>parent location.hash = #langs / #fonts</color>\n(no new tab)
 note right of O
-  Nav: Options, Translation languages,
-  Subtitle fonts, About.
-  Hidden: Getting started (replaced),
+  Nav: <color:purple>Getting started</color>, Options,
+  Translation languages, Subtitle fonts, About.
+  Hidden: upstream's Getting started (secStart),
   Translation service, Read aloud (AI).
 end note
 @enduml

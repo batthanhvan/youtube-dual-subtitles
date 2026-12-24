@@ -1102,7 +1102,7 @@ function removeLang(code) {
 // page instead of an API key form they have no reason to fill in yet.
 const SECTIONS = {
   options: { el: "secOptions", title: "optNavOptions", intro: "optOptionsIntro" },   // YTDS-DUAL
-  start: { el: "secStart", title: "optNavStart", intro: "startIntro" },
+  start: { el: "secWelcome", title: "optNavStart", intro: "welIntro" },   // YTDS-DUAL: was secStart
   setup: { el: "detail", title: "optTitle", intro: "optIntro" },
   langs: { el: "secLangs", title: "optNavLangs", intro: "langsIntro" },
   fonts: { el: "secFonts", title: "optNavFonts", intro: "fontsIntro" },
@@ -1110,9 +1110,9 @@ const SECTIONS = {
   about: { el: "secAbout", title: "optNavAbout", intro: "aboutIntro" }
 };
 
-// YTDS-DUAL: hidden (AI): these panes are never shown; nor is Getting started,
-// replaced by Options. Their links land on Options.
-const HIDDEN_SECTIONS = new Set(["setup", "readaloud", "start"]);
+// YTDS-DUAL: hidden (AI): these panes are never shown. Their links land on
+// Options. Getting started shows this project's welcome (secWelcome).
+const HIDDEN_SECTIONS = new Set(["setup", "readaloud"]);
 
 // YTDS-DUAL: the Options pane is the popup in a frame (popup.js hides what
 // only makes sense next to a video). Loaded on first view; its height follows

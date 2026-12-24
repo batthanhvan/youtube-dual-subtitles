@@ -43,8 +43,9 @@
       <nav class="onav" id="onav" aria-label="设置分区" data-i18n-aria="optSections">
         <!-- YTDS-DUAL: "Options" (the popup's settings, popup.html?in=settings)
              replaces "Getting started", which stays hidden. -->
+        <!-- YTDS-DUAL: Getting started is this project's welcome (secWelcome). -->
+        <button type="button" class="onav-item" data-sec="start" data-i18n="optNavStart">新手入门</button>
         <button type="button" class="onav-item" data-sec="options" data-i18n="optNavOptions">Options</button>
-        <button type="button" class="onav-item" data-sec="start" data-ytds-hidden data-i18n="optNavStart">新手入门</button>
         <!-- YTDS-DUAL: hidden (AI): own-key translation services. -->
         <button type="button" class="onav-item on" data-sec="setup" data-ytds-hidden data-i18n="optNavSetup">翻译服务</button>
         <button type="button" class="onav-item" data-sec="langs" data-i18n="optNavLangs">译文语言列表</button>
@@ -352,6 +353,122 @@
         </li>
       </ol>
 
+    </section>
+
+    <!-- YTDS-DUAL: this project's Getting started: three steps, then where to
+         star, report and support it. Upstream's secStart (above) stays hidden;
+         its drawings and step layout are reused (MIT). -->
+    <section class="odetail ostart" id="secWelcome" hidden>
+      <div class="owel-hero">
+        <img src="icons/icon128.png" alt="" width="56" height="56">
+        <div>
+          <h2 data-i18n="welTitle">Two subtitle lines on every YouTube video</h2>
+          <p data-i18n="welLead">Nothing to set up: open a video with captions.</p>
+        </div>
+      </div>
+      <ol class="osteps">
+        <li class="ostep">
+          <div class="ostep-txt">
+            <span class="ostep-n" aria-hidden="true">1</span>
+            <h2 data-i18n="welS1Title">Open a video</h2>
+            <p data-i18n="welS1Body">Line 1 and line 2 appear by themselves, each in the language you pick. YouTube's own captions come first; Google or Microsoft translate when YouTube cannot.</p>
+          </div>
+          <div class="ostep-art">
+            <div class="odemo" role="img" data-i18n-aria="welS1Alt" aria-label="A player with two subtitle lines">
+              <svg viewBox="0 0 300 170" aria-hidden="true">
+                <rect x="1" y="1" width="298" height="168" rx="9" fill="#000" stroke="var(--line)"/>
+                <rect x="1" y="144" width="298" height="25" fill="#141414"/>
+                <rect x="14" y="155" width="169" height="3" rx="1.5" fill="var(--accent)" opacity=".9"/>
+                <rect x="183" y="155" width="103" height="3" rx="1.5" fill="#4a4a4a"/>
+                <rect x="62" y="77" width="176" height="44" rx="6" fill="#080808" opacity=".62"/>
+              </svg>
+              <div class="odemo-cap cap-s1" aria-hidden="true">
+                <p class="cap-orig" data-i18n="sampleOrig">The quick brown fox</p>
+                <p class="cap-trans" data-i18n="sampleTrans">Con cáo nâu nhanh nhẹn</p>
+              </div>
+            </div>
+          </div>
+        </li>
+        <li class="ostep">
+          <div class="ostep-txt">
+            <span class="ostep-n" aria-hidden="true">2</span>
+            <h2 data-i18n="welS2Title">Everything is in ▾ on the player</h2>
+            <p data-i18n="welS2Body">The arrow next to the extension's button: subtitles on or off, the two languages (⇄ swaps them), size and bold, drag subtitles, download them, reset style.</p>
+          </div>
+          <div class="ostep-art">
+            <div class="odemo" role="img" data-i18n-aria="welS2Alt" aria-label="The player's control bar: an arrow next to the subtitle button opens a small menu">
+              <svg viewBox="0 0 300 170" aria-hidden="true">
+                <rect x="1" y="1" width="298" height="168" rx="9" fill="#000" stroke="var(--line)"/>
+                <rect x="1" y="144" width="298" height="25" fill="#141414"/>
+                <rect x="14" y="155" width="120" height="3" rx="1.5" fill="var(--accent)" opacity=".9"/>
+                <rect x="134" y="155" width="96" height="3" rx="1.5" fill="#4a4a4a"/>
+                <rect x="240" y="147.5" width="24" height="16" rx="3.4" fill="none" stroke="#e8e8e8" stroke-width="1.6"/>
+                <rect x="244" y="152" width="8" height="2.2" rx="1.1" fill="#e8e8e8"/>
+                <rect x="244" y="156.6" width="13" height="2.2" rx="1.1" fill="#e8e8e8"/>
+                <path d="M271 152.5 l4.4 5.6 4.4 -5.6 z" fill="var(--accent)"/>
+                <rect x="192" y="50" width="94" height="88" rx="8" fill="#1f2124" stroke="var(--line)"/>
+                <rect x="201" y="61" width="9" height="9" rx="2.5" fill="none" stroke="#8c9095" stroke-width="1.5"/>
+                <rect x="216" y="63.5" width="52" height="4" rx="2" fill="#8c9095"/>
+                <rect x="201" y="81" width="9" height="9" rx="2.5" fill="none" stroke="#8c9095" stroke-width="1.5"/>
+                <rect x="216" y="83.5" width="44" height="4" rx="2" fill="#8c9095"/>
+                <rect x="201" y="101" width="9" height="9" rx="2.5" fill="none" stroke="#8c9095" stroke-width="1.5"/>
+                <rect x="216" y="103.5" width="48" height="4" rx="2" fill="#8c9095"/>
+                <rect x="199" y="118" width="80" height="1" fill="#2a2d31"/>
+                <rect x="216" y="125.5" width="40" height="4" rx="2" fill="#8c9095"/>
+              </svg>
+            </div>
+          </div>
+        </li>
+        <li class="ostep">
+          <div class="ostep-txt">
+            <span class="ostep-n" aria-hidden="true">3</span>
+            <h2 data-i18n="welS3Title">Shorts have their own size</h2>
+            <p data-i18n="welS3Body">On a Short the button and its ▾ sit at the top right, next to ⋮; − / + there changes the size of Shorts only.</p>
+          </div>
+          <div class="ostep-art">
+            <div class="odemo" role="img" data-i18n-aria="welS3Alt" aria-label="A vertical Short with two subtitle lines, next to a size slider">
+              <svg viewBox="0 0 300 170" aria-hidden="true">
+                <rect x="1" y="1" width="298" height="168" rx="9" fill="#101114" stroke="var(--line)"/>
+                <rect x="40" y="12" width="82" height="146" rx="9" fill="#000" stroke="var(--line)"/>
+                <rect x="50" y="104" width="62" height="11" rx="2.5" fill="#080808" stroke="#333"/>
+                <rect x="56" y="108.5" width="50" height="2.6" rx="1.3" fill="#fff"/>
+                <rect x="52" y="118" width="58" height="11" rx="2.5" fill="#080808" stroke="#333"/>
+                <rect x="57" y="122.5" width="48" height="2.6" rx="1.3" fill="#ffe98a"/>
+                <rect x="146" y="62" width="134" height="46" rx="8" fill="#1f2124" stroke="var(--line)"/>
+                <rect x="158" y="74" width="62" height="4" rx="2" fill="#8c9095"/>
+                <rect x="250" y="74" width="20" height="4" rx="2" fill="#e8e8e8"/>
+                <rect x="158" y="92" width="110" height="4" rx="2" fill="#3a3d42"/>
+                <rect x="158" y="92" width="34" height="4" rx="2" fill="var(--accent)"/>
+                <circle cx="192" cy="94" r="5.5" fill="var(--accent)"/>
+              </svg>
+            </div>
+          </div>
+        </li>
+      </ol>
+      <h2 class="olabel owel-h" data-i18n="welSupTitle">Like it? Help it grow</h2>
+      <div class="owel-sup">
+        <a class="owel-card" href="https://github.com/batthanhvan/youtube-dual-subtitles" target="_blank" rel="noopener">
+          <span class="owel-ic" aria-hidden="true">⭐</span>
+          <b data-i18n="welStar">Star on GitHub</b>
+          <span data-i18n="welStarBody">So others can find it too.</span>
+        </a>
+        <a class="owel-card" href="https://github.com/batthanhvan/youtube-dual-subtitles/issues" target="_blank" rel="noopener">
+          <span class="owel-ic" aria-hidden="true">🐞</span>
+          <b data-i18n="welIssue">Report a problem</b>
+          <span data-i18n="welIssueBody">Or suggest an idea. About → Copy diagnostic info helps.</span>
+        </a>
+        <a class="owel-card" href="https://github.com/sponsors/batthanhvan" target="_blank" rel="noopener">
+          <span class="owel-ic" aria-hidden="true">💜</span>
+          <b data-i18n="welSponsor">GitHub Sponsors</b>
+          <span data-i18n="welSponsorBody">Support the work every month.</span>
+        </a>
+        <a class="owel-card" href="https://paypal.me/anphungvan" target="_blank" rel="noopener">
+          <span class="owel-ic" aria-hidden="true">☕</span>
+          <b data-i18n="welCoffee">Buy me a coffee</b>
+          <span data-i18n="welCoffeeBody">A one-time thank-you through PayPal.</span>
+        </a>
+      </div>
+      <p class="ohint owel-foot" data-i18n="welFoot">Free and open source (GPLv3). No account, no AI, no tracking.</p>
     </section>
 
     <!-- --------------------------------- langs ---------------------------- -->

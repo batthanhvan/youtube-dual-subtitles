@@ -1383,11 +1383,15 @@
   "fontsOnlyFor": {
     "message": "Only fonts that can draw $LANG$",
     "description": "Subtitle fonts: filter switch; $LANG$ = the language of the line being looked at.",
-    "placeholders": { "lang": { "content": "$1" } }
+    "placeholders": {
+      "lang": {
+        "content": "$1"
+      }
+    }
   },
   "menuSmaller": {
     "message": "Smaller subtitles",
-    "description": "Player menu: size \u2212 button (screen readers)."
+    "description": "Player menu: size − button (screen readers)."
   },
   "menuLarger": {
     "message": "Larger subtitles",
@@ -1396,5 +1400,93 @@
   "fontsPreviewHere": {
     "message": "Preview here",
     "description": "Subtitle fonts: makes this line the one a font from the lists is tried on."
+  },
+  "welIntro": {
+    "message": "Two lines, nothing to set up. Here is all there is to know.",
+    "description": "Settings page: intro of the Getting started pane."
+  },
+  "welTitle": {
+    "message": "Two subtitle lines on every YouTube video",
+    "description": "Getting started: heading next to the logo."
+  },
+  "welLead": {
+    "message": "Nothing to set up: open a video with captions.",
+    "description": "Getting started: line under the heading."
+  },
+  "welS1Title": {
+    "message": "Open a video",
+    "description": "Getting started, step 1 title."
+  },
+  "welS1Body": {
+    "message": "Line 1 and line 2 appear by themselves, each in the language you pick. YouTube's own captions come first; Google or Microsoft translate when YouTube cannot.",
+    "description": "Getting started, step 1 text."
+  },
+  "welS1Alt": {
+    "message": "A player with two subtitle lines",
+    "description": "Getting started, step 1 drawing: screen reader text."
+  },
+  "welS2Title": {
+    "message": "Everything is in ▾ on the player",
+    "description": "Getting started, step 2 title."
+  },
+  "welS2Body": {
+    "message": "The arrow next to the extension's button: subtitles on or off, the two languages (⇄ swaps them), size and bold, drag subtitles, download them, reset style.",
+    "description": "Getting started, step 2 text."
+  },
+  "welS2Alt": {
+    "message": "The player's control bar: an arrow next to the subtitle button opens a small menu",
+    "description": "Getting started, step 2 drawing: screen reader text."
+  },
+  "welS3Title": {
+    "message": "Shorts have their own size",
+    "description": "Getting started, step 3 title."
+  },
+  "welS3Body": {
+    "message": "On a Short the button and its ▾ sit at the top right, next to ⋮; − / + there changes the size of Shorts only.",
+    "description": "Getting started, step 3 text."
+  },
+  "welS3Alt": {
+    "message": "A vertical Short with two subtitle lines, next to a size slider",
+    "description": "Getting started, step 3 drawing: screen reader text."
+  },
+  "welSupTitle": {
+    "message": "Like it? Help it grow",
+    "description": "Getting started: heading over the support cards."
+  },
+  "welStar": {
+    "message": "Star on GitHub",
+    "description": "Getting started card: link to the repository."
+  },
+  "welStarBody": {
+    "message": "So others can find it too.",
+    "description": "Getting started card text."
+  },
+  "welIssue": {
+    "message": "Report a problem",
+    "description": "Getting started card: link to GitHub Issues."
+  },
+  "welIssueBody": {
+    "message": "Or suggest an idea. About → Copy diagnostic info helps.",
+    "description": "Getting started card text."
+  },
+  "welSponsor": {
+    "message": "GitHub Sponsors",
+    "description": "Getting started card: link to GitHub Sponsors."
+  },
+  "welSponsorBody": {
+    "message": "Support the work every month.",
+    "description": "Getting started card text."
+  },
+  "welCoffee": {
+    "message": "Buy me a coffee",
+    "description": "Getting started card: link to PayPal."
+  },
+  "welCoffeeBody": {
+    "message": "A one-time thank-you through PayPal.",
+    "description": "Getting started card text."
+  },
+  "welFoot": {
+    "message": "Free and open source (GPLv3). No account, no AI, no tracking.",
+    "description": "Getting started: last line."
   }
 }

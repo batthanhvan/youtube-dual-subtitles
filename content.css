@@ -90,6 +90,11 @@ html.ytds-active .caption-window {
 }
 
 .ytds-line:empty { display: none; }
+/* YTDS-DUAL: while the other line shows text, an empty line keeps one row of
+   space, unseen, so the box bottom-anchored on the video does not shrink and
+   the other line does not drop by a row and jump back when the text arrives. */
+.ytds-line.ytds-hold:empty { display: inline-block; visibility: hidden; }
+.ytds-line.ytds-hold:empty::before { content: "\00a0"; }
 
 /* ---- draggable handle -------------------------------------------------- */
 /* The overlay itself stays pointer-events:none so the player keeps receiving

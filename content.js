@@ -1333,6 +1333,9 @@
     const tEmpty = !settings.showTranslation || !transEl.textContent;
     const empty = oEmpty && tEmpty;
     overlay.classList.toggle("ytds-empty", empty);
+    // YTDS-DUAL: an empty line keeps its row while the other has text.
+    origEl.classList.toggle("ytds-hold", !empty && settings.showOriginal && !origEl.textContent);
+    transEl.classList.toggle("ytds-hold", !empty && settings.showTranslation && !transEl.textContent);
     fitRowWidth(origEl);            // YTDS-DUAL
     fitRowWidth(transEl);
     // The moment there is something on screen is the moment the grip is worth

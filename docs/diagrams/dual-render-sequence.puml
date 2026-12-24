@@ -109,6 +109,9 @@ loop every 120 ms (dualTick)
   end
 end
 
+D -> O : <color:purple>updateEmptyState: a shown line that is empty while the other has text</color>
+note right of O : <color:purple>keeps one unseen row (ytds-hold), so the box anchored at the\nbottom does not shrink and the other line does not drop 38 px\nand jump back (changed 2026-12-24; both empty: hidden as before)</color>
+
 note over C, D
   Video change or disable: teardownAll() also stops the dual loop
   and drops its state. Upstream's scraping of YouTube's own captions

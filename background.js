@@ -382,6 +382,8 @@ function makeLane(opts) {
     backoffBaseMs: opts.backoffBaseMs,
     backoffMaxMs: opts.backoffMaxMs,
     backoffShedMs: opts.backoffShedMs,
+    limitWaitMs: opts.limitWaitMs || 0,           // YTDS-DUAL
+    transientBaseMs: opts.transientBaseMs || 0,   // YTDS-DUAL
     coalesceMs: opts.coalesceMs,       // 0 = send immediately (no batching)
     maxBatch: opts.maxBatch,
     maxBatchChars: opts.maxBatchChars,
@@ -430,6 +432,8 @@ const gtxLane = makeLane({
   backoffBaseMs: 2000,
   backoffMaxMs: 60000,
   backoffShedMs: 8000,             // deep backoff: refuse prefetch outright
+  limitWaitMs: 60000,              // YTDS-DUAL: refused → Retry-After or 60 s
+  transientBaseMs: 5000,           // YTDS-DUAL: an error → 5 s doubling to 60 s
   coalesceMs: 0,
   maxBatch: 1,
   maxBatchChars: Infinity,
@@ -497,6 +501,19 @@ const MS = self.YTDS_ms;
 const MS_TIMEOUT_MS = 20000;
 const msRefused = new Set();       // "sl>tl" pairs Microsoft answered 400 to
 
+// YTDS-DUAL: the wait a refusal asks for (Retry-After: seconds or a date),
+// at most 5 minutes; 0 when it says nothing (or a redirect hides it).
+function retryAfterMs(res) {
+  try {
+    const v = res && res.headers && res.headers.get("retry-after");
+    if (!v) return 0;
+    const ms = /^\d+$/.test(v.trim()) ? Number(v) * 1000 : Date.parse(v) - Date.now();
+    return Number.isFinite(ms) && ms > 0 ? Math.min(ms, 300000) : 0;
+  } catch (_e) {
+    return 0;
+  }
+}
+
 async function msFetch(texts, targetLang, sourceLang) {
   let res;
   try {
@@ -508,10 +525,13 @@ async function msFetch(texts, targetLang, sourceLang) {
   } catch (_e) {
     throw tag(new Error("ms fetch failed"), { netfail: true, code: "netfail" });
   }
+  // YTDS-DUAL: refused (429, 403, a redirect) waits Retry-After or 60 s; a
+  // server error (5xx) is an error, 5 s doubling (was: a refusal).
   if (res.type === "opaqueredirect" || res.status === 429 || res.status === 403 ||
-      res.status === 503 || (res.status >= 300 && res.status < 400)) {
-    throw tag(new Error("ms http " + res.status), { rateLimited: true, code: "limited" });
+      (res.status >= 300 && res.status < 400)) {
+    throw tag(new Error("ms http " + res.status), { rateLimited: true, code: "limited", retryAfterMs: retryAfterMs(res) });
   }
+  if (res.status >= 500) throw tag(new Error("ms http " + res.status), { transient: true, code: "http" + res.status });
   if (res.status === 400) {
     // A language it does not have (seen with "iw"); too big is avoided by the pack caps.
     msRefused.add((sourceLang || "") + ">" + targetLang);
@@ -533,6 +553,8 @@ const msLane = makeLane({
   backoffBaseMs: 2000,
   backoffMaxMs: 60000,
   backoffShedMs: 8000,
+  limitWaitMs: 60000,              // refused → Retry-After or 60 s
+  transientBaseMs: 5000,           // an error → 5 s doubling to 60 s
   coalesceMs: 0,
   maxBatch: 1,
   maxBatchChars: Infinity,
@@ -887,7 +909,7 @@ async function pump(lane, only) {
         if (lane.backoffMs && era === lane.era) {
           lane.backoffMs = 0;
           persistGate(lane);
-          const from = lane.blockFrom || lane.limitedAt;   // YTDS-DUAL: laneBlocks
+          const from = lane.blockFrom;   // YTDS-DUAL: laneBlocks (a refusal, not an error)
           if (from && (lane.id === "gtx" || lane.id === "ms")) {
             laneBlocks.push({ id: lane.id, from, ms: Date.now() - from, refusals: lane.refusals || 0 });
             if (laneBlocks.length > 10) laneBlocks.shift();
@@ -921,19 +943,32 @@ async function pump(lane, only) {
           reqNote([sentAt, lane.id, reqKind(batch), reqTexts(batch), reqChars(batch), err && err.rateLimited ? "refused" : "failed",
             Date.now() - sentAt, String((err && (err.code || err.status)) || "").slice(0, 20)]);   // YTDS-DUAL
         }
-        if (err && err.rateLimited && era === lane.era) {
+        // YTDS-DUAL: a network failure or a server error (5xx) gates too,
+        // on lanes that say how (transientBaseMs); before, it was asked again at once.
+        const transient = !!(err && !err.rateLimited && (err.netfail || err.transient) && lane.transientBaseMs);
+        if (err && (err.rateLimited || transient) && era === lane.era) {
           lane.era++;
-          if (!lane.backoffMs || !lane.blockFrom) lane.blockFrom = lane.blockFrom || Date.now();   // YTDS-DUAL
-          lane.refusals = (lane.refusals || 0) + 1;                                              // YTDS-DUAL
-          lane.backoffMs = lane.backoffMs
-            ? Math.min(lane.backoffMs * 2, lane.backoffMaxMs)
-            : lane.backoffBaseMs;
+          if (err.rateLimited) {
+            if (!lane.backoffMs || !lane.blockFrom) lane.blockFrom = lane.blockFrom || Date.now();   // YTDS-DUAL
+            lane.refusals = (lane.refusals || 0) + 1;                                              // YTDS-DUAL
+          }
+          // YTDS-DUAL: refused → the service's Retry-After, else a fixed wait
+          // (limitWaitMs, 60 s on Google and Microsoft); an error → 5 s doubling
+          // to 60 s. Before: 2 s doubling, so a block was asked 5 times in its
+          // first minute (2+4+8+16+32 s).
+          lane.backoffMs = err.rateLimited && lane.limitWaitMs
+            ? (err.retryAfterMs > 0 ? err.retryAfterMs : lane.limitWaitMs)
+            : transient
+              ? (lane.backoffMs ? Math.min(lane.backoffMs * 2, lane.backoffMaxMs) : lane.transientBaseMs)
+              : lane.backoffMs
+                ? Math.min(lane.backoffMs * 2, lane.backoffMaxMs)
+                : lane.backoffBaseMs;
           // 0–25% jitter so parallel tabs don't retry in lockstep
           lane.gateUntil = Date.now() + Math.round(lane.backoffMs * (1 + Math.random() * 0.25));
-          lane.limitedAt = Date.now();                               // YTDS-DUAL: googleLately
+          if (err.rateLimited) lane.limitedAt = Date.now();          // YTDS-DUAL: googleLately
           persistGate(lane);
-          laneNote(lane.id + " backoff " + lane.backoffMs + "ms");   // YTDS-DUAL
-          if (lane === gtxLane) moveToMs(lane);   // YTDS-DUAL
+          laneNote(lane.id + " backoff " + lane.backoffMs + "ms" + (transient ? " (error)" : err.retryAfterMs > 0 ? " (Retry-After)" : ""));   // YTDS-DUAL
+          if (lane === gtxLane && err.rateLimited) moveToMs(lane);   // YTDS-DUAL
         }
         if (lane.id === "byo") noteByoStatus((err && err.code) || "failed");
       }
@@ -1055,9 +1090,10 @@ async function gtxFetch(text, targetLang, attempt, sourceLang) {
   if (res.type === "opaqueredirect" || (res.status >= 300 && res.status < 400)) {
     throw tag(new Error("translate redirected (blocked)"), { rateLimited: true, code: "limited" });
   }
-  if (res.status === 429 || res.status === 403 || res.status === 503) {
-    throw tag(new Error("translate http " + res.status), { rateLimited: true, code: "limited" });
+  if (res.status === 429 || res.status === 403) {   // YTDS-DUAL: 503 is an error now
+    throw tag(new Error("translate http " + res.status), { rateLimited: true, code: "limited", retryAfterMs: retryAfterMs(res) });
   }
+  if (res.status >= 500) throw tag(new Error("translate http " + res.status), { transient: true, code: "http" + res.status });   // YTDS-DUAL
   if (!res.ok) throw new Error("translate http " + res.status);
   const data = await res.json();
 

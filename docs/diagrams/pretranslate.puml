@@ -31,7 +31,7 @@ group <color:blue>translate ahead (shown lines only)</color>
       BG -> G : POST (over 1500 chars), redirects not followed
       alt Google blocks the network
         G --> BG : 302 to google.com/sorry (CAPTCHA)
-        BG -> BG : rate limited: back off 2 s … 60 s
+        BG -> BG : rate limited: <color:purple>wait 60 s (or Retry-After; was 2 s … 60 s doubling)</color>
       else
         G --> BG : one line per sentence
       end

@@ -25,14 +25,21 @@ function area() {
   };
 }
 
-function loadWorker(openAfterMs) {
+// reply(svc, n, url): a response for the n-th request to that service, or null
+// for the default (refuse before openAfterMs, then answer).
+function loadWorker(openAfterMs, reply) {
   let handler = null;
   const t0 = Date.now();
   const sent = [];
   const refuse = { ok: false, status: 429, type: "basic", headers: { get: () => null }, text: async () => "", json: async () => ({}) };
+  const count = { gtx: 0, ms: 0 };
   const fetch = async (url, opt) => {
     const u = String(url);
     const open = Date.now() - t0 >= openAfterMs;
+    const svc = u.includes("translate.googleapis") ? "gtx" : u.includes("edge.microsoft.com") ? "ms" : "";
+    const custom = reply && svc ? reply(svc, count[svc]++, u) : null;
+    if (custom === "netfail") throw new TypeError("Failed to fetch");
+    if (custom) return custom;
     if (u.includes("translate.googleapis")) {
       const q = decodeURIComponent((u.split("&q=")[1] || "").replace(/\+/g, " "));
       sent.push({ at: Date.now() - t0, svc: "gtx", q, open });
@@ -69,11 +76,14 @@ function loadWorker(openAfterMs) {
   vm.createContext(ctx);
   vm.runInContext(fs.readFileSync(path.join(ROOT, "background.js"), "utf8"), ctx, { filename: "background.js" });
   const ask = (m) => new Promise((res) => handler(m, { tab: { id: 7 } }, res));
-  return { ask, sent, t0 };
+  const run = (code) => vm.runInContext(code, ctx);
+  return { ask, sent, t0, run };
 }
 
 test("worker: while both services refuse, each line keeps one sentence on screen queued", { timeout: 20000 }, async () => {
   const w = loadWorker(2500);
+  // a refusal waits 60 s in the extension; 1 s here, so the test ends
+  w.run("gtxLane.limitWaitMs = 1000; msLane.limitWaitMs = 1000;");
   await new Promise((r) => setTimeout(r, 200));
   const replies = {};
   const jobs = [];
@@ -102,4 +112,36 @@ test("worker: while both services refuse, each line keeps one sentence on screen
   assert.equal(qs.reqs.length, w.sent.length);
   assert.ok(qs.reqs.every((e) => e[2] === "screen"));
   assert.equal(qs.reqs.filter((e) => e[5] === "refused").length, w.sent.filter((x) => !x.open).length);
+});
+
+test("worker: a refusal waits Retry-After or 60 s; a server error 5 s, doubling", { timeout: 20000 }, async () => {
+  const status = (code, retryAfter) => ({ ok: false, status: code, type: "basic",
+    headers: { get: (h) => (h.toLowerCase() === "retry-after" ? retryAfter || null : null) },
+    text: async () => "", json: async () => ({}) });
+  const plan = { gtx: [status(429)], ms: [status(429, "7")] };
+  const w = loadWorker(1e9, (svc, n) => (plan[svc] && plan[svc][n]) || status(500));
+  await new Promise((r) => setTimeout(r, 200));
+  const lanes = () => w.ask({ type: "queueStatus" });
+  // Microsoft off for the Google case: settings come from storage.sync
+  w.run("cfg.msTranslate = false;");
+  await w.ask({ type: "translate", text: "a", targetLang: "en", sourceLang: "vi", urgent: true });
+  let q = await lanes();
+  assert.equal(q.gtx.backoffMs, 60000);                     // no Retry-After: a fixed 60 s
+  assert.ok(q.gtx.gateLeftMs > 55000 && q.gtx.gateLeftMs <= 75000, String(q.gtx.gateLeftMs));
+  // Microsoft refuses with Retry-After: 7
+  w.run("cfg.msTranslate = true; gtxLane.backoffMs = 0; gtxLane.gateUntil = 0;");
+  await w.ask({ type: "translatePack", texts: ["b"], targetLang: "en", sourceLang: "vi" });
+  q = await lanes();
+  assert.equal(q.ms.backoffMs, 7000);
+  // a server error: 5 s, then 10 s (the gate is cleared between the two tries)
+  w.run("msLane.backoffMs = 0; msLane.gateUntil = 0; msLane.era++;");
+  await w.ask({ type: "translatePack", texts: ["c"], targetLang: "en", sourceLang: "vi" });
+  q = await lanes();
+  assert.equal(q.ms.backoffMs, 5000);
+  w.run("msLane.gateUntil = 0;");
+  await w.ask({ type: "translatePack", texts: ["d"], targetLang: "en", sourceLang: "vi" });
+  q = await lanes();
+  assert.equal(q.ms.backoffMs, 10000);
+  // an error is not a refusal: no block is counted
+  assert.ok(!(q.blocks || []).some((b) => b.id === "ms" && !b.open && b.refusals === 0));
 });

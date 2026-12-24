@@ -15,7 +15,7 @@ const ROOT = path.resolve(__dirname, "..");
 // Repository files the extension does not need at run time.
 const EXCLUDE = [
   /^tests\//, /^docs\//, /^scripts\//, /^\.github\//,
-  /^\.git/, /^package(-lock)?\.json$/, /^CLAUDE\.md$/, /^CONTRIBUTING\.md$/
+  /^\.git/, /^\.editorconfig$/, /^package(-lock)?\.json$/, /^CLAUDE\.md$/, /^CONTRIBUTING\.md$/
 ];
 
 /** Committed files to ship, sorted so the zip is the same on every machine. */

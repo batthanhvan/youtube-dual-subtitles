@@ -364,6 +364,7 @@ Do not request new permissions without asking the maintainer.
   - Update or delete a comment in the same change as the code it describes.
   - Applies to code written for this project; upstream's own comments stay as they are.
 - Plain JavaScript, `"use strict"`, IIFEs, as upstream.
+- Text files: UTF-8, LF, 2-space indent, no trailing spaces, a final newline (`.editorconfig`; `.gitattributes` keeps LF in every checkout; `tests/text-style.test.js` checks it). No formatter is run over the code: reformatting upstream's files would make merging its fixes conflict everywhere.
 
 ---
 

@@ -118,6 +118,7 @@ npm test
 |---|---|
 | Rules (source choice, sentences, files, sizes…) | `tests/*.test.js`, Node's test runner |
 | Manifest and zip contents | `tests/package.test.js` |
+| Text style: LF, 2-space indent, no trailing spaces (`.editorconfig`) | `tests/text-style.test.js` |
 | Real videos | Load unpacked; cases T01–T19 of `CLAUDE.md` 1.4; log in `tests/manual-videos.md` |
 
 ## Coding guidelines

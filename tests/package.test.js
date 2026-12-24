@@ -38,7 +38,7 @@ test("the zip ships the license files and leaves out tests, docs and notes", () 
     assert.ok(files.includes(f), f);
   }
   for (const f of files) {
-    assert.ok(!/^(tests|docs|scripts)\/|^CLAUDE\.md$|\.local\.md$|^package\.json$/.test(f), f);
+    assert.ok(!/^(tests|docs|scripts)\/|^CLAUDE\.md$|\.local\.md$|^package\.json$|^\.(editorconfig|git)/.test(f), f);
   }
 });
 

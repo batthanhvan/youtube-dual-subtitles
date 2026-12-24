@@ -29,9 +29,10 @@ note right of C
   <color:purple>detached / none), ad, source track, audio, each line: mode,</color>
   <color:purple>cues, sentences translated / stored / asking / failed,</color>
   <color:purple>sentence now and text shown (≤ 40 characters), download,</color>
-  <color:purple>last error, timeline</color>
+  <color:purple>last error, timeline; per Google line how long the</color>
+  <color:purple>sentences on screen waited (ready / median / 90% / max / never)</color>
 end note
-G -> F : <color:purple>queueText, dualDiagLines</color>
+G -> F : <color:purple>queueText, blockLines (each time Google / Microsoft refused:</color>\n<color:purple>when, how many refusals, until it answered again), dualDiagLines</color>
 F -> F : <color:purple>dualVerdict: the first of off · no data · other video ·</color>\n<color:purple>cleared · loop stopped · box not visible · ad · a line with a</color>\n<color:purple>sentence now and nothing shown · a recent error</color>
 F --> G : <color:purple>"dual: ok" or "dual: PROBLEM: …", then the lines;</color>\n<color:purple>link: the video at the second watched (videoLink)</color>
 G --> U : clipboard

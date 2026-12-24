@@ -1494,5 +1494,13 @@
   },
   "menuReport": {
     "message": "Report a problem"
+  },
+  "dualWaitLimited": {
+    "message": "Translation paused by the service, retrying in $SEC$ s",
+    "placeholders": {
+      "sec": {
+        "content": "$1"
+      }
+    }
   }
 }

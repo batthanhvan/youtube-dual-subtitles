@@ -1468,5 +1468,13 @@
   },
   "menuReport": {
     "message": "Báo lỗi"
+  },
+  "dualWaitLimited": {
+    "message": "Dịch vụ dịch đang tạm chặn, thử lại sau $SEC$ giây",
+    "placeholders": {
+      "sec": {
+        "content": "$1"
+      }
+    }
   }
 }

@@ -328,6 +328,15 @@ function laneNote(text) {
   laneTrace.push([Date.now(), String(text)]);
   if (laneTrace.length > 40) laneTrace.shift();
 }
+// YTDS-DUAL: each time a service refused and then answered again: from the
+// first refusal to that answer, and how many refusals (the real waits).
+const laneBlocks = [];
+// YTDS-DUAL: until the first service is open again (ms), for content.js to
+// say so on screen; Microsoft counts only when it is on.
+function laneWaitMs() {
+  const left = (l) => backingOff(l) ? Math.max(0, l.gateUntil - Date.now()) : 0;
+  return cfg.msTranslate ? Math.min(left(gtxLane), left(msLane)) : left(gtxLane);
+}
 
 function makeLane(opts) {
   return {
@@ -536,7 +545,8 @@ function persistGate(lane) {
   try {
     sessionStore.set({
       [lane.persistKey]: { gateUntil: lane.gateUntil, backoffMs: lane.backoffMs, ts: Date.now(),
-        limitedAt: lane.limitedAt || 0 }   // YTDS-DUAL: googleLately survives a worker restart
+        limitedAt: lane.limitedAt || 0,   // YTDS-DUAL: googleLately survives a worker restart
+        blockFrom: lane.blockFrom || 0, refusals: lane.refusals || 0 }   // YTDS-DUAL: laneBlocks too
     });
   } catch (_e) { /* ignore */ }
 }
@@ -595,6 +605,8 @@ const hydrated = sessionStore
         lane.gateUntil = Number(g.gateUntil) || 0;
         lane.backoffMs = Number(g.backoffMs) || 0;
         lane.limitedAt = Number(g.limitedAt) || 0;   // YTDS-DUAL
+        lane.blockFrom = Number(g.blockFrom) || 0;   // YTDS-DUAL
+        lane.refusals = Number(g.refusals) || 0;     // YTDS-DUAL
       }
       const tg = got && got.ytdsTlangGate;
       if (tg) {
@@ -817,6 +829,14 @@ async function pump(lane, only) {
         if (lane.backoffMs && era === lane.era) {
           lane.backoffMs = 0;
           persistGate(lane);
+          const from = lane.blockFrom || lane.limitedAt;   // YTDS-DUAL: laneBlocks
+          if (from && (lane.id === "gtx" || lane.id === "ms")) {
+            laneBlocks.push({ id: lane.id, from, ms: Date.now() - from, refusals: lane.refusals || 0 });
+            if (laneBlocks.length > 10) laneBlocks.shift();
+            laneNote(lane.id + " open again after " + Math.round((Date.now() - from) / 1000) + " s, " + (lane.refusals || 0) + " refusals");
+          }
+          lane.blockFrom = 0;
+          lane.refusals = 0;
         }
         if (lane.id === "gtx" || lane.id === "ms") laneNote(lane.id + " ok " + (Date.now() - sentAt) + "ms");
         if (lane.id === "byo") noteByoStatus("");
@@ -840,6 +860,8 @@ async function pump(lane, only) {
         }
         if (err && err.rateLimited && era === lane.era) {
           lane.era++;
+          if (!lane.backoffMs || !lane.blockFrom) lane.blockFrom = lane.blockFrom || Date.now();   // YTDS-DUAL
+          lane.refusals = (lane.refusals || 0) + 1;                                              // YTDS-DUAL
           lane.backoffMs = lane.backoffMs
             ? Math.min(lane.backoffMs * 2, lane.backoffMaxMs)
             : lane.backoffBaseMs;
@@ -2919,7 +2941,11 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         download: all.filter((j) => j.noShed).length,
         backoffMs: lane.backoffMs || 0, gateLeftMs: Math.max(0, (lane.gateUntil || 0) - Date.now()) };
     };
-    try { sendResponse({ ok: true, gtx: one(gtxLane), ms: one(msLane), trace: laneTrace.slice() }); } catch (_e) { sendResponse({ ok: false }); }
+    const now = Date.now();
+    const open = [gtxLane, msLane].filter((l) => l.backoffMs && (l.blockFrom || l.limitedAt))   // YTDS-DUAL: blocked now
+      .map((l) => ({ id: l.id, from: l.blockFrom || l.limitedAt, ms: now - (l.blockFrom || l.limitedAt), refusals: l.refusals || 0, open: true }));
+    try { sendResponse({ ok: true, gtx: one(gtxLane), ms: one(msLane), trace: laneTrace.slice(),
+      blocks: laneBlocks.concat(open), msOn: !!cfg.msTranslate }); } catch (_e) { sendResponse({ ok: false }); }
     return false;
   }
   if (msg && msg.type === "tlangLimited") {
@@ -2984,7 +3010,9 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         stale: !!(err && err.stale),
         authFailed: !!(err && err.authFailed),
         noPerm: !!(err && err.noPerm),
-        noKey: !!(err && err.noKey)
+        noKey: !!(err && err.noKey),
+        limited: !!(err && (err.rateLimited || err.shed)),   // YTDS-DUAL: say so on screen
+        waitMs: laneWaitMs()                                 // YTDS-DUAL
       }));
     return true; // keep the message channel open for the async response
   }

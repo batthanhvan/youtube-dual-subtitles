@@ -90,15 +90,19 @@ loop every 120 ms (dualTick)
         end
         alt sentence already translated
           D -> O : the sentence
+          note right of D : <color:purple>waits: ready at once, or how long it waited (2026-12-24)</color>
         else still on its way
-          D -> L : <color:blue>pendingText(since, now, next)</color>
+          D -> L : <color:blue>pendingText(since, now, next,</color> <color:purple>status</color><color:blue>)</color>
           alt <color:blue>under 400 ms, played on into the next sentence</color>
             D -> O : <color:blue>nothing changes (no "…" flash)</color>
           else <color:blue>under 400 ms, after a jump (seek)</color>
             D -> O : <color:blue>empty (the old sentence would pair with the wrong line 1)</color>
+          else <color:purple>every service refused it (limited, waitMs from the worker)</color>
+            D -> O : <color:purple>"Translation paused by the service, retrying in N s"</color>
           else
-            D -> O : "…"
+            D -> O : <color:purple>empty (was "…", changed 2026-12-24)</color>
           end
+          note right of D : <color:purple>a failed sentence is asked again when a service\nopens (waitMs), within 1–10 s (failedAtFor)</color>
         end
       end
     end

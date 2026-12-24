@@ -2499,6 +2499,7 @@
         out.stored = L.stored || 0;
         out.inflight = (L.inflight ? L.inflight.size : 0) + (L.packing ? L.packing.size : 0);
         out.failed = L.failedAt ? L.failedAt.size : 0;
+        if (L.waits) out.waits = DL.waitSummary(L.waits);   // YTDS-DUAL
         out.loading = !!L.loading;
       }
       if (video && L.cues) {
@@ -2763,16 +2764,30 @@
     if (i < 0) return "";
     if (L.mode !== "gtx") return L.cues[i].text;
     const g = L.cueToGroup[i];
+    // YTDS-DUAL: how long each sentence on screen waits (the diagnostic's waits).
+    const W = L.waits || (L.waits = { ready: 0, waited: [], missed: [] });
+    const keep = (a, v) => { a.push(Math.round(v)); if (a.length > 200) a.shift(); };
     if (g !== L.lastGroup) {
+      if (L.waitFrom != null) keep(W.missed, now - L.waitFrom);   // left the screen untranslated
       L.groupNext = g === L.lastGroup + 1;
       L.lastGroup = g;
       L.groupSince = now;
       dualTranslate(L, g, true, now);
       for (const k of DL.lookaheadGroups(L.groups, g, t, rate)) dualTranslate(L, k, false, now);
+      if (L.trans.has(g)) { W.ready++; L.waitFrom = null; } else L.waitFrom = now;
     } else if (!L.trans.has(g)) {
       dualTranslate(L, g, true, now);     // a failed sentence, once its wait is over
     }
-    if (L.trans.has(g)) return L.trans.get(g);
+    if (L.trans.has(g)) {
+      if (L.waitFrom != null) {
+        keep(W.waited, now - L.waitFrom);
+        if (now - L.waitFrom > 3000) {
+          dualNote("line " + L.target + ": sentence " + g + " translated after " + ((now - L.waitFrom) / 1000).toFixed(1) + " s");
+        }
+        L.waitFrom = null;
+      }
+      return L.trans.get(g);
+    }
     // YTDS-DUAL: a sentence on screen still untranslated after 3 s goes in
     // the diagnostic's timeline, with where it is waiting.
     if (now - L.groupSince > 3000 && L.waitNoted !== g) {
@@ -2780,7 +2795,10 @@
       dualNote("line " + L.target + ": sentence " + g + " untranslated after 3 s (" +
         (L.inflight.has(g) ? "asked" : L.packing.has(g) ? "in a pack" : L.failedAt.has(g) ? "failed, waits 10 s" : "not asked") + ")");
     }
-    return DL.pendingText(L.groupSince, now, L.groupNext);
+    // YTDS-DUAL: both services refusing: say so instead of an empty line.
+    const left = L.failedAt.has(g) && L.limitedUntil ? Math.ceil((L.limitedUntil - now) / 1000) : 0;
+    return DL.pendingText(L.groupSince, now, L.groupNext,
+      left > 0 ? tsub("dualWaitLimited", [String(left)], "Translation paused by the service, retrying in $1$ s") : "");
   }
 
   // Google translates one sentence group of a line from its source language
@@ -2807,7 +2825,14 @@
           L.failedAt.delete(g);
           trSaveSoon(L);
         } else {
-          L.failedAt.set(g, performance.now());   // asked again after 10 s
+          // YTDS-DUAL: asked again when a service opens (waitMs), within 1-10 s.
+          const at = performance.now();
+          L.failedAt.set(g, DL.failedAtFor(at, resp && resp.waitMs));
+          L.limitedUntil = resp && resp.limited && resp.waitMs > 0 ? at + resp.waitMs : 0;
+          if (urgent && resp && resp.limited) {
+            dualNote("line " + L.target + ": sentence " + g + " refused by every service, next try in " +
+              Math.ceil((resp.waitMs || 0) / 1000) + " s");
+          }
         }
       }
     ));

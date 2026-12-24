@@ -107,15 +107,17 @@ test("gtxSourceCode: YouTube codes to Google's", () => {
   assert.equal(gtxSourceCode(""), "");
 });
 
-test("pendingText: the next sentence keeps the line for 400 ms, then an ellipsis", () => {
+test("pendingText: the next sentence keeps the line for 400 ms, then nothing (no ellipsis)", () => {
   assert.equal(pendingText(1000, 1000, true), null);
   assert.equal(pendingText(1000, 1399, true), null);
-  assert.equal(pendingText(1000, 1400, true), "…");
+  assert.equal(pendingText(1000, 1400, true), "");
+  assert.equal(pendingText(1000, 1400, true, "retrying in 5 s"), "retrying in 5 s");
+  assert.equal(pendingText(1000, 1200, true, "retrying in 5 s"), null);
 });
 
 test("pendingText: after a jump the line is empty for 400 ms, then an ellipsis", () => {
   assert.equal(pendingText(1000, 1200, false), "");
-  assert.equal(pendingText(1000, 1400, false), "…");
+  assert.equal(pendingText(1000, 1400, false), "");
 });
 
 test("lookaheadGroups: 28 s of video ahead at normal speed", () => {
@@ -375,4 +377,22 @@ test("nextPack while watching: refills only when under 4 minutes are left ahead"
   const p = nextPack(g, done, new Set(), 31, "ms", false, 1, true, 63 + AHEAD_SEC);
   assert.equal(p[0], 151);
   assert.equal(g[p[p.length - 1]].start, 362);
+});
+
+test("failedAtFor: a failed sentence is asked again when a service opens, within 1-10 s", () => {
+  const { failedAtFor } = require("../dual-lines.js");
+  const at = 50000;
+  assert.equal(retryReady(failedAtFor(at), at + 9999), false);
+  assert.equal(retryReady(failedAtFor(at), at + 10000), true);
+  assert.equal(retryReady(failedAtFor(at, 3000), at + 2999), false);
+  assert.equal(retryReady(failedAtFor(at, 3000), at + 3000), true);
+  assert.equal(retryReady(failedAtFor(at, 200), at + 1000), true);
+  assert.equal(retryReady(failedAtFor(at, 60000), at + 10000), true);
+});
+
+test("waitSummary: ready, waited (median, 90%, max) and missed", () => {
+  const { waitSummary } = require("../dual-lines.js");
+  const w = waitSummary({ ready: 5, waited: [300, 100, 2000, 500], missed: [4000, 7000] });
+  assert.deepEqual(w, { shown: 11, ready: 5, waited: 4, p50: 500, p90: 2000, max: 2000, missed: 2, missedMax: 7000 });
+  assert.equal(waitSummary(null).shown, 0);
 });

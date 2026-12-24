@@ -254,6 +254,7 @@
         chrome.runtime.sendMessage({ type: "queueStatus" }, (r) => { void chrome.runtime.lastError; clearTimeout(t); res(r); });
       });
       if (self.YTDS_dualDiag) L.push(self.YTDS_dualDiag.queueText(qs));
+      if (self.YTDS_dualDiag && self.YTDS_dualDiag.blockLines) L.push(...self.YTDS_dualDiag.blockLines(qs));   // YTDS-DUAL
     } catch (_e) { L.push("queue: unavailable"); }
     let pages = [];
   try { pages = await askYouTubeTabs(); } catch (_e) { pages = []; }

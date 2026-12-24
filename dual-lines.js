@@ -184,16 +184,46 @@
    * Text for a sentence still being translated. For the first 400 ms: null
    * (leave the line as it is) when playback just moved on to the next
    * sentence, "" after a jump (the old sentence would sit next to the wrong
-   * line 1). Then "…". Most answers arrive within 400 ms, so the line does
-   * not flash "…".
+   * line 1). Then "" (YTDS-DUAL, changed 2026-12-24: was "…", which told the
+   * viewer nothing), or `status` when one is given (both services refusing).
    * @param {number} sinceMs when the sentence became current
    * @param {number} nowMs
    * @param {boolean} [next] the sentence follows the one shown before
+   * @param {string} [status] shown instead of nothing, e.g. "retrying in 12 s"
    * @returns {string|null}
    */
-  function pendingText(sinceMs, nowMs, next) {
-    if (nowMs - sinceMs >= PENDING_ELLIPSIS_MS) return "…";
+  function pendingText(sinceMs, nowMs, next, status) {
+    if (nowMs - sinceMs >= PENDING_ELLIPSIS_MS) return status || "";
     return next ? null : "";
+  }
+
+  /**
+   * YTDS-DUAL: when a failed sentence is asked again: when a service opens
+   * (`waitMs`, from the worker), at least 1 s and at most RETRY_WAIT_MS later.
+   * @param {number} nowMs
+   * @param {number} [waitMs]
+   * @returns {number} the failedAt value for retryReady
+   */
+  function failedAtFor(nowMs, waitMs) {
+    const w = Number.isFinite(waitMs) && waitMs > 0 ? Math.min(RETRY_WAIT_MS, Math.max(1000, waitMs)) : RETRY_WAIT_MS;
+    return nowMs - RETRY_WAIT_MS + w;
+  }
+
+  /**
+   * YTDS-DUAL: how long the sentences on screen waited for their translation
+   * (content.js records it; the diagnostic prints it).
+   * @param {{ ready: number, waited: number[], missed: number[] }} w
+   *   ready: there when the sentence came on screen; waited: ms until it
+   *   came; missed: ms on screen without it
+   * @returns {{ shown: number, ready: number, waited: number, p50: number, p90: number, max: number, missed: number, missedMax: number }}
+   */
+  function waitSummary(w) {
+    const v = (w && w.waited || []).slice().sort((a, b) => a - b);
+    const m = w && w.missed || [];
+    const at = (p) => v.length ? v[Math.min(v.length - 1, Math.floor(p * v.length))] : 0;
+    const ready = w && w.ready || 0;
+    return { shown: ready + v.length + m.length, ready, waited: v.length, p50: at(0.5), p90: at(0.9),
+      max: v.length ? v[v.length - 1] : 0, missed: m.length, missedMax: m.length ? Math.max(...m) : 0 };
   }
 
   /**
@@ -505,7 +535,7 @@
   }
 
   const api = { prepareLine, prepareLines, mislabeledScript, activeIndex, withEnds, gtxSourceCode,
-    pendingText, lookaheadGroups, retryReady, lineEntries,
+    pendingText, lookaheadGroups, retryReady, lineEntries, failedAtFor, waitSummary,
     exportBatches, oneLine, splitBatch,
     nextPack, storeKey, storeOverflow, tlangKey, packCues, unpackCues, PRE_MAX_PACKS, STORE_MAX,
     PACK, FIRST_PACK, paceMs, firstPackSpan, AHEAD_SEC, PACK_SPAN_SEC, untranslated, breakBefore, breakAfter };

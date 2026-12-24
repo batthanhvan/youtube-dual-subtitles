@@ -51,7 +51,15 @@
         (L.stored ? " (" + L.stored + " from storage)" : "") +
         ", " + L.inflight + " asking, " + L.failed + " failed" + (L.loading ? ", reading storage" : "");
     }
-    return s + ", now " + q(L.cueNow) + ", showing " + q(L.shown);
+    s += ", now " + q(L.cueNow) + ", showing " + q(L.shown);
+    const w = L.waits;   // YTDS-DUAL: how long the sentences on screen waited
+    if (w && w.shown) {
+      const sec = (ms) => (ms / 1000).toFixed(1) + "s";
+      s += "\n  waits" + n + ": " + w.shown + " on screen, " + w.ready + " ready at once" +
+        (w.waited ? ", " + w.waited + " waited (median " + sec(w.p50) + ", 90% " + sec(w.p90) + ", max " + sec(w.max) + ")" : "") +
+        (w.missed ? ", " + w.missed + " never translated while shown (longest " + sec(w.missedMax) + ")" : "");
+    }
+    return s;
   }
 
   function queueText(qs) {
@@ -60,6 +68,21 @@
       (l.download ? " (" + l.download + " for a download)" : "") +
       (l.gateLeftMs ? ", gate " + Math.ceil(l.gateLeftMs / 1000) + "s left" : "");
     return "queue: " + one("google", qs.gtx) + " · " + one("microsoft", qs.ms);
+  }
+
+  /**
+   * YTDS-DUAL: each time Google or Microsoft refused: when, for how long, how
+   * many refusals; "still" when it has not answered again yet.
+   * @param {{ blocks?: { id: string, from: number, ms: number, refusals: number, open?: boolean }[], msOn?: boolean }} qs
+   * @returns {string[]}
+   */
+  function blockLines(qs) {
+    if (!qs || !qs.ok) return [];
+    const name = (id) => id === "gtx" ? "google" : id === "ms" ? "microsoft" : id;
+    const out = (qs.blocks || []).map((b) => "  " + clock(b.from) + " " + name(b.id) + " refused " + b.refusals + "x, " +
+      (b.open ? "still refusing after " : "answered again after ") + Math.round(b.ms / 1000) + " s");
+    const head = "blocked (since the worker started" + (qs.msOn === false ? "; microsoft off" : "") + "):";
+    return out.length ? [head].concat(out) : [head + " none"];
   }
 
   // Clock time hh:mm:ss.s (UTC, like the report's "time:").
@@ -161,7 +184,7 @@
     return out;
   }
 
-  const api = { dualVerdict, dualDiagLines, queueText, buildPrint, videoLink, BUILD_FILES, errLogLines, workerLines };
+  const api = { dualVerdict, dualDiagLines, queueText, buildPrint, videoLink, BUILD_FILES, errLogLines, workerLines, blockLines };
   root.YTDS_dualDiag = api;
   if (typeof module === "object" && module.exports) module.exports = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

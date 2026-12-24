@@ -116,3 +116,25 @@ test("dualDiagLines: the timeline says when the page loaded", () => {
   const out = dualDiagLines({ on: true, vid: "x", got: 1, loop: true, overlay: "visible", now: 26900, wall, trace: [], lines: {} }, "");
   assert.ok(out.some((l) => l === "timeline (seconds since the page loaded at 06:30:18.9 UTC, now 26.9):"), out.join("\n"));
 });
+
+test("blockLines: each refusal episode, still open or answered again; microsoft off", () => {
+  const { blockLines } = require("../dual-diag.js");
+  const at = Date.UTC(2026, 11, 24, 6, 57, 40, 800);
+  const L = blockLines({ ok: true, msOn: false, blocks: [
+    { id: "gtx", from: at, ms: 16400, refusals: 2 },
+    { id: "ms", from: at, ms: 42000, refusals: 5, open: true }] });
+  assert.equal(L[0], "blocked (since the worker started; microsoft off):");
+  assert.equal(L[1], "  06:57:40.8 google refused 2x, answered again after 16 s");
+  assert.equal(L[2], "  06:57:40.8 microsoft refused 5x, still refusing after 42 s");
+  assert.deepEqual(blockLines({ ok: true, blocks: [] }), ["blocked (since the worker started): none"]);
+});
+
+test("dual lines print how long the sentences on screen waited", () => {
+  const { dualDiagLines } = require("../dual-diag.js");
+  const st = { on: true, vid: "x", dualVid: "x", got: 1, lines: {
+    primary: { mode: "as-is", target: "en", cues: 3 },
+    secondary: { mode: "gtx", target: "vi", cues: 3, groups: 3, translated: 2, inflight: 0, failed: 0,
+      waits: { shown: 10, ready: 7, waited: 2, p50: 400, p90: 3100, max: 3100, missed: 1, missedMax: 5000 } } } };
+  const text = dualDiagLines(st).join("\n");
+  assert.match(text, /waits2: 10 on screen, 7 ready at once, 2 waited \(median 0\.4s, 90% 3\.1s, max 3\.1s\), 1 never translated while shown \(longest 5\.0s\)/);
+});

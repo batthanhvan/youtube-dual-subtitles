@@ -6520,9 +6520,9 @@
     if (orphaned) return;
     // YTDS-DUAL: which path called, for the diagnostic: "event", "poll" or "bfcache".
     const navBy = typeof ev === "string" ? ev : ev && ev.type ? "event" : "poll";
-    // YTDS-DUAL: two navigations for the same video, 0.7 s apart (seen
-    // 2026-12-24, bDRJCBCWqc8; most likely the URL poll below and then
-    // yt-navigate-finish, not yet confirmed: the note now says which). Tearing down
+    // YTDS-DUAL: two navigations for the same video, 0.2-0.7 s apart: the URL
+    // poll below, then yt-navigate-finish (seen 2026-12-24 in the diagnostic's
+    // "navigation (poll)" / "(event)"). Tearing down
     // lines already drawn for it left the video blank until CC was toggled:
     // nothing new asked the player for the track. The lines stay.
     const navVid = videoIdFromLocation();

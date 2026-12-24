@@ -310,8 +310,10 @@
   // can answer: this answer + the pause after it (paceMs) + the next answer,
   // times the playback rate, then FIRST_EXTRA sentences more in case the
   // guess is short (asked 2026-12-24: "about the gap between requests, a bit more").
-  // Answer times: rough, from the simulation and the worker timeline.
-  const ANSWER_MS = { gtx: 1500, ms: 1000 };
+  // Answer times: Microsoft measured 160-270 ms a request (worker timeline,
+  // 2026-12-24), doubled for larger packs; Google not measured yet (it was
+  // refusing), a guess.
+  const ANSWER_MS = { gtx: 1500, ms: 500 };
   const FIRST_EXTRA = 3;
 
   // YTDS-DUAL: while watching, translate at most this far ahead of the play

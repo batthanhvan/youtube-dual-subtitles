@@ -321,15 +321,15 @@ test("nextPack: a first pack with sentence times covers until the next pack can 
   const { firstPackSpan } = require("../dual-lines.js");
   // one 40-character sentence every 3 s
   const g = Array.from({ length: 100 }, (_, i) => ({ text: "x".repeat(40), start: 10 + i * 3 }));
-  // Microsoft: 2 s of answers + 41 chars / 550 per second ≈ 2.07 s: sentence 0 covers it
+  // Microsoft: 1 s of answers + 41 chars / 550 per second ≈ 1.07 s: sentence 0 covers it
   // (the next one starts 3 s later, past the span), then 3 extra
-  assert.ok(Math.abs(firstPackSpan(41, "ms", 1) - 2.075) < 0.01);
+  assert.ok(Math.abs(firstPackSpan(41, "ms", 1) - 1.075) < 0.01);
   assert.deepEqual(nextPack(g, new Map(), new Set(), 0, "ms", true, 1), [0, 1, 2, 3]);
   // Google is slower to answer and paces by 100 chars/s: a longer span, more sentences
   const gtx = nextPack(g, new Map(), new Set(), 0, "gtx", true, 1);
   assert.ok(gtx.length > 4, gtx.join());
-  // at 2x the same time is twice the video
-  assert.ok(nextPack(g, new Map(), new Set(), 0, "ms", true, 2).length > 4);
+  // a faster rate covers more video: at 4x, 4.3 s reaches the second sentence
+  assert.ok(nextPack(g, new Map(), new Set(), 0, "ms", true, 4).length > 4);
   // from where it plays, never wrapping to the start
   assert.deepEqual(nextPack(g, new Map(), new Set(), 98, "ms", true, 1), [98, 99]);
   // later packs keep the full caps

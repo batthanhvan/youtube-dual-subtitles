@@ -15,7 +15,7 @@ participant "<color:blue>Microsoft</color>\n<color:blue>edge.microsoft.com/trans
 note over C : only when "Also translate with Microsoft" is on;\noff: Google alone, as in pretranslate.puml
 par <color:blue>Microsoft worker</color>
   loop until nothing is left for it, 2 empty packs in a row, or a new video
-    C -> DL : <color:blue>nextPack(…, "ms"): ≤ 1000 sentences, ≤ 25,000 chars,</color>\n<color:blue>from where it plays, skipping what Google is asking</color>\n<color:green>first pack: ≤ 20 sentences, ≤ 1,500 chars (changed 2026-12-24)</color>
+    C -> DL : <color:blue>nextPack(…, "ms"): ≤ 1000 sentences, ≤ 25,000 chars,</color>\n<color:blue>from where it plays, skipping what Google is asking</color>\n<color:purple>first pack: the sentences that play until the next pack can answer</color>\n<color:purple>(2 answers + pause, × rate; firstPackSpan) + 3 more; ≤ 20, ≤ 1,500 chars</color>
     C -> BG : <color:blue>translatePack {texts[], sl, tl}</color>
     BG -> BG : <color:blue>cached sentences answered at once</color>
     BG -> M : <color:blue>POST ?from=sl&to=tl, JSON array (codes: msCode)</color>
@@ -30,7 +30,7 @@ par <color:blue>Microsoft worker</color>
   end
 else Google worker
   loop until nothing is left for it, 2 empty packs in a row, or a new video
-    C -> DL : nextPack(…, "gtx"): ≤ 50 sentences, ≤ 5000 chars\n<color:green>first pack: ≤ 20 sentences, ≤ 1,500 chars</color>
+    C -> DL : nextPack(…, "gtx"): ≤ 50 sentences, ≤ 5000 chars\n<color:purple>first pack: sized by time the same way</color>
     C -> BG : translate {one sentence per line}
     BG -> G : POST
     G --> BG : one line per sentence

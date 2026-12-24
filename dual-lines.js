@@ -304,7 +304,21 @@
   // The first pack of a video is small: a big one (Microsoft: up to 1,000
   // sentences) made the sentences on screen wait for all of it, and with
   // YouTube and Google refusing, line 1 stayed empty ~20 s (seen 2026-12-24).
-  const FIRST_PACK = { items: 20, chars: 1500 };
+  const FIRST_PACK = { items: 20, chars: 1500 };   // ceilings; the time rule below decides
+
+  // YTDS-DUAL: the first pack covers the video that plays until the NEXT pack
+  // can answer: this answer + the pause after it (paceMs) + the next answer,
+  // times the playback rate, then FIRST_EXTRA sentences more in case the
+  // guess is short (asked 2026-12-24: "about the gap between requests, a bit more").
+  // Answer times: rough, from the simulation and the worker timeline.
+  const ANSWER_MS = { gtx: 1500, ms: 1000 };
+  const FIRST_EXTRA = 3;
+
+  /** Seconds of video the first pack must cover, for `chars` characters in it. */
+  function firstPackSpan(chars, service, rate) {
+    const answer = ANSWER_MS[service] || ANSWER_MS.gtx;
+    return (2 * answer + paceMs(chars, service)) / 1000 * Math.max(1, Number(rate) || 1);
+  }
 
   /** How long to wait after a pack of `chars` characters, in ms. */
   function paceMs(chars, service) {
@@ -329,10 +343,12 @@
    * @param {Set<number>} busy
    * @param {number} from
    * @param {"gtx"|"ms"} [service] its pack caps (default gtx)
-   * @param {boolean} [first] the service's first pack: FIRST_PACK caps it
+   * @param {boolean} [first] the service's first pack: as many sentences as
+   *   play until the next pack can answer (firstPackSpan), FIRST_PACK caps it
+   * @param {number} [rate] playback rate, for the first pack's span
    * @returns {number[]}
    */
-  function nextPack(groups, trans, busy, from, service, first) {
+  function nextPack(groups, trans, busy, from, service, first, rate) {
     const full = PACK[service] || PACK.gtx;
     const cap = first ? { items: Math.min(full.items, FIRST_PACK.items),
       chars: Math.min(full.chars, FIRST_PACK.chars) } : full;
@@ -340,11 +356,18 @@
     let chars = 0;
     const n = groups.length;
     const start = Math.min(Math.max(from | 0, 0), n);
+    // Sentence times known (seconds): the first pack ends FIRST_EXTRA sentences
+    // after the span it must cover; it never wraps to the start of the video.
+    const t0 = first && start < n && Number.isFinite(groups[start].start) ? groups[start].start : null;
+    let extra = 0;
     for (let k = 0; k < n && out.length < cap.items; k++) {
       const i = (start + k) % n;
+      if (t0 !== null && i < start) break;
       const t = oneLine(groups[i].text);
       if (!t || trans.has(i) || busy.has(i)) continue;
       if (out.length && chars + t.length + 1 > cap.chars) break;
+      if (t0 !== null && out.length && groups[i].start - t0 > firstPackSpan(chars + t.length + 1, service, rate) &&
+          ++extra > FIRST_EXTRA) break;
       out.push(i);
       chars += t.length + 1;
     }
@@ -457,7 +480,7 @@
     pendingText, lookaheadGroups, retryReady, lineEntries,
     exportBatches, oneLine, splitBatch,
     nextPack, storeKey, storeOverflow, tlangKey, packCues, unpackCues, PRE_MAX_PACKS, STORE_MAX,
-    PACK, FIRST_PACK, paceMs, untranslated, breakBefore, breakAfter };
+    PACK, FIRST_PACK, paceMs, firstPackSpan, untranslated, breakBefore, breakAfter };
   root.YTDS_dualLines = api;
   if (typeof module === "object" && module.exports) module.exports = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

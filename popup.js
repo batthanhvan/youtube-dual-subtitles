@@ -469,7 +469,9 @@ function paintDiagBtn() {
   const btn = $("diagCopy");
   const el = $("backendStatus");
   if (!btn || !el) return;
-  btn.hidden = el.hidden || !el.classList.contains("warn");
+  // YTDS-DUAL: in Settings → Options it is always there (asked 2026-12-24):
+  // the diagnostic asks every YouTube tab, so it needs no warning here.
+  btn.hidden = !IN_SETTINGS && (el.hidden || !el.classList.contains("warn"));
 }
 
 // One exit for a function with eight early returns: whatever paintEngineStatus
@@ -630,7 +632,34 @@ async function paintEngineStatus() {
     return;
   }
 
-  if (r.same) {
+  // YTDS-DUAL: the two lines say what is on screen. Upstream's "already in
+  // your language" is about the player's own track, which is not the lines'
+  // source (seen 2026-12-24: shown while both lines were empty).
+  const dual = r.dual && r.dual.got ? r.dual : null;
+  if (dual) {
+    const modes = ["primary", "secondary"].map((w) => (dual.lines && dual.lines[w] && dual.lines[w].mode) || "none");
+    if (modes.every((m) => m === "none")) {
+      el.textContent = t("dualStatusFailed",
+        "This video's subtitles could not be loaded. Refresh the tab; if they still do not show, copy the diagnostic info below.");
+      el.classList.add("warn");
+      el.hidden = false;
+      return;
+    }
+    const google = modes.some((m) => m.indexOf("gtx") === 0);
+    if (google && r.tlangLimited) {
+      el.textContent = t("tlangLimitedNote",
+        "YouTube 翻译暂时被限流，已用智能整句（Google）顶上；稍后会自动再试。");
+      el.classList.add("warn");
+    } else if (google) {
+      el.textContent = t("backendStatusGtx", "本视频：智能整句（Google）");
+    } else if (modes.some((m) => m === "tlang")) {
+      el.textContent = t("backendStatusTlang", "本视频：整轨翻译（YouTube）");
+    } else return;
+    el.hidden = false;
+    return;
+  }
+
+  if (r.same && !r.dual) {
     // The track already speaks the target language, so the overlay renders a
     // single line. Shown in EVERY engine mode (it answers "why is there only
     // one line?"), unlike the engine line below which is auto-mode-only.
@@ -679,7 +708,7 @@ async function paintEngineStatus() {
     el.hidden = false;
     return;
   }
-  if (!r.engine) return;                    // no cues yet
+  if (!r.engine || r.dual) return;          // no cues yet (YTDS-DUAL: or the lines' data not in yet)
   el.textContent = r.engine === "gtx"
     ? t("backendStatusGtx", "本视频：智能整句（Google）")
     : t("backendStatusTlang", "本视频：整轨翻译（YouTube）");

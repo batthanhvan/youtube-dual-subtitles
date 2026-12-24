@@ -1462,5 +1462,8 @@
   },
   "welFoot": {
     "message": "Miễn phí và mã nguồn mở (GPLv3). Không tài khoản, không AI, không theo dõi."
+  },
+  "dualStatusFailed": {
+    "message": "Không tải được phụ đề của video này. Hãy tải lại tab; nếu vẫn không hiện, bấm Copy diagnostic info bên dưới."
   }
 }

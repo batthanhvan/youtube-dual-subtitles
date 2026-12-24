@@ -1488,5 +1488,8 @@
   "welFoot": {
     "message": "Free and open source (GPLv3). No account, no AI, no tracking.",
     "description": "Getting started: last line."
+  },
+  "dualStatusFailed": {
+    "message": "This video's subtitles could not be loaded. Refresh the tab; if they still do not show, copy the diagnostic info below."
   }
 }

@@ -334,6 +334,16 @@
         }
       });
     }
+    // YTDS-DUAL: the last 5 videos left (or reloaded), in full.
+    if (self.YTDS_dualDiag && self.YTDS_dualDiag.earlierLines) {
+      try {
+        const got = chrome.storage.session ? await chrome.storage.session.get("ytdsDiagSnaps") : null;
+        L.push(...self.YTDS_dualDiag.earlierLines(got && got.ytdsDiagSnaps,
+          pages.map((r) => r.dual && r.dual.key).filter(Boolean), Date.now()));
+      } catch (_e) {
+        L.push("earlier videos: unavailable");
+      }
+    }
     if (self.YTDS_dualDiag && qs && qs.ok) L.push(...self.YTDS_dualDiag.workerLines(qs.trace));   // YTDS-DUAL
     L.push("time: " + new Date().toISOString());
     return L.join("\n");

@@ -502,6 +502,24 @@ const MS_TIMEOUT_MS = 20000;
 const msRefused = new Set();       // "sl>tl" pairs Microsoft answered 400 to
 let msResetRetries = 0;            // YTDS-DUAL: resets asked again at once (diagnostic)
 
+// YTDS-DUAL: a snapshot of the two lines of the last 5 videos (all tabs), for
+// "Copy diagnostic info" after a reload or a video change. storage.session:
+// gone when Chrome closes. One entry per video and page load, newest last.
+const DIAG_SNAPS_KEY = "ytdsDiagSnaps";
+const DIAG_SNAPS_MAX = 5;
+let diagSnapChain = Promise.resolve();
+function saveDiagSnap(key, st) {
+  if (typeof key !== "string" || !key || !st || typeof st !== "object") return;
+  const store = chrome.storage && chrome.storage.session;
+  if (!store) return;
+  diagSnapChain = diagSnapChain.then(async () => {
+    const got = await store.get(DIAG_SNAPS_KEY);
+    const list = (Array.isArray(got && got[DIAG_SNAPS_KEY]) ? got[DIAG_SNAPS_KEY] : []).filter((s) => s && s.key !== key);
+    list.push({ key, at: Date.now(), st });
+    await store.set({ [DIAG_SNAPS_KEY]: list.slice(-DIAG_SNAPS_MAX) });
+  }).catch(() => {});
+}
+
 // YTDS-DUAL: the wait a refusal asks for (Retry-After: seconds or a date),
 // at most 5 minutes; 0 when it says nothing (or a redirect hides it).
 function retryAfterMs(res) {
@@ -3134,6 +3152,11 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         waitMs: laneWaitMs()                                 // YTDS-DUAL
       }));
     return true; // keep the message channel open for the async response
+  }
+  if (msg && msg.type === "diagSnap") {   // YTDS-DUAL: the last 5 videos, for the diagnostic
+    saveDiagSnap(msg.key, msg.st);
+    sendResponse({ ok: true });
+    return false;
   }
   if (msg && msg.type === "translatePack") {   // YTDS-DUAL: Microsoft, a pack at once
     translatePackMs(Array.isArray(msg.texts) ? msg.texts.map(String) : [], msg.targetLang, msg.sourceLang, msg.kind)

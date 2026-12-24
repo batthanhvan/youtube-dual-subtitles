@@ -282,6 +282,9 @@
    * @param {number} [rate] playback speed
    * @returns {number[]}
    */
+  // YTDS-DUAL: no longer called by content.js (2026-12-24): one request per
+  // sentence took the next sentences before a pack could, so Google's packs
+  // were empty and Microsoft's held one sentence. Packs alone translate ahead.
   function lookaheadGroups(groups, g, nowMs, rate) {
     const r = Math.min(Math.max(Number(rate) || 1, 1), LOOKAHEAD_MAX_RATE);
     const until = nowMs + LOOKAHEAD_MS * r;

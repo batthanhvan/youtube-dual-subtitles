@@ -44,6 +44,13 @@ end
 
 C -> BG : the watched sentence, one by one (urgent),\nonly when not yet translated
 note right of BG : urgent goes before the packs
+note right of C
+  <color:purple>changed 2026-12-24: no sentence ahead is asked alone any more</color>
+  <color:purple>(was the next 4, one request each: they took the sentences</color>
+  <color:purple>before a pack could; Google sent no pack, Microsoft's held one).</color>
+  <color:purple>Packs alone translate ahead; while watching a pack worker never</color>
+  <color:purple>stops: no answer → wait 10 s, ask the failed sentences again</color>
+end note
 C -> C : Download: every sentence already translated\n→ the .zip at once (export-srt.puml)
 
 legend right

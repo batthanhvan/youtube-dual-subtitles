@@ -16,6 +16,7 @@ function area() {
     get(k, cb) {
       const o = {};
       if (k && typeof k === "object" && !Array.isArray(k)) for (const x in k) o[x] = x in d ? d[x] : k[x];
+      else for (const x of (typeof k === "string" ? [k] : Array.isArray(k) ? k : [])) if (x in d) o[x] = d[x];
       if (cb) cb(o);
       return Promise.resolve(o);
     },
@@ -163,4 +164,19 @@ test("worker: a Microsoft connection reset is asked again at once, once", { time
   q = await w.ask({ type: "queueStatus" });
   assert.equal(q.msResets, 2);
   assert.equal(q.ms.backoffMs, 5000);
+});
+
+test("worker: keeps the snapshots of the last 5 videos, one per video and page", { timeout: 10000 }, async () => {
+  const w = loadWorker(0);
+  await new Promise((r) => setTimeout(r, 100));
+  for (let k = 0; k < 7; k++) await w.ask({ type: "diagSnap", key: "v" + k + "@1", st: { vid: "v" + k } });
+  await w.ask({ type: "diagSnap", key: "v3@1", st: { vid: "v3", again: true } });
+  await w.run("diagSnapChain");
+  const got = await w.run("chrome.storage.session.get('ytdsDiagSnaps')");
+  const list = got.ytdsDiagSnaps;
+  assert.equal(JSON.stringify(list.map((s) => s.key)), JSON.stringify(["v2@1", "v4@1", "v5@1", "v6@1", "v3@1"]));
+  assert.equal(list[4].st.again, true);
+  await w.ask({ type: "diagSnap", key: "", st: {} });   // ignored
+  await w.run("diagSnapChain");
+  assert.equal((await w.run("chrome.storage.session.get('ytdsDiagSnaps')")).ytdsDiagSnaps.length, 5);
 });

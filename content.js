@@ -2532,31 +2532,30 @@
       now: Math.round(performance.now()),
       wall: Date.now(),             // lines the timeline up with the worker's (clock time)
       trace: dualTrace.slice(),
-      prev: dualPrevPage            // YTDS-DUAL: this tab before its last reload
+      key: dualSnapKey()            // YTDS-DUAL: which snapshot is this page (diagSnap)
     };
   }
 
   // YTDS-DUAL: "it only showed after I reloaded the tab" left nothing to read:
-  // the reload wiped the timeline (2026-12-24). The tab's own sessionStorage
-  // keeps the last snapshot across one reload (never other tabs, gone when the
-  // tab closes); the diagnostic prints it after this page's.
-  const DUAL_PREV_KEY = "ytds-prev-page";
-  let dualPrevPage = null;
+  // the reload wiped the timeline (2026-12-24). A snapshot of each video is
+  // kept by the worker in storage.session, the last 5 videos of all tabs,
+  // gone when Chrome closes (no text beyond the 40 characters shown now): on
+  // leaving a video, on leaving the page, and every 10 s while one is open, so
+  // a reload or a crash loses at most 10 s. The diagnostic prints them all.
+  const DUAL_LOAD_WALL = Date.now() - Math.round(performance.now());
+  function dualSnapKey() {
+    return ((dual && dual.vid) || currentVideoId || "none") + "@" + DUAL_LOAD_WALL;
+  }
+  function dualSnapSave() {
+    try {
+      if (!dualTrace.length) return;
+      const st = dualStatus();
+      extCall(() => chrome.runtime.sendMessage({ type: "diagSnap", key: st.key, st }, () => void chrome.runtime.lastError));
+    } catch (_e) { /* never throw */ }
+  }
   try {
-    const raw = sessionStorage.getItem(DUAL_PREV_KEY);
-    sessionStorage.removeItem(DUAL_PREV_KEY);
-    const p = raw ? JSON.parse(raw) : null;
-    if (p && typeof p === "object" && Date.now() - (p.wall || 0) < 30 * 60000) dualPrevPage = p;
-  } catch (_e) { /* storage off: nothing kept */ }
-  try {
-    self.addEventListener("pagehide", () => {
-      try {
-        if (!dualTrace.length) return;
-        const st = dualStatus();
-        st.prev = null;
-        sessionStorage.setItem(DUAL_PREV_KEY, JSON.stringify(st));
-      } catch (_e) { /* never throw while leaving */ }
-    });
+    self.addEventListener("pagehide", dualSnapSave);
+    setInterval(() => { if (dual) dualSnapSave(); }, 10000);
   } catch (_e) { /* ignore */ }
   let dual = null;          // { vid, targets, lines, shown }
   let dualTimer = null;
@@ -2814,7 +2813,6 @@
       L.lastGroup = g;
       L.groupSince = now;
       dualTranslate(L, g, true, now);
-      for (const k of DL.lookaheadGroups(L.groups, g, t, rate)) dualTranslate(L, k, false, now);
       if (L.trans.has(g)) { W.ready++; L.waitFrom = null; } else L.waitFrom = now;
     } else if (!L.trans.has(g)) {
       dualTranslate(L, g, true, now);     // a failed sentence, once its wait is over
@@ -2991,8 +2989,13 @@
       trSaveSoon(L);
       if (run.onProgress) run.onProgress();
       if (failed === idx.length) {
-        if (++failures >= 2) return;
+        // YTDS-DUAL: while watching, packs are the only way ahead (no
+        // sentence is asked alone any more): wait and go on, never stop.
+        // A download still stops after two packs in a row with no answer.
+        if (++failures >= 2 && !ahead) return;
         await wait(10000);
+        // While watching, what both services failed is asked again by packs.
+        if (ahead) for (const i of idx) if (!L.trans.has(i)) tried.get(L).delete(i);
       } else {
         failures = 0;
         if (ahead) {
@@ -6626,6 +6629,10 @@
     extCall(() => chrome.runtime.sendMessage({ type: "videoLeft" }, () => {
       if (chrome.runtime.lastError) return;   // worker asleep: nothing queued anyway
     }));
+    // YTDS-DUAL: the video being left, for the diagnostic, while its own
+    // state is still here (taken at teardown it read the next video's id and
+    // "no subtitle data", 2026-12-24).
+    if (dual) dualSnapSave();
     currentVideoId = videoIdFromLocation();
     dualGot = 0;                // YTDS-DUAL: the diagnostic counts per video
     dualNote("navigation (" + navBy + "): " + (currentVideoId || "no video"));

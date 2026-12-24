@@ -163,16 +163,20 @@ test("requestLines: requests sent by service, result, kind, minute, and before a
   assert.match(R.join("\n"), /microsoft connection resets asked again at once: 3/);
 });
 
-test("dualDiagLines: the tab before its last reload follows this page", () => {
-  const { dualDiagLines } = require("../dual-diag.js");
-  const wall = Date.UTC(2026, 11, 24, 8, 20, 50, 0);
-  const prev = { on: true, vid: "ULbBsjtjKTs", got: 1, loop: true, overlay: "visible", lines: {},
-    source: null, now: 30000, wall: wall - 40000, trace: [[3100, "dualcues #1 1: .en as-is cues=null fetch=empty"]] };
-  const st = { on: true, vid: "ULbBsjtjKTs", got: 2, loop: true, overlay: "visible", lines: {},
-    source: null, now: 9000, wall, trace: [[1300, "config #1 sent"]], prev };
-  const L = dualDiagLines(st, "").join("\n");
-  assert.match(L, /before the last reload of this tab \(left 40 s ago\), page ULbBsjtjKTs:/);
-  assert.match(L, /^ {2}timeline \(before reload\) \(seconds since the page loaded at 08:19:40\.0 UTC, now 30\.0\):$/m);
-  assert.match(L, /^ {4}3\.1 dualcues #1 1: \.en as-is cues=null fetch=empty$/m);
-  assert.doesNotMatch(dualDiagLines(Object.assign({}, st, { prev: null }), "").join("\n"), /before the last reload/);
+test("earlierLines: the last videos in full, without the pages printed above", () => {
+  const { earlierLines } = require("../dual-diag.js");
+  const at = Date.UTC(2026, 11, 24, 8, 20, 50, 0);
+  const st = (vid, line) => ({ on: true, vid, got: 1, loop: true, overlay: "visible", lines: {}, source: null,
+    now: 30000, wall: at - 40000, trace: [[3100, line]] });
+  const snaps = [
+    { key: "ULbBsjtjKTs@1", at: at - 40000, st: st("ULbBsjtjKTs", "dualcues #1 1: .en as-is cues=null fetch=empty") },
+    { key: "ua3-3vIgI_4@2", at: at - 1000, st: st("ua3-3vIgI_4", "config #1 sent") }
+  ];
+  const L = earlierLines(snaps, ["ua3-3vIgI_4@2"], at).join("\n");
+  assert.match(L, /^earlier videos \(last 5 of every tab, kept until Chrome closes\): 1$/m);
+  assert.match(L, /^earlier #1: video ULbBsjtjKTs, saved 40 s ago$/m);
+  assert.match(L, /^timeline \(earlier #1\) \(seconds since the page loaded at 08:19:40\.0 UTC, now 30\.0\):$/m);
+  assert.match(L, /^ {2}3\.1 dualcues #1 1: \.en as-is cues=null fetch=empty$/m);
+  assert.doesNotMatch(L, /ua3-3vIgI_4/);
+  assert.deepEqual(earlierLines(null, [], at), ["earlier videos (last 5 of every tab, kept until Chrome closes): none"]);
 });

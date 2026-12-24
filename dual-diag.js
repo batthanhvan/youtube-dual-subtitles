@@ -181,15 +181,28 @@
       (st.wall ? " at " + clock(st.wall - (st.now || 0)) + " UTC" : "") + ", now " + secs(st.now || 0) + "):");
     for (const [at, text] of tr) L.push("  " + secs(at) + " " + text);
     if (!tr.length) L.push("  (empty)");
-    // YTDS-DUAL: the same tab before its last reload, if it was reloaded.
-    if (st.prev && typeof st.prev === "object") {
-      const p = Object.assign({}, st.prev, { prev: null });
-      const ago = st.wall && p.wall ? Math.max(0, Math.round((st.wall - p.wall) / 1000)) : null;
-      L.push("before the last reload of this tab" + (ago != null ? " (left " + ago + " s ago)" : "") +
-        ", page " + (p.vid || "none") + ":");
-      for (const x of dualDiagLines(p, n + " (before reload)")) L.push("  " + x);
-    }
     return L;
+  }
+
+  /**
+   * The last videos' snapshots (background.js saveDiagSnap), oldest first,
+   * each in full; those of a page printed above are left out.
+   * @param {{key:string, at:number, st:object}[]} snaps
+   * @param {string[]} liveKeys keys of the pages printed above
+   * @param {number} now ms
+   */
+  function earlierLines(snaps, liveKeys, now) {
+    const live = new Set(liveKeys || []);
+    const list = (Array.isArray(snaps) ? snaps : []).filter((s) => s && s.st && !live.has(s.key));
+    const out = ["earlier videos (last 5 of every tab, kept until Chrome closes): " + (list.length ? list.length : "none")];
+    list.forEach((s, i) => {
+      const n = " (earlier #" + (i + 1) + ")";
+      const vid = String(s.key).split("@")[0];
+      const ago = now && s.at ? Math.max(0, Math.round((now - s.at) / 1000)) : null;
+      out.push("earlier #" + (i + 1) + ": video " + vid + (ago != null ? ", saved " + ago + " s ago" : ""));
+      out.push(...dualDiagLines(s.st, n));
+    });
+    return out;
   }
 
   /**
@@ -242,7 +255,7 @@
     return out;
   }
 
-  const api = { dualVerdict, dualDiagLines, queueText, buildPrint, videoLink, BUILD_FILES, errLogLines, workerLines, blockLines, requestLines };
+  const api = { dualVerdict, dualDiagLines, queueText, buildPrint, videoLink, BUILD_FILES, errLogLines, workerLines, blockLines, requestLines, earlierLines };
   root.YTDS_dualDiag = api;
   if (typeof module === "object" && module.exports) module.exports = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

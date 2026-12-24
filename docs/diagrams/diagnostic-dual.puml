@@ -31,9 +31,11 @@ note right of C
   <color:purple>sentence now and text shown (≤ 40 characters), download,</color>
   <color:purple>last error, timeline; per Google line how long the</color>
   <color:purple>sentences on screen waited (ready / median / 90% / max / never)</color>
-  <color:purple>+ prev: the same snapshot from before the tab's last reload</color>
-  <color:purple>(written on pagehide to the tab's sessionStorage, read and removed</color>
-  <color:purple>on load, ≤ 30 min old), printed as "before the last reload of this tab"</color>
+  <color:purple>+ key (video@page load). The same snapshot goes to the worker</color>
+  <color:purple>(diagSnap) on leaving a video, on pagehide and every 10 s:</color>
+  <color:purple>storage.session ytdsDiagSnaps, the last 5 videos of every tab,</color>
+  <color:purple>gone when Chrome closes; printed in full after the pages as</color>
+  <color:purple>"earlier #N" (earlierLines), without the pages printed above</color>
 end note
 G -> F : <color:purple>queueText, blockLines (each time Google / Microsoft refused:</color>\n<color:purple>when, how many refusals, until it answered again), dualDiagLines</color>
 G -> F : <color:purple>requestLines (background.js reqLog, storage.session, ≤ 2000, no text):</color>\n<color:purple>requests sent per service by result and kind (screen / ahead / pack /</color>\n<color:purple>bridge / download), cache answers, busiest minute, last 10 min,</color>\n<color:purple>and what was sent in the 10 min / 1 min before each block</color>

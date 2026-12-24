@@ -469,9 +469,9 @@ function paintDiagBtn() {
   const btn = $("diagCopy");
   const el = $("backendStatus");
   if (!btn || !el) return;
-  // YTDS-DUAL: in Settings → Options it is always there (asked 2026-12-24):
-  // the diagnostic asks every YouTube tab, so it needs no warning here.
-  btn.hidden = !IN_SETTINGS && (el.hidden || !el.classList.contains("warn"));
+  // YTDS-DUAL: always there, popup and Settings (asked 2026-12-24): a fault
+  // the status line cannot see still needs a report.
+  btn.hidden = false;
 }
 
 // One exit for a function with eight early returns: whatever paintEngineStatus

@@ -16,7 +16,7 @@ opt <color:purple>#start (first run, or the nav's first item)</color>
   O -> O : <color:purple>secWelcome: hero, 3 steps (open a video; ▾ menu;</color>\n<color:purple>a Short: the button top right), cards: GitHub star, Issues,</color>\n<color:purple>GitHub Sponsors, PayPal (new tab each)</color>
 end
 O -> P : <color:blue>loadOptionsFrame(): src = popup.html?in=settings (once)</color>
-note right of P : <color:purple>Copy diagnostic info always shown here</color>\n<color:purple>(the popup shows it only under a warning)</color>
+note right of P : <color:purple>Copy diagnostic info always shown,</color>\n<color:purple>here and in the popup</color>
 P -> P : <color:blue>IN_SETTINGS: html.ytds-in-settings</color>\n<color:blue>no fixed width, no gear, no Download card</color>
 P -> O : <color:blue>height = body height, set a frame later and only on change</color>\n<color:blue>(ResizeObserver; grows and shrinks, no observer loop)</color>
 U -> P : change a setting

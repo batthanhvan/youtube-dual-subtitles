@@ -1160,9 +1160,24 @@
     }
   }
 
-  function pollShortsCapture(triesLeft) {
-    if (triesLeft <= 0) return;
+  // YTDS-DUAL: why the poll has no URL yet, said once in the timeline.
+  let pollAdNotedFor = "";
+  let pollWhy = "";
+
+  function pollShortsCapture(triesLeft, slow) {
     const vid = currentVideoId;
+    if (triesLeft <= 0) {
+      // YTDS-DUAL: never give up in silence (yaq1obr6jmg, 2026-12-24: 10 s
+      // with no lines and no word why). A watch page keeps looking, slower,
+      // for 25 s more: the player's own fetch may never come.
+      if (!slow && vid && !(sourceUrl && sourceVid === vid) && noTrackFor !== vid) {
+        post("dualtrace", { text: "no caption URL from the player in 5 s (" + (pollWhy || "?") + ")" +
+          (isShortsPage() ? "" : ", still looking every 0.5 s") });
+        if (!isShortsPage()) pollShortsCapture(50, true);
+      }
+      return;
+    }
+    if (triesLeft === 50 && !slow) pollWhy = "";
     setTimeout(() => {
       if (vid !== currentVideoId || (sourceUrl && sourceVid === vid) || noTrackFor === vid) return;
       if (noCaptionTracks(vid)) {
@@ -1177,18 +1192,26 @@
       // waited for the 6 s nocues nudge (2026-12-24, ULbBsjtjKTs: 6.4 s blank).
       // During an ad the tracks' URLs carry no pot (seen 2026-12-24 on
       // ULbBsjtjKTs): wait it out without spending tries, then take it at once.
-      if (playerAdShowing()) { pollShortsCapture(triesLeft); return; }
+      if (playerAdShowing()) {
+        if (pollAdNotedFor !== vid) {
+          pollAdNotedFor = vid;
+          post("dualtrace", { text: "ad playing: the caption URL is taken when it ends" });
+        }
+        pollShortsCapture(triesLeft, slow);
+        return;
+      }
       const watch = !isShortsPage();
-      if (watch && triesLeft > WATCH_TAKE_AFTER) { pollShortsCapture(triesLeft - 1); return; }
-      const url = shortsCaptionUrl();
-      if (!url) { pollShortsCapture(triesLeft - 1); return; }
-      if (watch) post("dualtrace", { text: "caption URL taken from the player (it fetched none in 0.8 s)" });
+      if (watch && !slow && triesLeft > WATCH_TAKE_AFTER) { pollShortsCapture(triesLeft - 1); return; }
+      const info = playerTrackInfo("");
+      const url = info.url;
+      if (!url) { pollWhy = info.why; pollShortsCapture(triesLeft - 1, slow); return; }
+      if (watch) post("dualtrace", { text: "caption URL taken from the player (" + (slow ? "after " + (5 + (50 - triesLeft) * 0.5).toFixed(1) + " s: " + pollWhy + " before" : "it fetched none in 0.8 s") + ")" });
       dualUrls.add(url);             // its echo is ours, not the player's
       sourceUrl = url;
       sourceVid = vid;
       sourceKey = normKey(url);
       onSourceCaptured();
-    }, 100);
+    }, slow ? 500 : 100);
   }
 
   const EARLY_TRIES = 8;        // 8 × 500ms ≈ 4s of asking

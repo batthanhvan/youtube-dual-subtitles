@@ -49,6 +49,10 @@ end
 note over I, P
   <color:purple>during an ad the tracks' URLs carry no pot: the polling waits it out</color>
   <color:purple>without spending tries (playerAdShowing), then takes the URL at once</color>
+  <color:purple>timeline: "ad playing: …" once; after 5 s with no URL: "no caption URL</color>
+  <color:purple>from the player in 5 s (why)"; a watch page then looks every 0.5 s for 25 s more</color>
+  <color:purple>(yaq1obr6jmg: 10 s blank, nothing said; an ad before the first lines is</color>
+  <color:purple>not in content's timeline, which notes ads only once lines exist)</color>
 end note
 P -> Y : GET timedtext (player's own request:\nlang, kind + pot, potc, c, cver, xorb, ...)
 I <-- P : seen by XHR / fetch hook\nor Resource Timing

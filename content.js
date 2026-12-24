@@ -5534,7 +5534,14 @@
   function onNoCues(data) {
     if (data && data.videoId && data.videoId !== currentVideoId) return;
     if (data && typeof data.nonce === "number" && data.nonce !== configNonce) return;
-    dualNote("nocues" + (data && data.noTrack ? ": the video has no caption track" : ": no caption URL captured in time"));   // YTDS-DUAL
+    dualNote("nocues" + (data && data.noTrack ? ": the video has no caption track"
+      : data && data.early ? " (early): no pot after 1.5 s" : ": no caption URL captured in time"));   // YTDS-DUAL
+    // YTDS-DUAL: the early one only turns captions off and on; nothing falls
+    // back on it (the 6 s one still does).
+    if (data && data.early) {
+      if (!rearmedForVideo && rearmCaptions()) rearmedForVideo = true;
+      return;
+    }
     // inject.js only posts nocues after 6s with NO timedtext URL captured at
     // all. On a healthy player that never happens — it always fetches a track —
     // so this is the precise signature of the restored-tab case, and a much

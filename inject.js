@@ -1149,6 +1149,8 @@
   // Polled from config: a Short's caption URL once it has started (about
   // 0.3–2.5 s seen), or, on any page, a video with no caption track.
   const WATCH_TAKE_AFTER = 50 - 8;   // YTDS-DUAL: tries left after 8 × 100 ms
+  const WATCH_REARM_AFTER = 50 - 15; // YTDS-DUAL: …and after 1.5 s with no pot
+  let earlyRearmAskedFor = "";
 
   // YTDS-DUAL: the player is showing an ad (the classes content.js reads too).
   function playerAdShowing() {
@@ -1204,7 +1206,21 @@
       if (watch && !slow && triesLeft > WATCH_TAKE_AFTER) { pollShortsCapture(triesLeft - 1); return; }
       const info = playerTrackInfo("");
       const url = info.url;
-      if (!url) { pollWhy = info.why; pollShortsCapture(triesLeft - 1, slow); return; }
+      if (!url) {
+        pollWhy = info.why;
+        // YTDS-DUAL: a watch page whose tracks still have no pot after 1.5 s
+        // waits for the player, which fetches nothing until captions are
+        // turned off and on: content.js does that on nocues, which came only
+        // after 6 s (K1KFYypm-mo, 2026-12-24: 6.4 s blank; the toggle brought
+        // the cues 0.4 s later). Ask for it now, once per video.
+        if (watch && !slow && info.why === "no pot" && triesLeft <= WATCH_REARM_AFTER && earlyRearmAskedFor !== vid) {
+          earlyRearmAskedFor = vid;
+          post("dualtrace", { text: "no pot after 1.5 s: captions turned off and on to make the player fetch" });
+          post("nocues", { nonce: reqNonce, early: true });
+        }
+        pollShortsCapture(triesLeft - 1, slow);
+        return;
+      }
       if (watch) post("dualtrace", { text: "caption URL taken from the player (" + (slow ? "after " + (5 + (50 - triesLeft) * 0.5).toFixed(1) + " s: " + pollWhy + " before" : "it fetched none in 0.8 s") + ")" });
       dualUrls.add(url);             // its echo is ours, not the player's
       sourceUrl = url;

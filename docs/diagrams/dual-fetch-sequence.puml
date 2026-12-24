@@ -51,6 +51,9 @@ note over I, P
   <color:purple>without spending tries (playerAdShowing), then takes the URL at once</color>
   <color:purple>timeline: "ad playing: …" once; after 5 s with no URL: "no caption URL</color>
   <color:purple>from the player in 5 s (why)"; a watch page then looks every 0.5 s for 25 s more</color>
+  <color:purple>watch page, still no pot after 1.5 s (not an ad): nocues { early } once →</color>
+  <color:purple>content.js turns captions off and on (rearmCaptions), so the player fetches</color>
+  <color:purple>(K1KFYypm-mo: was 6.4 s blank, the toggle brought the cues 0.4 s later)</color>
   <color:purple>(yaq1obr6jmg: 10 s blank, nothing said; an ad before the first lines is</color>
   <color:purple>not in content's timeline, which notes ads only once lines exist)</color>
 end note

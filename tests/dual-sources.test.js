@@ -50,6 +50,15 @@ test("trackUrl copies the player's client parameters, pot included", () => {
   assert.equal(p.fmt, "json3");
 });
 
+test("trackUrl leaves out an ASR request's variant (a manual track comes back empty with it)", () => {
+  // Seen on BDmDnxz-y44: the player's a.en request carried variant=timing-optimized;
+  // .en with it answered 200 and nothing, without it 910 cues.
+  const captured = playerRequest(asr("en").baseUrl) + "&variant=timing-optimized";
+  const p = params(trackUrl(track("en").baseUrl, captured));
+  assert.equal("variant" in p, false);
+  assert.equal(p.pot, "FIXTUREPOTTOKEN");
+});
+
 test("trackUrl never borrows the captured track's identity", () => {
   // Player loaded an ASR track; we want a manual one (no kind param).
   const captured = playerRequest(asr("en").baseUrl) + "&name=Foo&tlang=fr";

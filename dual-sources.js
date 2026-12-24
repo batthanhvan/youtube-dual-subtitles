@@ -16,7 +16,9 @@
 
   // Never copied from the player's request: they pick the track and format
   // (copying kind=asr onto a manual track would fetch its ASR instead).
-  const TRACK_PARAMS = new Set(["lang", "kind", "name", "tlang", "fmt"]);
+  // variant=timing-optimized comes with an ASR request; on a manual track it
+  // makes YouTube answer 200 with an empty body (BDmDnxz-y44, 2026-12-24).
+  const TRACK_PARAMS = new Set(["lang", "kind", "name", "tlang", "fmt", "variant"]);
 
   /** Picker code -> tlang code (YouTube wants scripts for Chinese). */
   function tlangCode(code) {

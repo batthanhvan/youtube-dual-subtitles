@@ -97,4 +97,9 @@ test("worker: while both services refuse, each line keeps one sentence on screen
   const afterOpen = w.sent.filter((x) => x.open);
   const passed = afterOpen.filter((x) => /\bs[0-3]\b/.test(x.q));
   assert.deepEqual(passed.map((x) => x.svc + " " + x.q), []);
+  // every request sent is counted, with its kind and result (reqLog)
+  const qs = await w.ask({ type: "queueStatus" });
+  assert.equal(qs.reqs.length, w.sent.length);
+  assert.ok(qs.reqs.every((e) => e[2] === "screen"));
+  assert.equal(qs.reqs.filter((e) => e[5] === "refused").length, w.sent.filter((x) => !x.open).length);
 });

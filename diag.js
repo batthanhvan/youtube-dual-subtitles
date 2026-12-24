@@ -255,6 +255,7 @@
       });
       if (self.YTDS_dualDiag) L.push(self.YTDS_dualDiag.queueText(qs));
       if (self.YTDS_dualDiag && self.YTDS_dualDiag.blockLines) L.push(...self.YTDS_dualDiag.blockLines(qs));   // YTDS-DUAL
+      if (self.YTDS_dualDiag && self.YTDS_dualDiag.requestLines) L.push(...self.YTDS_dualDiag.requestLines(qs));   // YTDS-DUAL
     } catch (_e) { L.push("queue: unavailable"); }
     let pages = [];
   try { pages = await askYouTubeTabs(); } catch (_e) { pages = []; }

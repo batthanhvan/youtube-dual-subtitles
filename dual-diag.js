@@ -85,6 +85,54 @@
     return out.length ? [head].concat(out) : [head + " none"];
   }
 
+  /**
+   * YTDS-DUAL: the Google / Microsoft requests actually sent (background.js
+   * reqLog): totals by result and kind, cache answers, the busiest minute,
+   * the last 10 minutes, and what was sent before each block.
+   * @param {{ ok?: boolean, reqs?: any[][], hits?: number, now?: number, blocks?: { id: string, from: number }[] }} qs
+   * @returns {string[]}
+   */
+  function requestLines(qs) {
+    if (!qs || !qs.ok || !Array.isArray(qs.reqs)) return [];
+    const reqs = qs.reqs;
+    const now = qs.now || Date.now();
+    const name = (id) => id === "gtx" ? "google" : id === "ms" ? "microsoft" : id;
+    const num = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+    const out = ["requests sent (since the browser started, last " + reqs.length + " kept; no text):"];
+    for (const id of ["gtx", "ms"]) {
+      const r = reqs.filter((e) => e[1] === id);
+      if (!r.length) { out.push("  " + name(id) + ": none"); continue; }
+      const by = (i) => { const m = {}; r.forEach((e) => { m[e[i]] = (m[e[i]] || 0) + 1; }); return m; };
+      const res = by(5);
+      const kinds = by(2);
+      const chars = r.reduce((n, e) => n + (e[4] || 0), 0);
+      const texts = r.reduce((n, e) => n + (e[3] || 0), 0);
+      out.push("  " + name(id) + ": " + r.length + " (" + ["ok", "refused", "failed"].filter((k) => res[k]).map((k) => k + " " + res[k]).join(", ") +
+        "), " + num(texts) + " sentences, " + num(chars) + " chars; " +
+        Object.keys(kinds).sort().map((k) => k + " " + kinds[k]).join(", "));
+      const perMin = {};
+      r.forEach((e) => { const m = Math.floor(e[0] / 60000); perMin[m] = (perMin[m] || 0) + 1; });
+      const top = Object.keys(perMin).sort((a, b) => perMin[b] - perMin[a] || a - b)[0];
+      if (top) out.push("    busiest minute: " + perMin[top] + " requests at " + clock(top * 60000).slice(0, 5));
+    }
+    out.push("  answered from the cache (no request): " + num(qs.hits || 0));
+    const m0 = Math.floor(now / 60000);
+    const cells = [];
+    for (let m = m0 - 9; m <= m0; m++) {
+      const c = (id) => reqs.filter((e) => e[1] === id && Math.floor(e[0] / 60000) === m).length;
+      cells.push(clock(m * 60000).slice(0, 5) + " " + c("gtx") + "/" + c("ms"));
+    }
+    out.push("  last 10 min, per minute (google/microsoft): " + cells.join(" · "));
+    for (const b of qs.blocks || []) {
+      const sum = (ms) => {
+        const r = reqs.filter((e) => e[1] === b.id && e[0] < b.from && e[0] >= b.from - ms);
+        return r.length + " requests, " + num(r.reduce((n, e) => n + (e[4] || 0), 0)) + " chars";
+      };
+      out.push("  before the " + clock(b.from) + " " + name(b.id) + " block: 10 min " + sum(600000) + "; 1 min " + sum(60000));
+    }
+    return out;
+  }
+
   // Clock time hh:mm:ss.s (UTC, like the report's "time:").
   const clock = (ms) => new Date(ms).toISOString().slice(11, 21);
 
@@ -184,7 +232,7 @@
     return out;
   }
 
-  const api = { dualVerdict, dualDiagLines, queueText, buildPrint, videoLink, BUILD_FILES, errLogLines, workerLines, blockLines };
+  const api = { dualVerdict, dualDiagLines, queueText, buildPrint, videoLink, BUILD_FILES, errLogLines, workerLines, blockLines, requestLines };
   root.YTDS_dualDiag = api;
   if (typeof module === "object" && module.exports) module.exports = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

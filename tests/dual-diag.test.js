@@ -138,3 +138,24 @@ test("dual lines print how long the sentences on screen waited", () => {
   const text = dualDiagLines(st).join("\n");
   assert.match(text, /waits2: 10 on screen, 7 ready at once, 2 waited \(median 0\.4s, 90% 3\.1s, max 3\.1s\), 1 never translated while shown \(longest 5\.0s\)/);
 });
+
+test("requestLines: requests sent by service, result, kind, minute, and before a block", () => {
+  const { requestLines } = require("../dual-diag.js");
+  const at = Date.UTC(2026, 11, 24, 6, 57, 40, 0);
+  const reqs = [
+    [at - 120000, "gtx", "pack", 50, 2000, "ok", 900, ""],
+    [at - 30000, "gtx", "screen", 1, 40, "ok", 300, ""],
+    [at - 20000, "gtx", "ahead", 1, 35, "ok", 300, ""],
+    [at, "gtx", "screen", 1, 40, "refused", 400, "429"],
+    [at + 1000, "ms", "screen", 1, 40, "ok", 200, ""]
+  ];
+  const L = requestLines({ ok: true, reqs, hits: 1234, now: at + 2000, blocks: [{ id: "gtx", from: at }] });
+  assert.equal(L[0], "requests sent (since the browser started, last 5 kept; no text):");
+  assert.equal(L[1], "  google: 4 (ok 3, refused 1), 53 sentences, 2,115 chars; ahead 1, pack 1, screen 2");
+  assert.equal(L[2], "    busiest minute: 3 requests at 06:57");
+  assert.equal(L[3], "  microsoft: 1 (ok 1), 1 sentences, 40 chars; screen 1");
+  assert.match(L.join("\n"), /answered from the cache \(no request\): 1,234/);
+  assert.match(L.join("\n"), /06:57 3\/1$/m);
+  assert.match(L.join("\n"), /before the 06:57:40\.0 google block: 10 min 3 requests, 2,075 chars; 1 min 2 requests, 75 chars/);
+  assert.deepEqual(requestLines({ ok: false }), []);
+});

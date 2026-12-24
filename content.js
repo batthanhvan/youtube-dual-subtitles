@@ -2833,7 +2833,8 @@
     const epoch = dualEpoch;
     const sent = extCall(() => chrome.runtime.sendMessage(
       { type: "translate", text, targetLang: L.target, sourceLang: L.sourceLang, urgent: !!urgent,
-        slot: urgent ? "dual:" + L.target : "" },   // YTDS-DUAL: one sentence on screen per line queued
+        slot: urgent ? "dual:" + L.target : "",   // YTDS-DUAL: one sentence on screen per line queued
+        kind: urgent ? "screen" : "ahead" },      // YTDS-DUAL: counted by kind (reqLog)
       (resp) => {
         const failed = chrome.runtime.lastError;
         if (epoch !== dualEpoch) return;
@@ -2928,6 +2929,7 @@
   // paced, at most DL.PRE_MAX_PACKS a service; a download is not paced.
   async function translateLines(lines, epoch, run, ahead) {
     const services = settings.msTranslate !== false ? ["ms", "gtx"] : ["gtx"];
+    run.kind = !ahead ? "download" : lines.every((L) => L.bridge) ? "bridge" : "pack";   // YTDS-DUAL: reqLog
     await Promise.all(services.map((sv) => packWorker(lines, epoch, run, ahead, sv)));
   }
 
@@ -6202,11 +6204,11 @@
   // one; the popup shows the progress through exportRun.
   // Flow: docs/diagrams/export-srt.puml.
   // One Google request; resolves with the translation or null.
-  function gtxAsk(L, text) {
+  function gtxAsk(L, text, kind) {
     return new Promise((resolve) => {
       const sent = extCall(() => chrome.runtime.sendMessage(
         // noShed: a download waits out Google's backoff instead of being dropped.
-        { type: "translate", text, targetLang: L.target, sourceLang: L.sourceLang, noShed: true },
+        { type: "translate", text, targetLang: L.target, sourceLang: L.sourceLang, noShed: true, kind },
         (resp) => {
           const failed = chrome.runtime.lastError;
           resolve(!failed && resp && resp.ok && typeof resp.translated === "string"
@@ -6218,11 +6220,11 @@
 
   // YTDS-DUAL: Microsoft, the whole pack in one request (background.js);
   // one entry per sentence, null where it has none; null when it failed.
-  function msAsk(L, idx) {
+  function msAsk(L, idx, kind) {
     return new Promise((resolve) => {
       const sent = extCall(() => chrome.runtime.sendMessage(
         { type: "translatePack", texts: idx.map((g) => DL.oneLine(L.groups[g].text)),
-          targetLang: L.target, sourceLang: L.sourceLang },
+          targetLang: L.target, sourceLang: L.sourceLang, kind },
         (resp) => {
           const failed = chrome.runtime.lastError;
           resolve(!failed && resp && resp.ok && Array.isArray(resp.values) ? resp.values : null);
@@ -6238,12 +6240,13 @@
   async function dualTranslatePack(L, idx, run, service) {
     if (run.cancel) return 0;
     let lines;
+    const kind = run.kind || "download";   // YTDS-DUAL: reqLog
     if (service === "ms") {
-      const v = await msAsk(L, idx);
+      const v = await msAsk(L, idx, kind);
       lines = idx.map((_g, k) => (v && typeof v[k] === "string" && v[k] ? v[k] : null));
     } else {
       const raw = await gtxAsk(L, idx.length === 1 ? L.groups[idx[0]].text
-        : idx.map((g) => DL.oneLine(L.groups[g].text)).join("\n"));
+        : idx.map((g) => DL.oneLine(L.groups[g].text)).join("\n"), kind);
       // No answer at all (offline, limited): halving would only ask more.
       lines = raw === null ? idx.map(() => null)
         : idx.length === 1 ? [raw] : DL.splitBatch(raw, idx.length);

@@ -331,6 +331,43 @@ function laneNote(text) {
 // YTDS-DUAL: each time a service refused and then answered again: from the
 // first refusal to that answer, and how many refusals (the real waits).
 const laneBlocks = [];
+// YTDS-DUAL: every Google / Microsoft request actually sent, to see how much
+// was asked before a block: [sentAt, lane, kind, texts, chars, result, ms,
+// code]. kind: screen (sentence on screen), ahead (the next few), pack
+// (translated ahead), bridge (while YouTube's translation loads), download.
+// Kept in storage.session, so a worker restart keeps it until the browser
+// closes; no text is kept.
+const REQ_LOG_KEY = "ytdsReqLog";
+const reqLog = [];
+const reqHits = { n: 0 };   // answered from the cache, no request
+let reqSaveTimer = null;
+function reqNote(entry) {
+  reqLog.push(entry);
+  if (reqLog.length > 2000) reqLog.shift();
+  if (reqSaveTimer || !sessionStore) return;
+  reqSaveTimer = setTimeout(() => {
+    reqSaveTimer = null;
+    try { sessionStore.set({ [REQ_LOG_KEY]: { log: reqLog, blocks: laneBlocks, hits: reqHits.n } }); } catch (_e) { /* best effort */ }
+  }, 3000);
+}
+if (sessionStore) {
+  try {
+    sessionStore.get(REQ_LOG_KEY).then((got) => {
+      const v = got && got[REQ_LOG_KEY];
+      if (!v) return;
+      if (Array.isArray(v.log)) reqLog.unshift(...v.log.slice(-(2000 - reqLog.length)));
+      if (Array.isArray(v.blocks)) laneBlocks.unshift(...v.blocks.slice(-10));
+      reqHits.n += Number(v.hits) || 0;
+    }).catch(() => {});
+  } catch (_e) { /* no session storage */ }
+}
+function reqKind(batch) {
+  const j = batch[0] || {};
+  return j.kind || (j.urgent ? "screen" : j.noShed ? "pack" : "ahead");
+}
+const reqTexts = (batch) => batch.reduce((n, j) => n + String(j.text).split("\n").length, 0);
+const reqChars = (batch) => batch.reduce((n, j) => n + j.text.length, 0);
+
 // YTDS-DUAL: until the first service is open again (ms), for content.js to
 // say so on screen; Microsoft counts only when it is on.
 function laneWaitMs() {
@@ -514,7 +551,7 @@ function msUsable(sl, tl) {
 
 // A pack of sentences in one Microsoft request; the answer has one entry per
 // sentence (cached each), null where it has none.
-async function translatePackMs(texts, targetLang, sourceLang) {
+async function translatePackMs(texts, targetLang, sourceLang, kind) {   // YTDS-DUAL: + kind (reqLog)
   await cfgReady;
   await hydrated;
   const sl = sourceLang || "";
@@ -523,10 +560,11 @@ async function translatePackMs(texts, targetLang, sourceLang) {
   const values = texts.map((t) => { const v = cacheGet(key(t)); return v === undefined ? null : v; });
   const ask = [];
   values.forEach((v, i) => { if (v === null) ask.push(i); });
+  reqHits.n += texts.length - ask.length;   // YTDS-DUAL
   if (!ask.length) return values;
   const askTexts = ask.map((i) => texts[i]);
   const out = await new Promise((resolve, reject) => enqueue(msLane, {
-    text: askTexts.join("\n"), targetLang, sourceLang: sl, urgent: false, noShed: true, solo: true,
+    text: askTexts.join("\n"), targetLang, sourceLang: sl, urgent: false, noShed: true, solo: true, kind: kind || "pack",
     send: () => msFetch(askTexts, targetLang, sl).then((arr) => [arr]),
     resolve, reject
   }));
@@ -858,7 +896,10 @@ async function pump(lane, only) {
           lane.blockFrom = 0;
           lane.refusals = 0;
         }
-        if (lane.id === "gtx" || lane.id === "ms") laneNote(lane.id + " ok " + (Date.now() - sentAt) + "ms");
+        if (lane.id === "gtx" || lane.id === "ms") {
+          laneNote(lane.id + " ok " + (Date.now() - sentAt) + "ms");
+          reqNote([sentAt, lane.id, reqKind(batch), reqTexts(batch), reqChars(batch), "ok", Date.now() - sentAt, ""]);   // YTDS-DUAL
+        }
         if (lane.id === "byo") noteByoStatus("");
         const nsHeld = cacheNs() === nsBefore;
         batch.forEach((job, i) => {
@@ -877,6 +918,8 @@ async function pump(lane, only) {
         if (lane.id === "gtx" || lane.id === "ms") {
           laneNote(lane.id + " failed " + (Date.now() - sentAt) + "ms: " + ((err && (err.code || err.status)) || "") +
             (err && err.rateLimited ? " (limited)" : "") + " " + String((err && err.message) || err).slice(0, 60));
+          reqNote([sentAt, lane.id, reqKind(batch), reqTexts(batch), reqChars(batch), err && err.rateLimited ? "refused" : "failed",
+            Date.now() - sentAt, String((err && (err.code || err.status)) || "").slice(0, 20)]);   // YTDS-DUAL
         }
         if (err && err.rateLimited && era === lane.era) {
           lane.era++;
@@ -923,17 +966,18 @@ async function pump(lane, only) {
 // rather than a corner of one.
 // YTDS-DUAL: sourceLang (Google's code, "" = detect) is sent as gtx's `sl` and
 // keys the cache with the target.
-async function translate(text, targetLang, urgent, sourceLang, noShed, slot) {   // YTDS-DUAL: + noShed (downloads), slot
+async function translate(text, targetLang, urgent, sourceLang, noShed, slot, kind) {   // YTDS-DUAL: + noShed (downloads), slot, kind
   await cfgReady;
   await hydrated;
   const lane = laneFor();
   const sl = sourceLang || "";
   const cacheKey = `${cacheNs()}|${sl ? sl + ">" : ""}${targetLang}|${text}`;
   const cached = cacheGet(cacheKey);
-  if (cached !== undefined) return Promise.resolve(cached);  // hits skip the gate
+  if (cached !== undefined) { reqHits.n++; return Promise.resolve(cached); }  // hits skip the gate (YTDS-DUAL: counted)
   const run = (ln) => new Promise((resolve, reject) => {
     const job = { text, targetLang, sourceLang: sl, cacheKey, urgent: !!urgent, noShed: !!noShed, resolve, reject,
-      slot: urgent && slot ? String(slot) : "" };   // YTDS-DUAL: supersedeSlot
+      slot: urgent && slot ? String(slot) : "",   // YTDS-DUAL: supersedeSlot
+      kind: kind ? String(kind).slice(0, 10) : "" };   // YTDS-DUAL: reqLog
     // YTDS-DUAL: a job still queued for Google when Google starts refusing
     // moves to Microsoft instead of waiting out the backoff (moveToMs).
     if (ln === gtxLane) job.toMs = () => msUsable(sl, targetLang) && (enqueue(msLane, Object.assign({}, job, { toMs: null })), true);
@@ -2967,7 +3011,8 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     const open = [gtxLane, msLane].filter((l) => l.backoffMs && (l.blockFrom || l.limitedAt))   // YTDS-DUAL: blocked now
       .map((l) => ({ id: l.id, from: l.blockFrom || l.limitedAt, ms: now - (l.blockFrom || l.limitedAt), refusals: l.refusals || 0, open: true }));
     try { sendResponse({ ok: true, gtx: one(gtxLane), ms: one(msLane), trace: laneTrace.slice(),
-      blocks: laneBlocks.concat(open), msOn: !!cfg.msTranslate }); } catch (_e) { sendResponse({ ok: false }); }
+      blocks: laneBlocks.concat(open), msOn: !!cfg.msTranslate,
+      reqs: reqLog.slice(), hits: reqHits.n, now }); } catch (_e) { sendResponse({ ok: false }); }   // YTDS-DUAL: reqLog
     return false;
   }
   if (msg && msg.type === "tlangLimited") {
@@ -3023,7 +3068,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   if (msg && msg.type === "translate") {
     // YTDS-DUAL: sourceLang, noShed; slot = this tab + the line (supersedeSlot)
     translate(msg.text, msg.targetLang, msg.urgent, msg.sourceLang, msg.noShed,
-      msg.slot && sender && sender.tab ? sender.tab.id + "|" + msg.slot : "")
+      msg.slot && sender && sender.tab ? sender.tab.id + "|" + msg.slot : "", msg.kind)
       .then((translated) => sendResponse({ ok: true, translated }))
       .catch((err) => sendResponse({
         ok: false,
@@ -3041,7 +3086,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     return true; // keep the message channel open for the async response
   }
   if (msg && msg.type === "translatePack") {   // YTDS-DUAL: Microsoft, a pack at once
-    translatePackMs(Array.isArray(msg.texts) ? msg.texts.map(String) : [], msg.targetLang, msg.sourceLang)
+    translatePackMs(Array.isArray(msg.texts) ? msg.texts.map(String) : [], msg.targetLang, msg.sourceLang, msg.kind)
       .then((values) => sendResponse({ ok: true, values }))
       .catch((err) => sendResponse({ ok: false, error: String(err), code: (err && err.code) || "" }));
     return true;

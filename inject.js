@@ -1125,6 +1125,18 @@
 
   // Polled from config: a Short's caption URL once it has started (about
   // 0.3–2.5 s seen), or, on any page, a video with no caption track.
+  const WATCH_TAKE_AFTER = 50 - 8;   // YTDS-DUAL: tries left after 8 × 100 ms
+
+  // YTDS-DUAL: the player is showing an ad (the classes content.js reads too).
+  function playerAdShowing() {
+    try {
+      const p = activePlayer();
+      return !!(p && p.classList && (p.classList.contains("ad-showing") || p.classList.contains("ad-interrupting")));
+    } catch (_e) {
+      return false;
+    }
+  }
+
   function pollShortsCapture(triesLeft) {
     if (triesLeft <= 0) return;
     const vid = currentVideoId;
@@ -1137,9 +1149,17 @@
         post("nocues", { noTrack: true });
         return;
       }
-      if (!isShortsPage()) { pollShortsCapture(triesLeft - 1); return; }
+      // YTDS-DUAL: a watch page gives the player's own fetch 0.8 s, then takes
+      // its URL too: with captions off the player fetches nothing and the lines
+      // waited for the 6 s nocues nudge (2026-12-24, ULbBsjtjKTs: 6.4 s blank).
+      // During an ad the tracks' URLs carry no pot (seen 2026-12-24 on
+      // ULbBsjtjKTs): wait it out without spending tries, then take it at once.
+      if (playerAdShowing()) { pollShortsCapture(triesLeft); return; }
+      const watch = !isShortsPage();
+      if (watch && triesLeft > WATCH_TAKE_AFTER) { pollShortsCapture(triesLeft - 1); return; }
       const url = shortsCaptionUrl();
       if (!url) { pollShortsCapture(triesLeft - 1); return; }
+      if (watch) post("dualtrace", { text: "caption URL taken from the player (it fetched none in 0.8 s)" });
       dualUrls.add(url);             // its echo is ours, not the player's
       sourceUrl = url;
       sourceVid = vid;

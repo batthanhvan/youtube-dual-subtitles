@@ -38,6 +38,18 @@ group <color:purple>on a Short (/shorts/): no wait for the player's request</col
     <color:purple>the player's own fetch takes about 1 s more</color>
   end note
 end
+group <color:purple>on a watch page (changed 2026-12-24): 0.8 s for the player's own request, then the same</color>
+  I -> P : <color:purple>no timedtext seen after 0.8 s: getAudioTrack().captionTracks[0].url,</color>\n<color:purple>+ client params = the captured URL (timeline: "caption URL taken from the player")</color>
+  note right of I
+    <color:purple>with captions off the player fetched nothing and the lines waited</color>
+    <color:purple>for the 6 s nocues nudge (ULbBsjtjKTs: 6.4 s blank). Seen there:</color>
+    <color:purple>every track's URL has pot after the ad, and it answered 511 cues in 82 ms</color>
+  end note
+end
+note over I, P
+  <color:purple>during an ad the tracks' URLs carry no pot: the polling waits it out</color>
+  <color:purple>without spending tries (playerAdShowing), then takes the URL at once</color>
+end note
 P -> Y : GET timedtext (player's own request:\nlang, kind + pot, potc, c, cver, xorb, ...)
 I <-- P : seen by XHR / fetch hook\nor Resource Timing
 note right of I

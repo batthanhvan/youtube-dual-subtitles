@@ -45,6 +45,12 @@ loop each line (primary, secondary)
       (en-US -> en, zh-Hans -> zh-CN, bare zh -> detect)
   end note
   L --> D : { mode, target, sourceLang, cues }
+  note right of L
+    <color:purple>prepareLines first: is the track's text in its label's script?</color>
+    <color:purple>(mislabeledScript: < 40 % of ≥ 8 letters, [music] ignored;</color>
+    <color:purple> seen: "a.en" holding Chinese lyrics) → every line "gtx",</color>
+    <color:purple> sourceLang "" (Google detects), YouTube's translation unused</color>
+  end note
 end
 D -> D : <color:purple>"tlang" line with a fresh answer → tlSave: storage.local</color>\n<color:purple>ytdsTl:… = packed cues (shared index, 30 entries kept)</color>
 D -> D : <color:purple>a "tlang" line replacing a bridge keeps the bridge's sentence</color>\n<color:purple>until that cue ends (carry): no change mid-sentence</color>

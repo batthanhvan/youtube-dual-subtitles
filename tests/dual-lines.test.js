@@ -6,6 +6,7 @@ const { prepareLine, activeIndex, withEnds, gtxSourceCode,
   pendingText, lookaheadGroups, retryReady, lineEntries,
   exportBatches, oneLine, splitBatch, nextPack, storeKey, storeOverflow, paceMs, untranslated,
   breakBefore, breakAfter } = require("../dual-lines.js");
+const DL = require("../dual-lines.js");
 
 const cue = (start, dur, text) => ({ start, dur, text, lastOff: start });
 const track = (languageCode, kind) => ({ languageCode, kind: kind || "manual", vssId: "." + languageCode });
@@ -277,4 +278,41 @@ test("nextPack: the first pack is small, so the sentences on screen come quickly
   const long = Array.from({ length: 40 }, () => ({ text: "x".repeat(400) }));
   assert.equal(nextPack(long, new Map(), new Set(), 0, "ms", true).length, 3);   // 1,500 characters
   assert.equal(nextPack(many, new Map(), new Set(), 0, "ms", false).length, 1000);
+});
+
+test("a track in another script than its label is translated by every line, source detected", () => {
+  // Seen on Short -k2pmVZUHrc: "a.en" holding Chinese lyrics.
+  const track = { languageCode: "en", kind: "asr", vssId: "a.en" };
+  const cues = [
+    { start: 640, dur: 6520, text: "說 要 珍惜 [music] 你是" },
+    { start: 8840, dur: 3160, text: "唯一 愛" },
+    { start: 12000, dur: 2950, text: "永遠 的 生活" }
+  ];
+  assert.equal(DL.mislabeledScript("en", cues), true);
+  const d = {
+    primary: { target: "en", translate: false, via: "native", track, cues },
+    secondary: { target: "vi", translate: true, via: "native", track, cues, tcues: [{ start: 640, dur: 100, text: "要" }] }
+  };
+  const out = DL.prepareLines(d);
+  for (const w of ["primary", "secondary"]) {
+    assert.equal(out[w].mode, "gtx");
+    assert.equal(out[w].sourceLang, "");
+    assert.equal(out[w].mislabeled, true);
+  }
+  assert.equal(out.primary.target, "en");
+});
+
+test("mislabeledScript leaves real tracks alone", () => {
+  const en = [{ text: "Okay, thank you very much." }, { text: "[music] Let's go" }];
+  const zh = [{ text: "說要珍惜你是唯一愛" }];
+  const ja = [{ text: "ありがとうございます、また明日" }];
+  const ru = [{ text: "Спасибо большое, до завтра" }];
+  assert.equal(DL.mislabeledScript("en", en), false);
+  assert.equal(DL.mislabeledScript("zh-Hans", zh), false);
+  assert.equal(DL.mislabeledScript("ja", ja), false);
+  assert.equal(DL.mislabeledScript("ru", ru), false);
+  assert.equal(DL.mislabeledScript("en", [{ text: "♪ 愛 ♪" }]), false);       // too few letters
+  assert.equal(DL.mislabeledScript("en", [{ text: "Sushi 寿司 means vinegared rice, iPhone 手机" }]), false);
+  assert.equal(DL.mislabeledScript("ja", [{ text: "This is clearly English text here" }]), true);
+  assert.equal(DL.mislabeledScript("xx", zh), false);                           // unknown language: not judged
 });

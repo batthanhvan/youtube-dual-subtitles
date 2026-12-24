@@ -75,8 +75,14 @@
    *            cues, one per cue, so YouTube's answer replaces them in place.
    * null when there is nothing to draw (no source, or its fetch failed).
    */
-  function prepareLine(line) {
+  function prepareLine(line, opts) {
     if (!line || !Array.isArray(line.cues) || !line.cues.length) return null;
+    // A track in another script than its label: Google detects the language,
+    // and every line is translated (YouTube's own translation trusts the label).
+    if (opts && opts.mislabeled) {
+      return { target: line.target, via: line.via, sourceLang: "", mislabeled: true,
+        mode: "gtx", cues: withEnds(line.cues) };
+    }
     const sourceLang = gtxSourceCode(line.track && line.track.languageCode);
     const base = { target: line.target, via: line.via, sourceLang };
     if (!line.translate) return Object.assign(base, { mode: "as-is", cues: withEnds(line.cues) });
@@ -97,6 +103,11 @@
    * @returns {{ primary: object|null, secondary: object|null }}
    */
   function prepareLines(d) {
+    const src = d && (d.primary || d.secondary);
+    if (src && Array.isArray(src.cues) && src.track && mislabeledScript(src.track.languageCode, src.cues)) {
+      const opts = { mislabeled: true };
+      return { primary: prepareLine(d.primary, opts), secondary: prepareLine(d.secondary, opts) };
+    }
     const out = { primary: prepareLine(d && d.primary), secondary: prepareLine(d && d.secondary) };
     // A bridge waits for YouTube: it does not move the other line to Google.
     if (!["primary", "secondary"].some((w) => out[w] && out[w].mode === "gtx" && !out[w].bridge)) return out;
@@ -104,6 +115,59 @@
       if (out[w] && out[w].mode === "tlang") out[w] = prepareLine(Object.assign({}, d[w], { tcues: null }));
     }
     return out;
+  }
+
+  // ---- A track whose text is not in its label's script --------------------
+  // Seen 2026-12-24 on Short -k2pmVZUHrc: YouTube's only track, "a.en"
+  // (English, auto-generated), held Chinese lyrics ("說 要 珍惜 …"). Line 1
+  // showed it as English and Google, told it was English, gave "要" back.
+
+  const SCRIPTS = [
+    ["latin", /[A-Za-z\u00C0-\u024F\u1E00-\u1EFF]/],
+    ["han", /[\u3040-\u30FF\u3400-\u9FFF\uF900-\uFAFF]/],   // Han and kana
+    ["hangul", /[\u1100-\u11FF\uAC00-\uD7AF\u3130-\u318F]/],
+    ["cyrillic", /[\u0400-\u04FF]/],
+    ["greek", /[\u0370-\u03FF]/],
+    ["arabic", /[\u0600-\u06FF\u0750-\u077F]/],
+    ["hebrew", /[\u0590-\u05FF]/],
+    ["thai", /[\u0E00-\u0E7F]/],
+    ["devanagari", /[\u0900-\u097F]/]
+  ];
+  const NON_LATIN = {
+    zh: ["han"], ja: ["han"], ko: ["hangul", "han"], ru: ["cyrillic"], uk: ["cyrillic"],
+    bg: ["cyrillic"], be: ["cyrillic"], mk: ["cyrillic"], sr: ["cyrillic", "latin"],
+    kk: ["cyrillic"], mn: ["cyrillic"], el: ["greek"], ar: ["arabic"], fa: ["arabic"],
+    ur: ["arabic"], he: ["hebrew"], iw: ["hebrew"], yi: ["hebrew"], th: ["thai"],
+    hi: ["devanagari"], mr: ["devanagari"], ne: ["devanagari"]
+  };
+  // Latin-script languages checked; any other language is not judged.
+  const LATIN = new Set(("en fr de es it pt nl sv da no nb fi is pl cs sk sl hr bs ro hu " +
+    "tr az vi id ms tl fil sw ca eu gl et lv lt sq af ga cy mt eo la uz").split(" "));
+
+  /**
+   * True when most letters of the track are in a script its language does
+   * not use (at least 8 letters, 60 %). Sound tags like [music] do not count.
+   * @param {string} code  the track's languageCode
+   * @param {{ text: string }[]} cues
+   */
+  function mislabeledScript(code, cues) {
+    const base = String(code || "").toLowerCase().split("-")[0];
+    const allowed = LATIN.has(base) ? ["latin"] : NON_LATIN[base];
+    if (!allowed || !Array.isArray(cues)) return false;
+    const count = {};
+    let letters = 0;
+    for (const c of cues) {
+      const text = String((c && c.text) || "").replace(/\[[^\]]*\]/g, "");
+      for (const ch of text) {
+        for (const [name, re] of SCRIPTS) {
+          if (re.test(ch)) { count[name] = (count[name] || 0) + 1; letters++; break; }
+        }
+      }
+      if (letters > 2000) break;
+    }
+    if (letters < 8) return false;
+    const inScript = allowed.reduce((n, k) => n + (count[k] || 0), 0);
+    return inScript / letters < 0.4;
   }
 
   // ---- Google-translated lines: when to ask and what to show meanwhile ----
@@ -389,7 +453,7 @@
     return CLAUSE_END_RE.test(t) || TAG_RE.test(t);
   }
 
-  const api = { prepareLine, prepareLines, activeIndex, withEnds, gtxSourceCode,
+  const api = { prepareLine, prepareLines, mislabeledScript, activeIndex, withEnds, gtxSourceCode,
     pendingText, lookaheadGroups, retryReady, lineEntries,
     exportBatches, oneLine, splitBatch,
     nextPack, storeKey, storeOverflow, tlangKey, packCues, unpackCues, PRE_MAX_PACKS, STORE_MAX,

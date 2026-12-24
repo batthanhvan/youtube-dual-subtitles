@@ -91,8 +91,13 @@ else
     never lang / kind / name / tlang / fmt
     <color:purple>nor variant (an ASR request's; a manual track</color>
     <color:purple>asked with it comes back empty, 2026-12-24).</color>
-    <color:purple>Still empty: the player's own URL for the track</color>
-    <color:purple>(playerTrackUrl), noted in the diagnostic.</color>
+    <color:purple>Still empty, in turn: the player's request with only</color>
+    <color:purple>lang/kind/name/variant swapped (swapTrack), then the</color>
+    <color:purple>player's own URL for the track (playerTrackInfo).</color>
+    <color:purple>One timeline line says why each failed, plus the</color>
+    <color:purple>names (no values) of the params the player sent</color>
+    <color:purple>(2026-12-24: ULbBsjtjKTs, signed in, both lines empty</color>
+    <color:purple>for 30 s and the old fallback said nothing).</color>
     baseUrl + pot alone comes back EMPTY.
     tlang only if translate, isTranslatable
     and mode != "gtx".

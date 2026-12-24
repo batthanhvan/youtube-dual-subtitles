@@ -52,6 +52,32 @@
   }
 
   /**
+   * The player's own request with only the track swapped: every parameter of
+   * capturedUrl, except lang/kind/name/variant, which come from the track's
+   * baseUrl (a key the track lacks is removed). The second try when trackUrl()
+   * comes back empty: the captured request itself answered (2026-12-24,
+   * ULbBsjtjKTs on a signed-in profile: source .vi gave 511 cues, the .en
+   * URL built from baseUrl came back empty).
+   * @returns {string} "" when either URL is unparsable
+   */
+  function swapTrack(capturedUrl, baseUrl) {
+    let u, b;
+    try {
+      u = new URL(capturedUrl, "https://www.youtube.com");
+      b = new URL(baseUrl, "https://www.youtube.com");
+    } catch (_e) {
+      return "";
+    }
+    for (const k of ["lang", "kind", "name", "variant"]) {
+      const v = b.searchParams.get(k);
+      if (v) u.searchParams.set(k, v); else u.searchParams.delete(k);
+    }
+    u.searchParams.delete("tlang");
+    u.searchParams.set("fmt", "json3");
+    return u.toString();
+  }
+
+  /**
    * URLs to fetch for each line of a resolveDualTracks() plan.
    * `tlang` is "" when the line needs no translation, the mode is "gtx", or
    * YouTube cannot translate the track; such a line is translated from
@@ -90,7 +116,7 @@
     }
   }
 
-  const api = { trackUrl, fetchJobs, tlangCode, sameTrack, TRACK_PARAMS };
+  const api = { trackUrl, swapTrack, fetchJobs, tlangCode, sameTrack, TRACK_PARAMS };
   root.YTDS_dualSources = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

@@ -2,7 +2,7 @@
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { trackUrl, fetchJobs, tlangCode, sameTrack } = require("../dual-sources.js");
+const { trackUrl, swapTrack, fetchJobs, tlangCode, sameTrack } = require("../dual-sources.js");
 const { resolveDualTracks } = require("../language-resolver.js");
 const { track, asr, VIDEO_ID } = require("./fixtures/caption-tracks.js");
 
@@ -139,4 +139,22 @@ test("sameTrack: another language, the ASR twin or a translation do not match", 
   assert.equal(sameTrack(trackUrl(asr("en").baseUrl, captured, ""), captured), false);
   assert.equal(sameTrack(trackUrl(track("en").baseUrl, captured, "vi"), captured), false);
   assert.equal(sameTrack("not a url ::", captured), false);
+});
+
+test("swapTrack keeps the player's request and swaps only the track", () => {
+  const captured = playerRequest(track("vi").baseUrl);
+  const p = params(swapTrack(captured, track("en").baseUrl));
+  assert.equal(p.lang, "en");
+  assert.equal(p.pot, "FIXTUREPOTTOKEN");
+  assert.equal(p.xorb, "2");
+  assert.equal(p.fmt, "json3");
+  assert.equal(p.kind, undefined);
+  // An ASR track brings its kind; a manual one drops the captured kind/variant.
+  const fromAsr = new URL(playerRequest(asr("en").baseUrl));
+  fromAsr.searchParams.set("variant", "timing-optimized");
+  const q = params(swapTrack(fromAsr.toString(), track("vi").baseUrl));
+  assert.equal(q.lang, "vi");
+  assert.equal(q.kind, undefined);
+  assert.equal(q.variant, undefined);
+  assert.equal(params(swapTrack(captured, asr("en").baseUrl)).kind, "asr");
 });

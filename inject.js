@@ -703,19 +703,37 @@
           out.status = (err && err.status) || (/empty/.test(String(err && err.message)) ? "empty" : -1);
           // YTDS-DUAL: a built URL can come back empty when the player's
           // request carried a parameter that does not suit this track
-          // (BDmDnxz-y44: variant); the player's own URL for it then works.
-          const alt = playerTrackUrl(L.track.vssId);
-          if (alt && alt !== J.orig && !stale()) {
+          // (BDmDnxz-y44: variant). Then, in turn: the player's own request
+          // with only the track swapped (ULbBsjtjKTs, signed in: that request
+          // answered, the built .en URL was empty), and the player's own URL
+          // for the track. Every step says in the timeline why it failed:
+          // the earlier fallback failed in silence twice (2026-12-24).
+          const why = (e) => String((e && e.status) || (e && e.message) || e).replace(/^timedtext /, "").slice(0, 30);
+          const notes = ["built " + why(err)];
+          const swapped = D.swapTrack ? D.swapTrack(src, L.track.baseUrl) : "";
+          const own = playerTrackInfo(L.track.vssId);
+          const tries = [["swapped", swapped], ["player's own", own.url]];
+          if (!own.url) notes.push("player's own: " + own.why);
+          for (const [name, url] of tries) {
+            if (out.cues || !url || stale()) continue;
+            if (url === J.orig || (name !== "swapped" && url === swapped)) { notes.push(name + ": same URL"); continue; }
             try {
-              out.cues = await get(alt, true);
+              out.cues = await get(url, true);
               out.status = 0;
-              out.altUrl = true;
-              post("dualtrace", { text: "source " + L.track.vssId + ": built URL failed, the player's own URL worked" });
+              out.altUrl = name;
+              notes.push(name + " worked");
             } catch (err2) {
-              post("dualtrace", { text: "source " + L.track.vssId + ": built URL and the player's own URL both failed (" +
-                ((err2 && err2.status) || String((err2 && err2.message) || err2).slice(0, 40)) + ")" });
+              notes.push(name + " " + why(err2));
             }
           }
+          // The parameter names of the player's request (no values) that the
+          // track's own URL lacks: where a refusing one would be.
+          let extra = "";
+          try {
+            const b = new URL(L.track.baseUrl, location.href).searchParams;
+            extra = [...new URL(src, location.href).searchParams.keys()].filter((k) => !b.has(k)).join(",");
+          } catch (_e) { /* ignore */ }
+          post("dualtrace", { text: "source " + L.track.vssId + ": " + notes.join("; ") + (extra ? " · player sent " + extra : "") });
         }
         return out;
       };
@@ -1085,28 +1103,33 @@
   // YTDS-DUAL: the player's own URL for one track (vssId; "" = the first),
   // made fetchable with the client parameters. Used on Shorts, and as the
   // second try when a URL built from baseUrl comes back empty.
-  function playerTrackUrl(vssId) {
+  function playerTrackUrl(vssId) { return playerTrackInfo(vssId).url; }
+
+  // YTDS-DUAL: the same, with why there is none (for the diagnostic).
+  function playerTrackInfo(vssId) {
+    const none = (why) => ({ url: "", why });
     try {
       const p = activePlayer();
       const a = p && typeof p.getAudioTrack === "function" ? p.getAudioTrack() : null;
       const list = a && Array.isArray(a.captionTracks) ? a.captionTracks : [];
       const t = vssId ? list.find((x) => x && x.vssId === vssId) : list[0];
-      if (!t || typeof t.url !== "string" || !/[?&]pot=/.test(t.url)) return "";
+      if (!t || typeof t.url !== "string") return none(list.length ? "track not listed" : "no track list");
+      if (!/[?&]pot=/.test(t.url)) return none(playerAdShowing() ? "no pot (ad)" : "no pot");
       const u = new URL(t.url, location.href);
-      if (u.searchParams.get("v") !== currentVideoId) return "";   // the last Short's
+      if (u.searchParams.get("v") !== currentVideoId) return none("other video");   // the last Short's
       const cfgGet = window.ytcfg && typeof window.ytcfg.get === "function" ? window.ytcfg.get.bind(window.ytcfg) : null;
       const ctx = cfgGet && cfgGet("INNERTUBE_CONTEXT");
       const c = ctx && ctx.client;
-      if (!c || !c.clientName || !c.clientVersion) return "";
+      if (!c || !c.clientName || !c.clientVersion) return none("no client");
       const add = { c: c.clientName, cver: c.clientVersion, cplayer: "UNIPLAYER", cos: c.osName,
         cosver: c.osVersion, cplatform: c.platform, cbr: c.browserName, cbrver: c.browserVersion };
       for (const k of Object.keys(add)) {
         if (add[k] && !u.searchParams.has(k)) u.searchParams.set(k, add[k]);
       }
       u.searchParams.set("fmt", "json3");
-      return u.toString();
+      return { url: u.toString(), why: "" };
     } catch (_e) {
-      return "";
+      return none("error");
     }
   }
 

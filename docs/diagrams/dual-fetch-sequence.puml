@@ -26,6 +26,9 @@ note right of I #E3F2FD
   line-languages.puml); "en" / "vi" if missing
 end note
 C -> P : turn captions on (if needed)
+opt <color:purple>the player response of this video lists no caption track (any page)</color>
+  I -> C : <color:purple>dualcues { null, null } + nocues { noTrack } at once</color>\n<color:purple>(no nudge, no 6 s windows; CC not pressed again;</color>\n<color:purple>diagnostic: "this video has no captions")</color>
+end
 group <color:purple>on a Short (/shorts/): no wait for the player's request</color>
   I -> P : <color:purple>every 100 ms after config: getAudioTrack()</color>\n<color:purple>.captionTracks[0].url (this video's pot, even with captions off)</color>
   I -> I : <color:purple>+ c, cver, cos, cbr… from ytcfg INNERTUBE_CONTEXT, fmt=json3</color>\n<color:purple>= the captured URL (seen: ~150 ms after the swipe, video at 0.1 s)</color>

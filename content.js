@@ -5271,7 +5271,9 @@
     // better trigger than any wall-clock guess: a slow video still gets its
     // capture and posts cues instead. One shot per video; if CC was not already
     // pressed there is nothing to re-arm and we fall through as before.
-    if (!rearmedForVideo && rearmCaptions()) {
+    // YTDS-DUAL: noTrack = the video lists no caption track; pressing CC
+    // again cannot bring one.
+    if (!(data && data.noTrack) && !rearmedForVideo && rearmCaptions()) {
       rearmedForVideo = true;
       return;                       // wait for the capture the toggle forces
     }

@@ -255,6 +255,9 @@
         // the read-aloud investigations of 2026-08/09 were actually conducted on
         // (the playback rate, the cut count, why lines were skipped) and both
         // "why is it behaving like this" flags (rate-limited, recovering).
+        // YTDS-DUAL: a video with no caption track says so, instead of
+        // "none yet" next to a rate limit left over from other videos.
+        if (r.noTrack) { L.push("video-engine" + n + ": none, this video has no captions"); } else
         L.push("video-engine" + n + ": " + (r.engine || "none yet") +
           (r.provider ? " (" + r.provider + ")" : "") +
           (r.same ? ", same-language" : "") +

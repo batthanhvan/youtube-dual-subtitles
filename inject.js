@@ -1079,12 +1079,34 @@
     }
   }
 
-  // Polled from config until the Short has started (about 0.3–2.5 s seen).
+  // YTDS-DUAL: a video whose player response lists no caption track has
+  // nothing to wait for (CLAUDE.md 1.1, case 4). Seen 2026-12-24 on Short
+  // C2N9pkFqfjo (text burned into the picture): the nudge and the nocues
+  // windows took ~12 s to say so, and the diagnostic read "none yet".
+  let noTrackFor = "";
+
+  function noCaptionTracks(vid) {
+    const pr = playerResponseFor(vid);
+    if (!pr) return false;                      // not known yet
+    const r = pr.captions && pr.captions.playerCaptionsTracklistRenderer;
+    return !(r && Array.isArray(r.captionTracks) && r.captionTracks.length);
+  }
+
+  // Polled from config: a Short's caption URL once it has started (about
+  // 0.3–2.5 s seen), or, on any page, a video with no caption track.
   function pollShortsCapture(triesLeft) {
-    if (!isShortsPage() || triesLeft <= 0) return;
+    if (triesLeft <= 0) return;
     const vid = currentVideoId;
     setTimeout(() => {
-      if (vid !== currentVideoId || (sourceUrl && sourceVid === vid)) return;
+      if (vid !== currentVideoId || (sourceUrl && sourceVid === vid) || noTrackFor === vid) return;
+      if (noCaptionTracks(vid)) {
+        noTrackFor = vid;
+        clearNocuesTimer();
+        post("dualcues", { primary: null, secondary: null, nonce: reqNonce });
+        post("nocues", { noTrack: true });
+        return;
+      }
+      if (!isShortsPage()) { pollShortsCapture(triesLeft - 1); return; }
       const url = shortsCaptionUrl();
       if (!url) { pollShortsCapture(triesLeft - 1); return; }
       dualUrls.add(url);             // its echo is ours, not the player's
@@ -1105,6 +1127,7 @@
     const vid = currentVideoId;
     setTimeout(() => {
       if (vid !== currentVideoId || sourceUrl) return;   // navigated / already flowing
+      if (noTrackFor === vid) return;                      // YTDS-DUAL: nothing to select
       if (earlyRearmPending) { scheduleEarlyNudge(triesLeft - 1); return; }
       let done = false;
       try {
@@ -1161,6 +1184,7 @@
       if (vid !== currentVideoId) return;
       if (nonceAtArm !== reqNonce) return;
       if (sourceUrl) return;               // a capture raced the timer — all good
+      if (noTrackFor === vid) return;      // YTDS-DUAL: already said (pollShortsCapture)
       if (isShortsPage() && nudgedForVid !== vid) {
         nudgedForVid = vid;
         nudgeCaptions();

@@ -696,6 +696,7 @@ function enqueue(lane, job) {
       stale.reject(tag(new Error(lane.id + " superseded"), { stale: true, code: "stale" }));
     }
   }
+  if (job.urgent && job.slot) supersedeSlot(job);   // YTDS-DUAL
   (job.urgent ? lane.qUrgent : lane.qNormal).push(job);
   // Each kind wakes its own pump on a lane that keeps a slot for the watched
   // line; everywhere else one pump drains both queues, urgent first.
@@ -709,6 +710,25 @@ function googleLately() {
 // YTDS-DUAL: Google just refused. Everything queued behind it would wait the
 // whole backoff (2 s to 60 s) — the sentence on screen included, which is how
 // the start of a video stayed untranslated. Jobs Microsoft can take go there now.
+// YTDS-DUAL: one sentence on screen per subtitle line (slot = tab + line)
+// waits in Google's and Microsoft's queues: a newer one of the same line
+// replaces it. Without this a 60 s block queued every sentence that passed
+// (about 20), all sent when the service opened, the one on screen last.
+// The same caller's copy (moveToMs, a fallback) is not its own rival.
+function supersedeSlot(job) {
+  let gone = 0;
+  for (const lane of [gtxLane, msLane]) {
+    for (let i = lane.qUrgent.length - 1; i >= 0; i--) {
+      const old = lane.qUrgent[i];
+      if (old.slot !== job.slot || old.resolve === job.resolve) continue;
+      lane.qUrgent.splice(i, 1);
+      old.reject(tag(new Error(lane.id + " superseded"), { stale: true, code: "stale" }));
+      gone++;
+    }
+  }
+  if (gone) laneNote("on screen: " + gone + " passed sentence" + (gone > 1 ? "s" : "") + " left the queue");
+}
+
 function moveToMs(lane) {
   let moved = 0;
   for (const q of [lane.qUrgent, lane.qNormal]) {
@@ -903,7 +923,7 @@ async function pump(lane, only) {
 // rather than a corner of one.
 // YTDS-DUAL: sourceLang (Google's code, "" = detect) is sent as gtx's `sl` and
 // keys the cache with the target.
-async function translate(text, targetLang, urgent, sourceLang, noShed) {   // YTDS-DUAL: + noShed (downloads)
+async function translate(text, targetLang, urgent, sourceLang, noShed, slot) {   // YTDS-DUAL: + noShed (downloads), slot
   await cfgReady;
   await hydrated;
   const lane = laneFor();
@@ -912,7 +932,8 @@ async function translate(text, targetLang, urgent, sourceLang, noShed) {   // YT
   const cached = cacheGet(cacheKey);
   if (cached !== undefined) return Promise.resolve(cached);  // hits skip the gate
   const run = (ln) => new Promise((resolve, reject) => {
-    const job = { text, targetLang, sourceLang: sl, cacheKey, urgent: !!urgent, noShed: !!noShed, resolve, reject };
+    const job = { text, targetLang, sourceLang: sl, cacheKey, urgent: !!urgent, noShed: !!noShed, resolve, reject,
+      slot: urgent && slot ? String(slot) : "" };   // YTDS-DUAL: supersedeSlot
     // YTDS-DUAL: a job still queued for Google when Google starts refusing
     // moves to Microsoft instead of waiting out the backoff (moveToMs).
     if (ln === gtxLane) job.toMs = () => msUsable(sl, targetLang) && (enqueue(msLane, Object.assign({}, job, { toMs: null })), true);
@@ -930,7 +951,8 @@ async function translate(text, targetLang, urgent, sourceLang, noShed) {   // YT
   if (backingOff(gtxLane)) return run(msLane);
   // YTDS-DUAL: Google refused in the last 10 minutes: the sentence on screen
   // goes to Microsoft first; packs keep trying Google, which finds out when it is back.
-  if (urgent && googleLately()) return run(msLane).catch(() => run(gtxLane));
+  // A sentence that left the queue (stale) is not asked of the other service.
+  if (urgent && googleLately()) return run(msLane).catch((err) => { if (err && err.stale) throw err; return run(gtxLane); });
   return run(gtxLane).catch((err) => {
     if (err && (err.rateLimited || err.shed) && msUsable(sl, targetLang)) return run(msLane);
     throw err;
@@ -2999,7 +3021,9 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     return false;
   }
   if (msg && msg.type === "translate") {
-    translate(msg.text, msg.targetLang, msg.urgent, msg.sourceLang, msg.noShed)   // YTDS-DUAL: sourceLang, noShed
+    // YTDS-DUAL: sourceLang, noShed; slot = this tab + the line (supersedeSlot)
+    translate(msg.text, msg.targetLang, msg.urgent, msg.sourceLang, msg.noShed,
+      msg.slot && sender && sender.tab ? sender.tab.id + "|" + msg.slot : "")
       .then((translated) => sendResponse({ ok: true, translated }))
       .catch((err) => sendResponse({
         ok: false,

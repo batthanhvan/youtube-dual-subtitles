@@ -55,6 +55,9 @@ else
 end
 BG --> C : translation
 BG -> BG : <color:purple>Google refuses (backoff starts): every job still queued for</color>\n<color:purple>Google moves to Microsoft now (moveToMs), not after 2–60 s</color>
+C -> BG : <color:purple>the next sentence on screen of the same line (slot = tab + line)</color>
+BG -> BG : <color:purple>supersedeSlot: the line's older sentence leaves Google's and</color>\n<color:purple>Microsoft's queues (stale, not asked of the other service); one per</color>\n<color:purple>line waits for the gate, so the one on screen goes first when it opens</color>\n<color:purple>(was: every passed sentence queued, ~20 in a 60 s block)</color>
+BG --> C : <color:purple>stale: not a failure; a pack or its next turn on screen asks again</color>
 C -> C : <color:purple>a sentence on screen untranslated after 3 s: noted in the</color>\n<color:purple>diagnostic with where it waits (asked / in a pack / failed / not asked)</color>
 BG -> BG : <color:purple>laneTrace: every send, answer (ms), refusal, backoff, move;</color>\n<color:purple>the diagnostic prints it as the worker timeline (clock time)</color>
 

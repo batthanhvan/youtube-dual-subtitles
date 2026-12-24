@@ -2815,7 +2815,8 @@
     L.inflight.add(g);
     const epoch = dualEpoch;
     const sent = extCall(() => chrome.runtime.sendMessage(
-      { type: "translate", text, targetLang: L.target, sourceLang: L.sourceLang, urgent: !!urgent },
+      { type: "translate", text, targetLang: L.target, sourceLang: L.sourceLang, urgent: !!urgent,
+        slot: urgent ? "dual:" + L.target : "" },   // YTDS-DUAL: one sentence on screen per line queued
       (resp) => {
         const failed = chrome.runtime.lastError;
         if (epoch !== dualEpoch) return;
@@ -2824,6 +2825,9 @@
           L.trans.set(g, resp.translated);
           L.failedAt.delete(g);
           trSaveSoon(L);
+        } else if (resp && resp.stale) {
+          // YTDS-DUAL: replaced in the queue by this line's newer sentence;
+          // not a failure: a pack or its next turn on screen asks again.
         } else {
           // YTDS-DUAL: asked again when a service opens (waitMs), within 1-10 s.
           const at = performance.now();

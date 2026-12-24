@@ -326,6 +326,12 @@
   let rearmedForVideo = false;  // CC already force-toggled once for this video
   const MAX_BLANK_RECOVERIES = 3;
   let configNonce = 0;          // monotonic; echoed by inject.js to reject stale replies
+  // YTDS-DUAL: the diagnostic's timeline (dualNote), here so it exists before any call.
+  const DUAL_TRACE_MAX = 30;
+  const dualTrace = [];           // [ms since this page loaded, event]
+  let dualErr = null;             // the last error in the two lines' code
+  let dualGot = 0;                // dualcues messages drawn for this video
+  let dualAdWas = false;
 
   // export (SRT download) bookkeeping
   let exportSeq = 0;                  // correlation id for export-request round-trips
@@ -2424,6 +2430,91 @@
   const DL = self.YTDS_dualLines;
   const AS = self.YTDS_asrSentences;   // YTDS-DUAL: ASR cut word by word
   const DUAL_WHICH = ["primary", "secondary"];
+
+  // ---- YTDS-DUAL: what "Copy diagnostic info" reports about the two lines --
+  // A short timeline (what arrived, what was dropped and why, teardowns, ads,
+  // downloads, errors) and a snapshot of each line; dual-diag.js prints it.
+  // Video ids, language codes, counts and at most 40 characters of the text
+  // on screen; nothing else. docs/diagrams/diagnostic-dual.puml.
+  function dualNote(text) {
+    dualTrace.push([Math.round(performance.now()), String(text).slice(0, 160)]);
+    if (dualTrace.length > DUAL_TRACE_MAX) dualTrace.shift();
+  }
+  function dualNoteErr(where, e) {
+    const msg = String((e && (e.stack || e.message)) || e).split("\n").slice(0, 2).join(" | ");
+    dualErr = { where, msg: msg.slice(0, 240), at: Math.round(performance.now()) };
+    dualNote("ERROR in " + where + ": " + msg.slice(0, 120));
+  }
+  // Uncaught errors of this content script (its own world only).
+  try {
+    self.addEventListener("error", (ev) => {
+      if (ev && ev.filename && ev.filename.indexOf("chrome-extension://") === 0) dualNoteErr("script", ev.error || ev.message);
+    });
+    self.addEventListener("unhandledrejection", (ev) => dualNoteErr("promise", ev && ev.reason));
+  } catch (_e) { /* ignore */ }
+
+  const clip = (t, n) => { const v = String(t == null ? "" : t).replace(/\s+/g, " ").trim(); return v.length > n ? v.slice(0, n) + "…" : v; };
+  function dualMsgSummary(d) {
+    const one = (m) => {
+      if (!m) return "none";
+      const t = m.track || {};
+      return (t.vssId || "?") + (m.translate ? ">" + m.target : " as-is") +
+        " cues=" + (Array.isArray(m.cues) ? m.cues.length : "null") +
+        (m.status ? " fetch=" + m.status : "") +
+        (m.tlangPending ? " tlang=pending" : m.translate ? " tlang=" + (Array.isArray(m.tcues) ? m.tcues.length : (m.tlangStatus || "none")) : "");
+    };
+    return "1: " + one(d.primary) + " · 2: " + one(d.secondary) +
+      (d.playing ? " · audio=" + d.playing : "");
+  }
+
+  /** A snapshot of the two lines for the diagnostic (dual-diag.js). */
+  function dualStatus() {
+    const video = getVideo();
+    const line = (which) => {
+      const L = dual && dual.lines[which];
+      if (!L) return { mode: "none" };
+      const out = { mode: L.mode + (L.bridge ? "/bridge" : "") + (L.mislabeled ? "/mislabeled" : ""),
+        target: L.target, cues: (L.cues || []).length,
+        shown: dual.shown[which] == null ? null : clip(dual.shown[which], 40) };
+      if (L.mode === "gtx" && L.groups) {
+        out.groups = L.groups.length;
+        out.translated = L.trans ? L.trans.size : 0;
+        out.stored = L.stored || 0;
+        out.inflight = L.inflight ? L.inflight.size : 0;
+        out.failed = L.failedAt ? L.failedAt.size : 0;
+        out.loading = !!L.loading;
+      }
+      if (video && L.cues) {
+        const i = DL.activeIndex(L.cues, video.currentTime * 1000);
+        out.cueNow = i < 0 ? "none" : clip(L.cues[i].text, 40);
+      }
+      return out;
+    };
+    const ov = overlay;
+    const src = tlLastMsg && DUAL_WHICH.map((w) => tlLastMsg[w]).find((m) => m && m.track);
+    return {
+      on: !!settings.enabled,
+      vid: currentVideoId || "",
+      dualVid: dual ? dual.vid : "",
+      got: dualGot,
+      source: src ? { vss: src.track.vssId, lang: src.track.languageCode, kind: src.track.kind || "manual",
+        cues: Array.isArray(src.cues) ? src.cues.length : null } : null,
+      playing: tlLastMsg ? tlLastMsg.playing || "" : "",
+      loop: !!dualTimer,
+      t: video ? Math.round(video.currentTime * 10) / 10 : null,
+      ad: isAdShowing(),
+      overlay: !ov ? "none" : !ov.isConnected ? "detached"
+        : getComputedStyle(ov).display === "none" ? "hidden" : "visible",
+      lines: { primary: line("primary"), secondary: line("secondary") },
+      download: exportRun ? { running: true, done: exportRun.done, total: exportRun.total }
+        : exportLast ? { running: false, ok: !!exportLast.ok, reason: exportLast.reason || "",
+          untranslated: exportLast.untranslated || 0 } : null,
+      err: dualErr ? { where: dualErr.where, msg: dualErr.msg,
+        ago: Math.round((performance.now() - dualErr.at) / 1000) } : null,
+      now: Math.round(performance.now()),
+      trace: dualTrace.slice()
+    };
+  }
   let dual = null;          // { vid, targets, lines, shown }
   let dualTimer = null;
   let dualEpoch = 0;        // bumped per dualcues and teardown; drops late replies
@@ -2449,9 +2540,15 @@
   }
 
   function onDualCues(d0) {
-    if (d0.videoId && d0.videoId !== currentVideoId) return;
-    if (typeof d0.nonce === "number" && d0.nonce !== configNonce) return;
-    if (!DL) return;
+    try { onDualCuesDraw(d0); } catch (e) { dualNoteErr("dualcues", e); throw e; }
+  }
+
+  function onDualCuesDraw(d0) {
+    if (d0.videoId && d0.videoId !== currentVideoId) { dualNote("dualcues ignored: for " + d0.videoId + ", page is " + currentVideoId); return; }
+    if (typeof d0.nonce === "number" && d0.nonce !== configNonce) { dualNote("dualcues ignored: old request (" + d0.nonce + " vs " + configNonce + ")"); return; }
+    if (!DL) { dualNote("dualcues ignored: dual-lines.js missing"); return; }
+    dualGot++;
+    dualNote("dualcues #" + dualGot + " " + dualMsgSummary(d0));
     // YTDS-DUAL: YouTube's translation kept from an earlier visit (tlKept).
     tlLastMsg = d0;
     const d = tlPatch(d0);
@@ -2499,7 +2596,12 @@
     dualNoteTlang(d0);
     tlLookup(d0);
     paintLineLangs();
+    const hadOverlay = !!(overlay && overlay.isConnected);
     ensureOverlay();
+    dualNote("drawn: 1=" + (dual.lines.primary ? dual.lines.primary.mode : "none") +
+      " 2=" + (dual.lines.secondary ? dual.lines.secondary.mode : "none") +
+      (d !== d0 ? " (YouTube translation from storage)" : "") +
+      " overlay=" + (overlay && overlay.isConnected ? (hadOverlay ? "kept" : "created") : "NONE (no player)"));
     dualTimer = setInterval(dualTick, 120);
     for (const t of DUAL_NOW_EVENTS) document.addEventListener(t, onDualMediaEvent, true);
     dualTick();
@@ -2608,11 +2710,17 @@
   }
 
   function dualTick() {
+    try { dualTickDraw(); } catch (e) { dualNoteErr("tick", e); stopDualLoop(); dualNote("loop stopped after the error"); }
+  }
+
+  function dualTickDraw() {
     if (!settings.enabled || !dual || dual.vid !== currentVideoId) return;
     const video = getVideo();
     if (!video) return;
+    const ad = isAdShowing();
+    if (ad !== dualAdWas) { dualAdWas = ad; dualNote(ad ? "ad started: lines hidden" : "ad ended"); }
     // An ad is not this video: show nothing over it.
-    if (isAdShowing()) {
+    if (ad) {
       for (const which of DUAL_WHICH) dualShow(which, "");
       return;
     }
@@ -2692,6 +2800,10 @@
         const v = !chrome.runtime.lastError && got && got[L.storeKey];
         if (v && v.n === L.groups.length && Array.isArray(v.t)) {
           v.t.forEach((t, i) => { if (typeof t === "string" && t && !L.trans.has(i)) L.trans.set(i, t); });
+          L.stored = L.trans.size;
+          dualNote("stored translations: " + L.stored + "/" + L.groups.length + " for " + L.target);
+        } else if (v) {
+          dualNote("stored translations not used: " + v.n + " sentences kept, " + L.groups.length + " now");
         }
         L.loading = false;
         resolve();
@@ -5315,6 +5427,7 @@
   function onNoCues(data) {
     if (data && data.videoId && data.videoId !== currentVideoId) return;
     if (data && typeof data.nonce === "number" && data.nonce !== configNonce) return;
+    dualNote("nocues" + (data && data.noTrack ? ": the video has no caption track" : ": no caption URL captured in time"));   // YTDS-DUAL
     // inject.js only posts nocues after 6s with NO timedtext URL captured at
     // all. On a healthy player that never happens — it always fetches a track —
     // so this is the precise signature of the restored-tab case, and a much
@@ -5378,8 +5491,11 @@
         if (cueAligned != null) engine = "tlang";
         else engine = settings.engine === "byo" ? "byo" : "gtx";
       }
+      let dualInfo = null;
+      try { dualInfo = DUAL_LINES ? dualStatus() : null; } catch (e) { dualInfo = { err: { where: "status", msg: String(e && e.message), ago: 0 } }; }
       sendResponse({
         ok: true,
+        dual: dualInfo,           // YTDS-DUAL: dual-diag.js prints it
         engine,
         provider: settings.engine === "byo" ? settings.byoProvider : "",
         same: !!(cueList && cueList.length && cueSameLang),
@@ -6072,7 +6188,8 @@
   // Google-translated sentences not asked yet are translated first.
   const SF = self.YTDS_subtitleFiles;
   async function exportDualFiles() {
-    if (!dual || dual.vid !== currentVideoId) return { ok: false, reason: "nocues" };
+    if (!dual || dual.vid !== currentVideoId) { dualNote("download refused: no lines for this video"); return { ok: false, reason: "nocues" }; }
+    dualNote("download started");
     const epoch = dualEpoch;
     const run = { total: 0, done: 0, cancel: false, waitUntil: 0 };
     exportRun = run;
@@ -6122,8 +6239,12 @@
         ? { ok: true, count, untranslated }
         : { ok: false, reason: "nocues" };
       return result;
+    } catch (e) {
+      dualNoteErr("download", e);
+      throw e;
     } finally {
       if (exportRun === run) { exportRun = null; exportLast = result || null; }
+      dualNote("download " + (result ? (result.ok ? "done, " + result.count + " entries, " + (result.untranslated || 0) + " untranslated" : "failed: " + result.reason) : "stopped"));
     }
   }
 
@@ -6242,8 +6363,13 @@
       ttsHeld = Number(d.applied) || 0;
       return;
     }
-    if (d.type === "cues") onCues(d);
+    if (d.type === "cues") {
+      // YTDS-DUAL: upstream's single track, kept for the diagnostic's timeline.
+      dualNote("cues (player track) " + (d.trackKind || "") + " " + (Array.isArray(d.cues) ? d.cues.length : 0) + (d.sameLang ? " same-language" : ""));
+      onCues(d);
+    }
     else if (d.type === "dualcues") onDualCues(d);     // YTDS-DUAL
+    else if (d.type === "dualtrace") dualNote("inject: " + String(d.text || "").slice(0, 140));   // YTDS-DUAL
     else if (d.type === "nocues") onNoCues(d);
     else if (d.type === "trackwarn") {
       if (!d.videoId || d.videoId === currentVideoId) showTrackWarn();
@@ -6290,6 +6416,7 @@
   function sendConfig() {
     try {
       const nonce = ++configNonce;
+      dualNote("config #" + nonce + " sent (" + settings.primaryLanguage + " + " + settings.secondaryLanguage + ")");   // YTDS-DUAL
       window.postMessage({
         source: "ytds-content",
         type: "config",
@@ -6313,6 +6440,7 @@
   // STATE / TEARDOWN / SPA NAV
   // =========================================================================
   function teardownAll() {
+    dualNote("teardown (" + (settings.enabled ? "video change" : "extension off") + ")");   // YTDS-DUAL
     sumClose();                      // the panel is a surface like the overlay
     stopCueLoop();
     stopFallback();
@@ -6367,6 +6495,8 @@
       if (chrome.runtime.lastError) return;   // worker asleep: nothing queued anyway
     }));
     currentVideoId = videoIdFromLocation();
+    dualGot = 0;                // YTDS-DUAL: the diagnostic counts per video
+    dualNote("navigation: " + (currentVideoId || "no video"));
     hintedThisVideo = false;    // a new video may spend one more first-run hint
     menuHintedThisVideo = false; // and one more arrow pulse, same budget shape
     hideMenuBubble();            // a callout must not outlive its video

@@ -2849,6 +2849,18 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   // from the base on every worker rebirth, and a clear against apparent zeros
   // was silently swallowed and then overwritten by hydration. Each chain
   // carries a catch: an answer of ok:false beats a channel that never closes.
+  // YTDS-DUAL: the diagnostic's queue line: what waits in each lane, how much
+  // of it is a download (noShed), and the gate. Counts only, no text.
+  if (msg && msg.type === "queueStatus") {
+    const one = (lane) => {
+      const all = lane.qUrgent.concat(lane.qNormal);
+      return { urgent: lane.qUrgent.length, normal: lane.qNormal.length,
+        download: all.filter((j) => j.noShed).length,
+        backoffMs: lane.backoffMs || 0, gateLeftMs: Math.max(0, (lane.gateUntil || 0) - Date.now()) };
+    };
+    try { sendResponse({ ok: true, gtx: one(gtxLane), ms: one(msLane) }); } catch (_e) { sendResponse({ ok: false }); }
+    return false;
+  }
   if (msg && msg.type === "tlangLimited") {
     cfgReady.then(() => hydrated).then(() => {
       sendResponse({ ok: true, gateUntil: tlangLimited() });

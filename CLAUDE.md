@@ -176,7 +176,7 @@ Surveyed in `popup.html`, `options.html`, `content.js` (`MENU_ROWS`, `ensureTogg
 | Preview | sample "original" and "translation" lines | **A** | Relabel as line 1 and line 2 (`sampleOrig`, `sampleTrans` in `_locales/en`, `_locales/vi`) |
 | Translation: target language (`targetLang`) | one target | **A** | Becomes the two language pickers "Line 1" / "Line 2" (1.6) |
 | Translation: engine (`backend`: auto / tlang / gtx / byo) | | **A** | Hide (engine locked to `auto`, 1.6) |
-| Translation: status, "Copy diagnostic info" | | B | Keep |
+| Translation: status, "Copy diagnostic info" | | B | Keep. Added 2026-12-24: a `dual:` part (`dual-diag.js`, from `content.js` `dualStatus()` and the worker's `queueStatus`): a verdict on what keeps the lines off the screen, the source track and playing audio, each line's mode, counts and the text shown now (≤ 40 characters), the download, the last error, the worker's queues, and a timeline of the last 30 events (config, plan, dualcues drawn or ignored and why, teardowns, ads, downloads, errors), so one copy is enough to find a fault (`docs/diagrams/diagnostic-dual.puml`) |
 | Bring-your-own-key panel | | **A** | Hide |
 | "Summary" button | | **A** | Hide |
 | "Read aloud" card | | **A** | Hide |
@@ -236,6 +236,7 @@ Do not add: speech recognition (Whisper or similar), paid APIs, LLMs, new UI pag
 | `dual-lines.js` | isolated world (before `content.js`); Node tests | what each line draws from `dualcues` (as is / YouTube's translation / gtx) and which cue shows at a time; pack sizes and pace per service | **New**, pure functions |
 | `asr-sentences.js` | isolated world (before `content.js`); Node tests | an ASR track cut into short sentences word by word (1.5) | **New**, pure functions |
 | `ms-translate.js` | worker (`importScripts`); Node tests | Microsoft's language codes, request address and answer | **New**, pure functions |
+| `dual-diag.js` | popup, options (before `diag.js`); Node tests | the diagnostic's `dual:` part: verdict, lines, queues, timeline | **New**, pure functions |
 
 Messaging already exists: MAIN → isolated through `window.postMessage` with `source: "ytds-inject"` / `"ytds-content"` and a `nonce`; isolated → worker through `chrome.runtime.sendMessage({ type })`. Extend that protocol; do not add a new one.
 
@@ -399,6 +400,7 @@ Do not request new permissions without asking the maintainer.
 | `docs/diagrams/font-mirror.puml` | Settings → Subtitle fonts: the preview follows the two lines' languages and look | step 6 |
 | `docs/diagrams/menu-controls.puml` | the player menu's language pickers, swap and size −/+ | step 6 |
 | `docs/diagrams/caption-size.puml` | font size like YouTube's captions, following the player's size | step 6 |
+| `docs/diagrams/diagnostic-dual.puml` | "Copy diagnostic info": the two lines' state, the verdict, queues and timeline | after v1 |
 - Write resolver tests before resolver code. `captionTracks` fixtures must look like YouTube's (`vssId`, `kind`, `isTranslatable`, `baseUrl`); they are hand-written, never copied from GPL/AGPL projects.
 - Do not guess YouTube's behaviour. Verify a new fact (reference code or a real video) and add it to section 3 with a source.
 - Before calling a feature done: `npm test`, load unpacked, try it on real YouTube, and say which cases of 1.4 were tried for real and which were not.

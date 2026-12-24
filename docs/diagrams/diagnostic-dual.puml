@@ -1,0 +1,36 @@
+@startuml diagnostic-dual
+' "Copy diagnostic info": the dual part (diag.js, dual-diag.js, content.js
+' dualStatus / dualNote, background.js queueStatus, inject.js dualtrace).
+' Upstream's part is unchanged. Purple = added 2026-12-24.
+title Copy diagnostic info: the two lines, a verdict and a timeline
+
+actor User as U
+participant "popup / Settings\ndiag.js" as G
+participant "dual-diag.js" as F #EDE7F6
+participant "background.js" as B
+participant "content.js\n(each YouTube tab)" as C
+participant "inject.js" as I
+
+== all the time, on each YouTube page ==
+I -> C : <color:purple>dualtrace: plan (source, tracks, audio); errors of produceDual</color>
+I -> C : dualcues <color:purple>+ playing, tracks</color>
+C -> C : <color:purple>dualNote(): last 30 events, time since the page loaded:</color>\n<color:purple>navigation, config sent, cues, dualcues drawn / ignored (why),</color>\n<color:purple>stored translations used or not, teardown, ad start / end,</color>\n<color:purple>nocues, download start / end, errors (dualcues, tick, download, script)</color>
+
+== on the button ==
+U -> G : Copy diagnostic info
+G -> B : <color:purple>queueStatus</color>
+B --> G : <color:purple>per lane: urgent, ahead, for a download, gate</color>
+G -> C : engineStatus (upstream)
+C --> G : upstream fields <color:purple>+ dual: dualStatus()</color>
+note right of C
+  <color:purple>on, video, dualcues count, loop, box (visible / hidden /</color>
+  <color:purple>detached / none), ad, source track, audio, each line: mode,</color>
+  <color:purple>cues, sentences translated / stored / asking / failed,</color>
+  <color:purple>sentence now and text shown (≤ 40 characters), download,</color>
+  <color:purple>last error, timeline</color>
+end note
+G -> F : <color:purple>queueText, dualDiagLines</color>
+F -> F : <color:purple>dualVerdict: the first of off · no data · other video ·</color>\n<color:purple>cleared · loop stopped · box not visible · ad · a line with a</color>\n<color:purple>sentence now and nothing shown · a recent error</color>
+F --> G : <color:purple>"dual: ok" or "dual: PROBLEM: …", then the lines</color>
+G --> U : clipboard
+@enduml

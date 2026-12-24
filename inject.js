@@ -654,7 +654,7 @@
         primary, secondary, playingLang, spokenLang: R.spokenLanguageOf(tracks, r)
       });
       if (!plan) {
-        post("dualcues", { primary: null, secondary: null, nonce });
+        post("dualcues", { primary: null, secondary: null, nonce, tracks: tracks.length, playing: playingLang });
         if (dualDebug()) console.info("[YTDS-DUAL] " + vid + ": no caption tracks, nothing to show");
         return;
       }
@@ -662,6 +662,9 @@
         plan.primary.track.vssId, plan.secondary.track.vssId].join("|");
       if (key === lastDualKey) return;
       const jobs = D.fetchJobs(plan, src, { mode });
+      // YTDS-DUAL: one line in the diagnostic's timeline per plan.
+      post("dualtrace", { text: "plan: " + plan.primary.track.vssId + " (" + plan.primary.via + "), " +
+        tracks.length + " tracks" + (playingLang ? ", audio " + playingLang : "") });
 
       // One request per URL (both lines may use the same track).
       const memo = new Map();
@@ -717,12 +720,12 @@
         post("dualcues", {
           primary: Object.assign({}, s1, { tlangPending: waits(s1, jobs.primary) }),
           secondary: Object.assign({}, s2, { tlangPending: waits(s2, jobs.secondary) }),
-          nonce
+          nonce, tracks: tracks.length, playing: playingLang   // YTDS-DUAL: for the diagnostic
         });
       }
       const [p1, p2] = await Promise.all([withTlang(s1, jobs.primary), withTlang(s2, jobs.secondary)]);
       if (stale()) return;
-      post("dualcues", { primary: p1, secondary: p2, nonce });
+      post("dualcues", { primary: p1, secondary: p2, nonce, tracks: tracks.length, playing: playingLang });
       // After a failure, let the next produce try again.
       const clean = (l) => !l.status && !l.tlangStatus;
       if (clean(p1) && clean(p2)) lastDualKey = key;
@@ -742,7 +745,10 @@
       console.info("[YTDS-DUAL] " + vid + (playingLang ? " (playing " + playingLang + ")" : "") +
         "\n  line 1 (" + primary + "): " + show(p1) +
         "\n  line 2 (" + secondary + "): " + show(p2));
-    } catch (_e) { /* never throw */ }
+    } catch (e) {
+      // Never throw; but say so, or the two lines just never come.
+      post("dualtrace", { text: "ERROR in produceDual: " + String((e && e.message) || e).slice(0, 120) });
+    }
   }
 
   // ---- auto-dub caption mismatch (checked once per video) ------------------

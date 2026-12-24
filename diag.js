@@ -228,6 +228,14 @@
         }
       }
     } catch (_e) { L.push("gates: unavailable"); }
+    // YTDS-DUAL: what waits in the worker's queues (a download among them).
+    try {
+      const qs = await new Promise((res) => {
+        const t = setTimeout(() => res(null), 800);
+        chrome.runtime.sendMessage({ type: "queueStatus" }, (r) => { void chrome.runtime.lastError; clearTimeout(t); res(r); });
+      });
+      if (self.YTDS_dualDiag) L.push(self.YTDS_dualDiag.queueText(qs));
+    } catch (_e) { L.push("queue: unavailable"); }
     let pages = [];
   try { pages = await askYouTubeTabs(); } catch (_e) { pages = []; }
     if (!pages.length) {
@@ -265,6 +273,8 @@
           (r.fellBack ? ", fell-back" : "") +
           (r.tlangLimited ? ", whole-track rate-limited" : "") +
           (r.trackWait ? ", no caption track — retrying" : ""));
+        // YTDS-DUAL: the two lines: verdict, source, each line, download, timeline.
+        if (self.YTDS_dualDiag) L.push(...self.YTDS_dualDiag.dualDiagLines(r.dual, n));
         const s = r.tts;
         if (s) {
           // Speed first: it is the single number every read-aloud report turns

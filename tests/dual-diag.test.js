@@ -1,0 +1,71 @@
+"use strict";
+
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const { dualVerdict, dualDiagLines, queueText } = require("../dual-diag.js");
+
+const line = (o) => Object.assign({ mode: "as-is", target: "en", cues: 412, cueNow: "After AI arrived…", shown: "After AI arrived…" }, o);
+const healthy = () => ({
+  on: true, vid: "BDmDnxz-y44", dualVid: "BDmDnxz-y44", got: 2, loop: true, t: 29.4, ad: false,
+  overlay: "visible", playing: "vi",
+  source: { vss: ".en", lang: "en", kind: "manual", cues: 910 },
+  lines: {
+    primary: line(),
+    secondary: line({ mode: "gtx", target: "vi", groups: 412, translated: 380, stored: 380, inflight: 1, failed: 0,
+      loading: false, cueNow: "After AI arrived…", shown: "Sau khi có AI…" })
+  },
+  download: null, err: null, now: 31250,
+  trace: [[1200, "navigation: BDmDnxz-y44"], [3400, "dualcues #1 1: .en as-is cues=910"]]
+});
+
+test("dualVerdict: nothing wrong on a healthy page", () => {
+  assert.equal(dualVerdict(healthy()), "");
+});
+
+test("dualVerdict names the first thing that keeps the lines off the screen", () => {
+  const cases = [
+    [(s) => { s.on = false; }, /turned off/],
+    [(s) => { s.got = 0; }, /no subtitle data arrived/],
+    [(s) => { s.dualVid = "other"; }, /belong to other/],
+    [(s) => { s.dualVid = ""; }, /cleared after they arrived/],
+    [(s) => { s.loop = false; }, /loop is stopped/],
+    [(s) => { s.overlay = "detached"; }, /box is detached/],
+    [(s) => { s.ad = true; }, /ad is playing/],
+    [(s) => { s.lines.primary.shown = ""; }, /line 1 has a sentence now but shows nothing/],
+    [(s) => { s.lines.secondary.shown = null; s.lines.secondary.loading = true; }, /line 2 .*reading stored/],
+    [(s) => { s.err = { where: "dualcues", msg: "x", ago: 3 }; }, /error in dualcues 3s ago/]
+  ];
+  for (const [change, re] of cases) {
+    const s = healthy();
+    change(s);
+    assert.match(dualVerdict(s), re);
+  }
+  // A sentence gap (no cue now) is not a problem.
+  const gap = healthy();
+  gap.lines.primary.cueNow = "none";
+  gap.lines.primary.shown = "";
+  assert.equal(dualVerdict(gap), "");
+});
+
+test("dualDiagLines: verdict first, then state, source, lines, download, error, timeline", () => {
+  const out = dualDiagLines(healthy(), "");
+  assert.equal(out[0], "dual: ok");
+  assert.match(out[1], /^dual-state: on, video BDmDnxz-y44, 2 dualcues, loop running, box visible, at 29.4s$/);
+  assert.equal(out[2], "dual-source: .en (manual, en, 910 cues), audio vi");
+  assert.match(out[3], /^dual-line1: as-is en, 412 cues, now "After AI arrived…", showing "After AI arrived…"$/);
+  assert.match(out[4], /^dual-line2: gtx vi, 412 cues, 412 sentences: 380 translated \(380 from storage\), 1 asking, 0 failed/);
+  assert.equal(out[5], "download: none this visit");
+  assert.equal(out[6], "last-error: none");
+  assert.equal(out[7], "timeline (seconds since the page loaded, now 31.3):");
+  assert.equal(out[8], "  1.2 navigation: BDmDnxz-y44");
+  const two = dualDiagLines(Object.assign(healthy(), { got: 0 }), " #2");
+  assert.match(two[0], /^dual #2: PROBLEM: no subtitle data arrived/);
+  assert.match(dualDiagLines(null, "")[0], /no answer/);
+});
+
+test("queueText: per service, with what belongs to a download and the gate", () => {
+  const qs = { ok: true, gtx: { urgent: 1, normal: 240, download: 238, backoffMs: 60000, gateLeftMs: 24100 },
+    ms: { urgent: 0, normal: 0, download: 0, backoffMs: 0, gateLeftMs: 0 } };
+  assert.equal(queueText(qs), "queue: google 1 urgent + 240 ahead (238 for a download), gate 25s left · microsoft 0 urgent + 0 ahead");
+  assert.equal(queueText(null), "queue: unavailable");
+});

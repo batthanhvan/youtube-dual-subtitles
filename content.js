@@ -2497,7 +2497,7 @@
         out.groups = L.groups.length;
         out.translated = L.trans ? L.trans.size : 0;
         out.stored = L.stored || 0;
-        out.inflight = L.inflight ? L.inflight.size : 0;
+        out.inflight = (L.inflight ? L.inflight.size : 0) + (L.packing ? L.packing.size : 0);
         out.failed = L.failedAt ? L.failedAt.size : 0;
         out.loading = !!L.loading;
       }
@@ -2600,6 +2600,7 @@
         L.cueToGroup = built.cueToGroup;
         L.trans = new Map();      // group index -> translated sentence
         L.inflight = new Set();
+        L.packing = new Set();    // YTDS-DUAL: in a pack being translated ahead
         L.failedAt = new Map();   // group index -> when its last request failed
         L.lastGroup = -1;
         L.groupSince = 0;         // when lastGroup became current
@@ -2771,6 +2772,13 @@
       dualTranslate(L, g, true, now);     // a failed sentence, once its wait is over
     }
     if (L.trans.has(g)) return L.trans.get(g);
+    // YTDS-DUAL: a sentence on screen still untranslated after 3 s goes in
+    // the diagnostic's timeline, with where it is waiting.
+    if (now - L.groupSince > 3000 && L.waitNoted !== g) {
+      L.waitNoted = g;
+      dualNote("line " + L.target + ": sentence " + g + " untranslated after 3 s (" +
+        (L.inflight.has(g) ? "asked" : L.packing.has(g) ? "in a pack" : L.failedAt.has(g) ? "failed, waits 10 s" : "not asked") + ")");
+    }
     return DL.pendingText(L.groupSince, now, L.groupNext);
   }
 
@@ -2779,6 +2787,9 @@
   function dualTranslate(L, g, urgent, now) {
     if (!L.groups || g < 0 || g >= L.groups.length) return;
     if (L.trans.has(g) || L.inflight.has(g) || L.loading) return;
+    // YTDS-DUAL: the sentence on screen is asked on its own even when a pack
+    // ahead holds it: that pack can be waiting out Google's backoff.
+    if (!urgent && L.packing.has(g)) return;
     if (!DL.retryReady(L.failedAt.get(g), now)) return;
     const text = L.groups[g].text;
     if (!text) { L.trans.set(g, ""); return; }
@@ -2883,7 +2894,7 @@
       if (ahead && (exportRun || !settings.enabled)) { await wait(1000); continue; }
       let L = null, idx = [];
       for (const C of lines) {
-        const skip = { has: (i) => C.inflight.has(i) || tried.get(C).has(i) };
+        const skip = { has: (i) => C.inflight.has(i) || C.packing.has(i) || tried.get(C).has(i) };
         idx = DL.nextPack(C.groups, C.trans, skip, C.lastGroup, service, packs === 0);   // YTDS-DUAL: small first
         if (idx.length) { L = C; break; }
       }
@@ -2895,10 +2906,10 @@
         continue;
       }
       packs++;
-      for (const i of idx) L.inflight.add(i);
+      for (const i of idx) L.packing.add(i);
       let failed;
       try { failed = await dualTranslatePack(L, idx, run, service); }
-      finally { for (const i of idx) L.inflight.delete(i); }
+      finally { for (const i of idx) L.packing.delete(i); }
       if (!live()) return;
       for (const i of idx) if (!L.trans.has(i)) tried.get(L).add(i);
       trSaveSoon(L);
@@ -6501,15 +6512,19 @@
     }
   }
 
-  function onNav() {
+  function onNav(ev) {
     if (orphaned) return;
-    // YTDS-DUAL: the URL poll below and yt-navigate-finish can both report the
-    // same video (seen 2026-12-24, bDRJCBCWqc8: 0.7 s apart). Tearing down
+    // YTDS-DUAL: which path called, for the diagnostic: "event", "poll" or "bfcache".
+    const navBy = typeof ev === "string" ? ev : ev && ev.type ? "event" : "poll";
+    // YTDS-DUAL: two navigations for the same video, 0.7 s apart (seen
+    // 2026-12-24, bDRJCBCWqc8; most likely the URL poll below and then
+    // yt-navigate-finish, not yet confirmed: the note now says which). Tearing down
     // lines already drawn for it left the video blank until CC was toggled:
     // nothing new asked the player for the track. The lines stay.
     const navVid = videoIdFromLocation();
-    if (navVid && navVid === currentVideoId && dual && dual.vid === navVid && dualGot > 0) {
-      dualNote("navigation again: " + navVid + ", lines kept");
+    // A page back from the back/forward cache always starts over (its lines are frozen).
+    if (navBy !== "bfcache" && navVid && navVid === currentVideoId && dual && dual.vid === navVid && dualGot > 0) {
+      dualNote("navigation again (" + navBy + "): " + navVid + ", lines kept");
       return;
     }
     sumClose();                      // the summary belongs to the video being left
@@ -6522,7 +6537,7 @@
     }));
     currentVideoId = videoIdFromLocation();
     dualGot = 0;                // YTDS-DUAL: the diagnostic counts per video
-    dualNote("navigation: " + (currentVideoId || "no video"));
+    dualNote("navigation (" + navBy + "): " + (currentVideoId || "no video"));
     hintedThisVideo = false;    // a new video may spend one more first-run hint
     menuHintedThisVideo = false; // and one more arrow pulse, same budget shape
     hideMenuBubble();            // a callout must not outlive its video
@@ -6692,7 +6707,7 @@
       // more after YouTube has had a moment to repaint on its own.
       blankRecoveries = 0;
       blankNextAt = 0;
-      onNav();
+      onNav("bfcache");   // YTDS-DUAL: names the caller; never kept as "navigation again"
       recoverIfBlank("bfcache");
       setTimeout(() => recoverIfBlank("bfcache-late"), 1200);
     } else armBlankWatch();

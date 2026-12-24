@@ -676,6 +676,16 @@ function enqueue(lane, job) {
   pump(lane, lane.urgentSlot ? (job.urgent ? "urgent" : "normal") : "");
 }
 
+// YTDS-DUAL: Google just refused. Everything queued behind it would wait the
+// whole backoff (2 s to 60 s) — the sentence on screen included, which is how
+// the start of a video stayed untranslated. Jobs Microsoft can take go there now.
+function moveToMs(lane) {
+  for (const q of [lane.qUrgent, lane.qNormal]) {
+    const stay = q.filter((job) => !(job.toMs && job.toMs()));   // in order
+    q.splice(0, q.length, ...stay);
+  }
+}
+
 // Take the next batch: the head job decides the target language (one request
 // carries one target), then same-target jobs join it up to the size caps.
 // Non-matching jobs stay queued and form the next batch — the head is always
@@ -804,6 +814,7 @@ async function pump(lane, only) {
           // 0–25% jitter so parallel tabs don't retry in lockstep
           lane.gateUntil = Date.now() + Math.round(lane.backoffMs * (1 + Math.random() * 0.25));
           persistGate(lane);
+          if (lane === gtxLane) moveToMs(lane);   // YTDS-DUAL
         }
         if (lane.id === "byo") noteByoStatus((err && err.code) || "failed");
       }
@@ -844,8 +855,13 @@ async function translate(text, targetLang, urgent, sourceLang, noShed) {   // YT
   const cacheKey = `${cacheNs()}|${sl ? sl + ">" : ""}${targetLang}|${text}`;
   const cached = cacheGet(cacheKey);
   if (cached !== undefined) return Promise.resolve(cached);  // hits skip the gate
-  const run = (ln) => new Promise((resolve, reject) =>
-    enqueue(ln, { text, targetLang, sourceLang: sl, cacheKey, urgent: !!urgent, noShed: !!noShed, resolve, reject }));
+  const run = (ln) => new Promise((resolve, reject) => {
+    const job = { text, targetLang, sourceLang: sl, cacheKey, urgent: !!urgent, noShed: !!noShed, resolve, reject };
+    // YTDS-DUAL: a job still queued for Google when Google starts refusing
+    // moves to Microsoft instead of waiting out the backoff (moveToMs).
+    if (ln === gtxLane) job.toMs = () => msUsable(sl, targetLang) && (enqueue(msLane, Object.assign({}, job, { toMs: null })), true);
+    enqueue(ln, job);
+  });
   // YTDS-DUAL: Google limited → Microsoft for this sentence (ms-translate.puml).
   if (lane !== gtxLane || !msUsable(sl, targetLang)) return run(lane);
   if (backingOff(gtxLane)) return run(msLane);

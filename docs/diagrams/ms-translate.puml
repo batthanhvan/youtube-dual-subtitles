@@ -41,6 +41,7 @@ end
 C -> C : save (pretranslate.puml); Download builds the .zip
 
 == The watched sentence ==
+C -> C : <color:purple>asked on its own even when a pack ahead holds it</color>\n<color:purple>(L.packing; that pack can be waiting out Google's backoff)</color>
 C -> BG : translate {sentence, urgent}
 alt <color:blue>Google is backing off (limited)</color>
   BG -> M : <color:blue>the sentence alone</color>
@@ -51,8 +52,11 @@ else
   end
 end
 BG --> C : translation
+BG -> BG : <color:purple>Google refuses (backoff starts): every job still queued for</color>\n<color:purple>Google moves to Microsoft now (moveToMs), not after 2–60 s</color>
+C -> C : <color:purple>a sentence on screen untranslated after 3 s: noted in the</color>\n<color:purple>diagnostic with where it waits (asked / in a pack / failed / not asked)</color>
 
 legend right
   blue = new: Microsoft beside Google
+  purple = changed 2026-12-24: a slow start while Google was limited
 endlegend
 @enduml

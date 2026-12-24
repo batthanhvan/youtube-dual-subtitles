@@ -646,6 +646,9 @@
     lastDualArgs = [vid, src, nonce, srcCues];
     try {
       const pr = playerResponseFor(vid);
+      // YTDS-DUAL: the video the player's own data is for ("" = not ready):
+      // content.js keeps an older request's answer only when it says this video.
+      const playerVid = pr && pr.videoDetails ? pr.videoDetails.videoId || "" : "";
       const r = pr && pr.captions && pr.captions.playerCaptionsTracklistRenderer;
       const tracks = r && Array.isArray(r.captionTracks) ? r.captionTracks : [];
       const playingLang = playingLangFor(r);
@@ -654,7 +657,7 @@
         primary, secondary, playingLang, spokenLang: R.spokenLanguageOf(tracks, r)
       });
       if (!plan) {
-        post("dualcues", { primary: null, secondary: null, nonce, tracks: tracks.length, playing: playingLang });
+        post("dualcues", { primary: null, secondary: null, nonce, tracks: tracks.length, playing: playingLang, playerVid });
         if (dualDebug()) console.info("[YTDS-DUAL] " + vid + ": no caption tracks, nothing to show");
         return;
       }
@@ -736,12 +739,12 @@
         post("dualcues", {
           primary: Object.assign({}, s1, { tlangPending: waits(s1, jobs.primary) }),
           secondary: Object.assign({}, s2, { tlangPending: waits(s2, jobs.secondary) }),
-          nonce, tracks: tracks.length, playing: playingLang   // YTDS-DUAL: for the diagnostic
+          nonce, tracks: tracks.length, playing: playingLang, playerVid   // YTDS-DUAL: for the diagnostic
         });
       }
       const [p1, p2] = await Promise.all([withTlang(s1, jobs.primary), withTlang(s2, jobs.secondary)]);
       if (stale()) return;
-      post("dualcues", { primary: p1, secondary: p2, nonce, tracks: tracks.length, playing: playingLang });
+      post("dualcues", { primary: p1, secondary: p2, nonce, tracks: tracks.length, playing: playingLang, playerVid });
       // After a failure, let the next produce try again.
       const clean = (l) => !l.status && !l.tlangStatus;
       if (clean(p1) && clean(p2)) lastDualKey = key;
@@ -1130,7 +1133,7 @@
       if (noCaptionTracks(vid)) {
         noTrackFor = vid;
         clearNocuesTimer();
-        post("dualcues", { primary: null, secondary: null, nonce: reqNonce });
+        post("dualcues", { primary: null, secondary: null, nonce: reqNonce, playerVid: vid });   // YTDS-DUAL: checked
         post("nocues", { noTrack: true });
         return;
       }

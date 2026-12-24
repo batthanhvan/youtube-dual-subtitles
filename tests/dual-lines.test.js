@@ -396,3 +396,34 @@ test("waitSummary: ready, waited (median, 90%, max) and missed", () => {
   assert.deepEqual(w, { shown: 11, ready: 5, waited: 4, p50: 500, p90: 2000, max: 2000, missed: 2, missedMax: 7000 });
   assert.equal(waitSummary(null).shown, 0);
 });
+
+test("keepRequestOnNav: the URL poll then yt-navigate-finish for one video keeps the running request", () => {
+  const { keepRequestOnNav } = require("../dual-lines.js");
+  const sent = { vid: "BDmDnxz-y44", at: 61400 };
+  assert.equal(keepRequestOnNav("BDmDnxz-y44", "BDmDnxz-y44", sent, 61600, "event"), true);
+  assert.equal(keepRequestOnNav("BDmDnxz-y44", "BDmDnxz-y44", sent, 61600, "bfcache"), false);   // starts over
+  assert.equal(keepRequestOnNav("other", "BDmDnxz-y44", sent, 61600, "event"), false);           // a new video
+  assert.equal(keepRequestOnNav("BDmDnxz-y44", "BDmDnxz-y44", { vid: "G0TE_a69VaQ", at: 58400 }, 61600, "event"), false);
+  assert.equal(keepRequestOnNav("BDmDnxz-y44", "BDmDnxz-y44", sent, 61400 + 5000, "event"), false);   // too late
+  assert.equal(keepRequestOnNav("", "", null, 0, "poll"), false);
+});
+
+test("oldAnswerUsable: an older answer is drawn only for this video (player's data) and the same languages", () => {
+  const { oldAnswerUsable } = require("../dual-lines.js");
+  const sent = { vid: "v1", key: "en|vi|auto" };
+  assert.equal(oldAnswerUsable({ videoId: "v1", playerVid: "v1" }, sent, "en|vi|auto", "v1"), true);
+  assert.equal(oldAnswerUsable({ videoId: "v1", playerVid: "v0" }, sent, "en|vi|auto", "v1"), false);   // player still the last video
+  assert.equal(oldAnswerUsable({ videoId: "v1", playerVid: "" }, sent, "en|vi|auto", "v1"), false);     // player not ready
+  assert.equal(oldAnswerUsable({ videoId: "v1" }, sent, "en|vi|auto", "v1"), false);                    // no player id (old inject)
+  assert.equal(oldAnswerUsable({ videoId: "v1", playerVid: "v1" }, sent, "en|ja|auto", "v1"), false);   // languages changed
+  assert.equal(oldAnswerUsable({ videoId: "v1", playerVid: "v1" }, { vid: "v0", key: "en|vi|auto" }, "en|vi|auto", "v1"), false);
+  assert.equal(oldAnswerUsable({ videoId: "v1", playerVid: "v1" }, undefined, "en|vi|auto", "v1"), false);
+});
+
+test("playerNotReady: no line because the player's data was not this video's", () => {
+  const { playerNotReady } = require("../dual-lines.js");
+  assert.equal(playerNotReady({ primary: null, secondary: null, playerVid: "" }), true);
+  assert.equal(playerNotReady({ primary: null, secondary: null, playerVid: "v1" }), false);   // really no captions
+  assert.equal(playerNotReady({ primary: null, secondary: null }), false);                    // older inject
+  assert.equal(playerNotReady({ primary: { cues: [] }, secondary: null, playerVid: "" }), false);
+});

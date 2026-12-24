@@ -2558,14 +2558,31 @@
     else setTranslation(text, text);
   }
 
+  let dualReaskFor = "";   // YTDS-DUAL: the video already asked again (playerNotReady)
+
   function onDualCues(d0) {
     try { onDualCuesDraw(d0); } catch (e) { dualNoteErr("dualcues", e); throw e; }
   }
 
   function onDualCuesDraw(d0) {
     if (d0.videoId && d0.videoId !== currentVideoId) { dualNote("dualcues ignored: for " + d0.videoId + ", page is " + currentVideoId); return; }
-    if (typeof d0.nonce === "number" && d0.nonce !== configNonce) { dualNote("dualcues ignored: old request (" + d0.nonce + " vs " + configNonce + ")"); return; }
+    if (typeof d0.nonce === "number" && d0.nonce !== configNonce) {
+      // YTDS-DUAL: an older request's answer, still right for this video by
+      // the player's own data and asked the same way: drawn, not dropped.
+      if (!(DL && DL.oldAnswerUsable(d0, cfgSent.get(d0.nonce), cfgKey(), currentVideoId))) {
+        dualNote("dualcues ignored: old request (" + d0.nonce + " vs " + configNonce + ")"); return;
+      }
+      dualNote("dualcues of old request #" + d0.nonce + " used: same video (player), same languages");
+    }
     if (!DL) { dualNote("dualcues ignored: dual-lines.js missing"); return; }
+    // YTDS-DUAL: no line because the player's data was still the last video's
+    // (a navigation is no longer asked twice): ask again, once per video.
+    if (DL.playerNotReady(d0) && dualReaskFor !== currentVideoId) {
+      dualReaskFor = currentVideoId;
+      dualNote("dualcues empty: player not ready for " + currentVideoId + ", asking again");
+      setTimeout(() => { if (!orphaned && settings.enabled && dualReaskFor === currentVideoId) sendConfig(); }, 500);
+      return;
+    }
     dualGot++;
     dualNote("dualcues #" + dualGot + " " + dualMsgSummary(d0));
     // YTDS-DUAL: YouTube's translation kept from an earlier visit (tlKept).
@@ -6474,9 +6491,17 @@
     }));
   }
 
+  // YTDS-DUAL: what each request asked for (video, languages and mode), so an
+  // older request's answer for the same video can still be drawn
+  // (DL.oldAnswerUsable) and a second navigation can keep it (DL.keepRequestOnNav).
+  const cfgSent = new Map();
+  const cfgKey = () => settings.primaryLanguage + "|" + settings.secondaryLanguage + "|" + injectMode();
+
   function sendConfig() {
     try {
       const nonce = ++configNonce;
+      cfgSent.set(nonce, { vid: currentVideoId || "", key: cfgKey(), at: performance.now() });   // YTDS-DUAL
+      if (cfgSent.size > 10) cfgSent.delete(cfgSent.keys().next().value);
       dualNote("config #" + nonce + " sent (" + settings.primaryLanguage + " + " + settings.secondaryLanguage + ")");   // YTDS-DUAL
       window.postMessage({
         source: "ytds-content",
@@ -6558,6 +6583,12 @@
     // A page back from the back/forward cache always starts over (its lines are frozen).
     if (navBy !== "bfcache" && navVid && navVid === currentVideoId && dual && dual.vid === navVid && dualGot > 0) {
       dualNote("navigation again (" + navBy + "): " + navVid + ", lines kept");
+      return;
+    }
+    // YTDS-DUAL: not drawn yet, but its request is running: keep it too
+    // (asking again dropped the first answer, 0.6 s lost on BDmDnxz-y44).
+    if (DL && DL.keepRequestOnNav(navVid, currentVideoId, cfgSent.get(configNonce), performance.now(), navBy)) {
+      dualNote("navigation again (" + navBy + "): " + navVid + ", request #" + configNonce + " kept");
       return;
     }
     sumClose();                      // the summary belongs to the video being left

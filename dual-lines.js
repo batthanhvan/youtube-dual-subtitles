@@ -209,6 +209,51 @@
     return nowMs - RETRY_WAIT_MS + w;
   }
 
+  // YTDS-DUAL: a video is announced twice, the URL poll then
+  // yt-navigate-finish 0.2-0.7 s later (2026-12-24, BDmDnxz-y44): the second
+  // asked again and dropped the first answer, right for that video (0.6 s lost).
+  const NAV_AGAIN_MS = 5000;
+
+  /**
+   * YTDS-DUAL: a second navigation to the video whose request is still
+   * running keeps that request instead of tearing down and asking again.
+   * @param {string} navVid the video in the URL now
+   * @param {string} currentVid the video the last navigation was for
+   * @param {{ vid: string, at: number }|null} sent the last request
+   * @param {number} nowMs
+   * @param {string} [navBy] "event" | "poll" | "bfcache"
+   * @returns {boolean}
+   */
+  function keepRequestOnNav(navVid, currentVid, sent, nowMs, navBy) {
+    return navBy !== "bfcache" && !!navVid && navVid === currentVid && !!sent &&
+      sent.vid === navVid && nowMs - sent.at < NAV_AGAIN_MS;
+  }
+
+  /**
+   * YTDS-DUAL: an answer to an older request is still drawn when the player's
+   * own data said it is for the video on the page and it was asked with the
+   * same languages and mode (a language change asks again and must win).
+   * @param {{ videoId?: string, playerVid?: string }} answer
+   * @param {{ vid: string, key: string }|undefined} sent the request it answers
+   * @param {string} nowKey languages and mode now
+   * @param {string} vid the video on the page
+   * @returns {boolean}
+   */
+  function oldAnswerUsable(answer, sent, nowKey, vid) {
+    return !!(answer && sent && vid && answer.playerVid === vid &&
+      (!answer.videoId || answer.videoId === vid) && sent.vid === vid && sent.key === nowKey);
+  }
+
+  /**
+   * YTDS-DUAL: an answer with no line because the player's data was not yet
+   * this video's (playerVid ""), not because it has no captions: ask again.
+   * @param {{ primary?: object|null, secondary?: object|null, playerVid?: string }} answer
+   * @returns {boolean}
+   */
+  function playerNotReady(answer) {
+    return !!answer && answer.playerVid === "" && !answer.primary && !answer.secondary;
+  }
+
   /**
    * YTDS-DUAL: how long the sentences on screen waited for their translation
    * (content.js records it; the diagnostic prints it).
@@ -536,6 +581,7 @@
 
   const api = { prepareLine, prepareLines, mislabeledScript, activeIndex, withEnds, gtxSourceCode,
     pendingText, lookaheadGroups, retryReady, lineEntries, failedAtFor, waitSummary,
+    keepRequestOnNav, oldAnswerUsable, playerNotReady, NAV_AGAIN_MS,
     exportBatches, oneLine, splitBatch,
     nextPack, storeKey, storeOverflow, tlangKey, packCues, unpackCues, PRE_MAX_PACKS, STORE_MAX,
     PACK, FIRST_PACK, paceMs, firstPackSpan, AHEAD_SEC, PACK_SPAN_SEC, untranslated, breakBefore, breakAfter };

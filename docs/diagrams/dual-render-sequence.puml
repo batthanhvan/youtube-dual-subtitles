@@ -118,5 +118,11 @@ note over C, D #F3E5F5
   <color:purple>Changed 2026-12-24: a navigation for the video already drawn</color>
   <color:purple>(URL poll and yt-navigate-finish both fire) keeps the lines:</color>
   <color:purple>no teardown, noted "navigation again" in the diagnostic.</color>
+  <color:purple>Also when not drawn yet but its request is running (sent for this</color>
+  <color:purple>video under 5 s ago, keepRequestOnNav): no teardown, no new config.</color>
+  <color:purple>An older request's dualcues is drawn when the player's own data said</color>
+  <color:purple>this video (playerVid) and the languages and mode are the same</color>
+  <color:purple>(oldAnswerUsable); empty with playerVid "" (player not ready): asked</color>
+  <color:purple>again once, 500 ms later (playerNotReady).</color>
 end note
 @enduml

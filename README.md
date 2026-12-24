@@ -137,7 +137,9 @@ Popup or **Settings → About** → **Copy diagnostic info**, then paste it into
 [new issue](https://github.com/batthanhvan/youtube-dual-subtitles/issues).
 It copies to your clipboard only: extension version, browser, settings, translation status,
 video ids, and for each line its source, what it shows now (a few words) and a short timeline,
-plus the extension's own recent errors (so a broken Settings page can be reported from the popup).
+the same for the last 5 videos you left (kept until Chrome closes), how many translation requests
+were sent (no text), plus the extension's own recent errors (so a broken Settings page can be
+reported from the popup).
 Its `dual:` line says what keeps the subtitles off the screen. Read it before posting.
 </details>
 

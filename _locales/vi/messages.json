@@ -545,6 +545,9 @@
   "aboutPrivacy": {
     "message": "Tiện ích không có máy chủ của chúng tôi và không thu thập thống kê. Văn bản phụ đề chỉ được gửi tới các dịch vụ bạn chọn: dịch vụ dịch bạn chọn và, nếu bật, nhà cung cấp giọng nói cho đọc to cùng nhà cung cấp bạn thiết lập cho tóm tắt. Khi dùng khóa của riêng bạn, khóa chỉ được lưu trên máy tính này."
   },
+  "aboutPrivacyDual": {
+    "message": "Không có máy chủ của chúng tôi, không thu thống kê. Phụ đề lấy từ YouTube; chỉ những câu YouTube không dịch được mới gửi tới Google Dịch hoặc Microsoft Translator. Không AI, không tài khoản, không khóa."
+  },
   "aboutChangelog": {
     "message": "Nhật ký thay đổi"
   },

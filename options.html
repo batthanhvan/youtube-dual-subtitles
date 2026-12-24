@@ -835,7 +835,10 @@
       <p data-i18n="aboutBlurb">
         给 YouTube 加一层双语字幕：原文一行、译文一行，字体、颜色、位置都能自己调。开源、免费、无广告。
       </p>
-      <p class="oabout-privacy" data-i18n="aboutPrivacy">扩展没有我们的服务器，也不做任何统计。字幕文本只发往你选的服务：你选的翻译服务，以及在你开启时，朗读用的语音服务商和你为总结配置的那一家。用自带 Key 时，Key 只保存在这台电脑上。</p>
+      <!-- YTDS-DUAL: upstream's line named read-aloud, summaries and own keys,
+           all removed; the new key exists in en and vi, other languages fall
+           back to English. -->
+      <p class="oabout-privacy" data-i18n="aboutPrivacyDual">No server of ours, no statistics. Captions come from YouTube; only sentences YouTube cannot translate go to Google Translate or Microsoft Translator. No AI, no account, no key.</p>
       <!-- YTDS-DUAL: hidden (upstream link) -->
       <p class="olinks" data-ytds-hidden>
         <a id="aboutSite" target="_blank" rel="noopener" data-i18n="ftSiteLabel">官网</a>

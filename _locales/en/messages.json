@@ -641,6 +641,9 @@
   "aboutPrivacy": {
     "message": "The extension has no server of ours and collects no statistics. Subtitle text goes only to services you chose: the translation service you pick and, if you turn them on, the speech provider for read-aloud and the provider you set up for summaries. With your own key, the key is stored on this computer only."
   },
+  "aboutPrivacyDual": {
+    "message": "No server of ours, no statistics. Captions come from YouTube; only sentences YouTube cannot translate go to Google Translate or Microsoft Translator. No AI, no account, no key."
+  },
   "aboutChangelog": {
     "message": "Changelog"
   },

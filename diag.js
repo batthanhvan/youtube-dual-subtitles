@@ -86,6 +86,14 @@
     try { ver = chrome.runtime.getManifest().version; } catch (_e) { /* ignore */ }
     L.push("Dual Subtitles for YouTube - Auto Translate — diagnostic");
     L.push("version: " + (ver || "?"));
+    // YTDS-DUAL: which code Chrome runs, not just the version number: the
+    // same 1.0.0 can be an old unzipped copy or a folder not reloaded.
+    try {
+      const files = ["inject.js", "content.js", "dual-sources.js", "dual-lines.js", "background.js"];
+      const texts = await Promise.all(files.map((f) => fetch(chrome.runtime.getURL(f)).then((r) => r.text())));
+      const m = chrome.runtime.getManifest();
+      L.push("build: " + self.YTDS_dualDiag.buildPrint(texts) + (m && m.update_url ? " (store)" : " (unpacked)"));
+    } catch (_e) { L.push("build: unknown"); }
     L.push("browser: " + navigator.userAgent);
     let ui = "";
     try { ui = (chrome.i18n && chrome.i18n.getUILanguage()) || ""; } catch (_e) { /* ignore */ }
@@ -258,6 +266,9 @@
         // where issues are public. The id is what a report needs to reproduce
         // anything; the rest is a record of somebody's afternoon.
         L.push("page" + n + ": " + diagPageRef(r.href));
+        // YTDS-DUAL: a link to open the video at the same second (id and time only).
+        const link = self.YTDS_dualDiag ? self.YTDS_dualDiag.videoLink(diagPageRef(r.href), r.dual && r.dual.t) : "";
+        if (link) L.push("link" + n + ": " + link);
         // engineStatus already carries all of this; the bundle used to keep four
         // fields of it and drop the rest on the floor — including every number
         // the read-aloud investigations of 2026-08/09 were actually conducted on

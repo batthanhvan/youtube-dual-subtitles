@@ -18,6 +18,7 @@ C -> C : <color:purple>dualNote(): last 30 events, time since the page loaded:</
 
 == on the button ==
 U -> G : Copy diagnostic info
+G -> G : <color:purple>build: fingerprint of inject / content / dual-sources /</color>\n<color:purple>dual-lines / background (buildPrint); unpacked or store</color>
 G -> B : <color:purple>queueStatus</color>
 B --> G : <color:purple>per lane: urgent, ahead, for a download, gate</color>
 G -> C : engineStatus (upstream)
@@ -31,6 +32,6 @@ note right of C
 end note
 G -> F : <color:purple>queueText, dualDiagLines</color>
 F -> F : <color:purple>dualVerdict: the first of off · no data · other video ·</color>\n<color:purple>cleared · loop stopped · box not visible · ad · a line with a</color>\n<color:purple>sentence now and nothing shown · a recent error</color>
-F --> G : <color:purple>"dual: ok" or "dual: PROBLEM: …", then the lines</color>
+F --> G : <color:purple>"dual: ok" or "dual: PROBLEM: …", then the lines;</color>\n<color:purple>link: the video at the second watched (videoLink)</color>
 G --> U : clipboard
 @enduml

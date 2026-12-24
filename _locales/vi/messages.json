@@ -1465,5 +1465,8 @@
   },
   "dualStatusFailed": {
     "message": "Không tải được phụ đề của video này. Hãy tải lại tab; nếu vẫn không hiện, bấm Copy diagnostic info bên dưới."
+  },
+  "menuReport": {
+    "message": "Báo lỗi"
   }
 }

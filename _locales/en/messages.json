@@ -1491,5 +1491,8 @@
   },
   "dualStatusFailed": {
     "message": "This video's subtitles could not be loaded. Refresh the tab; if they still do not show, copy the diagnostic info below."
+  },
+  "menuReport": {
+    "message": "Report a problem"
   }
 }

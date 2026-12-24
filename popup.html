@@ -28,7 +28,8 @@
     </div>
     <div class="hd-text">
       <h1>Dual Subtitles</h1>
-      <p class="hd-sub" data-i18n="headerSub">YouTube™ · 单层字幕</p>
+      <!-- YTDS-DUAL: hidden (upstream branding): "YouTube™ · single layer" described upstream's one overlay. -->
+      <p class="hd-sub" data-i18n="headerSub" data-ytds-hidden>YouTube™ · 单层字幕</p>
     </div>
     <!-- The only unconditional way into the settings page. Before this, it was
          reachable solely from the own-key panel, so anyone on the default
@@ -493,7 +494,8 @@
         <span data-i18n="ftReviewLabel">评分</span>
       </a>
     </div>
-    <div class="ft-sep" aria-hidden="true"></div>
+    <!-- YTDS-DUAL: hidden with the links above it: alone it was a stray line under the last card. -->
+    <div class="ft-sep" aria-hidden="true" data-ytds-hidden></div>
     <div class="ft-row">
       <button id="reset" type="button" class="reset" data-i18n="resetAll">重置全部设置</button>
       <p class="ver">v<span id="version"></span></p>

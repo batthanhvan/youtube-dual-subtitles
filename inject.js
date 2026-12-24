@@ -696,7 +696,23 @@
         try {
           out.cues = await get(J.orig, true);
         } catch (err) {
-          out.status = (err && err.status) || -1;
+          // YTDS-DUAL: "empty" (200 with no body) tells a refused URL from no network.
+          out.status = (err && err.status) || (/empty/.test(String(err && err.message)) ? "empty" : -1);
+          // YTDS-DUAL: a built URL can come back empty when the player's
+          // request carried a parameter that does not suit this track
+          // (BDmDnxz-y44: variant); the player's own URL for it then works.
+          const alt = playerTrackUrl(L.track.vssId);
+          if (alt && alt !== J.orig && !stale()) {
+            try {
+              out.cues = await get(alt, true);
+              out.status = 0;
+              out.altUrl = true;
+              post("dualtrace", { text: "source " + L.track.vssId + ": built URL failed, the player's own URL worked" });
+            } catch (err2) {
+              post("dualtrace", { text: "source " + L.track.vssId + ": built URL and the player's own URL both failed (" +
+                ((err2 && err2.status) || String((err2 && err2.message) || err2).slice(0, 40)) + ")" });
+            }
+          }
         }
         return out;
       };
@@ -1061,11 +1077,17 @@
   // captions off; adding the client's name (c=WEB, from ytcfg) is enough to
   // fetch it (52 ms), while the player's own fetch, if any, comes 1–3 s later.
   // docs/diagrams/dual-fetch-sequence.puml.
-  function shortsCaptionUrl() {
+  function shortsCaptionUrl() { return playerTrackUrl(""); }
+
+  // YTDS-DUAL: the player's own URL for one track (vssId; "" = the first),
+  // made fetchable with the client parameters. Used on Shorts, and as the
+  // second try when a URL built from baseUrl comes back empty.
+  function playerTrackUrl(vssId) {
     try {
       const p = activePlayer();
       const a = p && typeof p.getAudioTrack === "function" ? p.getAudioTrack() : null;
-      const t = a && Array.isArray(a.captionTracks) ? a.captionTracks[0] : null;
+      const list = a && Array.isArray(a.captionTracks) ? a.captionTracks : [];
+      const t = vssId ? list.find((x) => x && x.vssId === vssId) : list[0];
       if (!t || typeof t.url !== "string" || !/[?&]pot=/.test(t.url)) return "";
       const u = new URL(t.url, location.href);
       if (u.searchParams.get("v") !== currentVideoId) return "";   // the last Short's

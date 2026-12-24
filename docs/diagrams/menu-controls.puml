@@ -29,6 +29,10 @@ U -> M : − / +
 M -> S : <color:blue>origSize and transSize ± 10 % (50–300 %)</color>
 U -> M : <color:blue>☑ Bold</color>
 M -> S : <color:blue>origBold = transBold = not (both on)</color>\n<color:blue>(one line only on = "mixed" tick)</color>
+group <color:purple>only while something is wrong (dualHasProblem)</color>
+  U -> M : <color:purple>Report a problem</color>
+  M -> M : <color:purple>worker opens options.html#about (Copy diagnostic info, Issues)</color>
+end
 U -> M : "Manage languages…"
 M -> M : <color:blue>close; worker opens options.html#langs</color>
 note right of M

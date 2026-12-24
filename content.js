@@ -1818,6 +1818,8 @@
     exportSrt: '<svg class="ytds-mi-icon" ' + MENU_SVG_ATTRS + '><path d="M12 4.5v10M7.8 10.6L12 14.8l4.2-4.2"/><path d="M5 15.5v3h14v-3"/></svg>',
     // YTDS-DUAL: arrow going back round, for the reset row.
     resetPos: '<svg class="ytds-mi-icon" ' + MENU_SVG_ATTRS + '><path d="M5.5 12a6.5 6.5 0 1 0 2-4.7"/><path d="M5 4.5v3.6h3.6"/></svg>',
+    // YTDS-DUAL: "Report a problem": a warning triangle.
+    report: '<svg class="ytds-mi-icon" ' + MENU_SVG_ATTRS + '><path d="M12 4 3 19.5h18z"/><path d="M12 10v4.5M12 17.2v.1"/></svg>',
     // YTDS-DUAL: a speech bubble with two lines (the languages), "Aa" (size),
     // two crossing arrows (swap).
     langs: '<svg class="ytds-mi-icon" ' + MENU_SVG_ATTRS + '><path d="M4.5 5.5h15v10h-8l-4 3.5v-3.5h-3z"/><path d="M7.5 9h9M7.5 12h6"/></svg>',
@@ -1848,8 +1850,22 @@
     { key: "resetPos", label: () => ct("resetStyle", "Reset style"), action: true, noGo: true,
       run: () => resetSubtitleStyle() },
     { key: "openOptions", label: () => ct("openOptions", "设置"), action: true,
-      run: () => extCall(() => chrome.runtime.sendMessage({ type: "openOptions" })) }
+      run: () => extCall(() => chrome.runtime.sendMessage({ type: "openOptions" })) },
+    // YTDS-DUAL: only while something is wrong (dualHasProblem): Settings →
+    // About, where "Copy diagnostic info" and the GitHub Issues link are.
+    { key: "report", label: () => ct("menuReport", "Report a problem"), action: true,
+      when: () => dualHasProblem(),
+      run: () => extCall(() => chrome.runtime.sendMessage({ type: "openOptions", hash: "#about" })) }
   ];
+
+  // YTDS-DUAL: a fault worth a report: an error in the two lines' code in the
+  // last 10 minutes, or subtitle data that arrived with no line to draw
+  // (every source fetch failed). Not an ad, a gap or a video without captions.
+  function dualHasProblem() {
+    if (dualErr && performance.now() - dualErr.at < 600000) return true;
+    return !!(dual && dual.vid === currentVideoId && dualGot && tlLastMsg &&
+      DUAL_WHICH.some((w) => tlLastMsg[w]) && DUAL_WHICH.every((w) => !dual.lines[w]));
+  }
 
   function closeMenu() {
     if (menuEl) { try { menuEl.remove(); } catch (_e) { /* ignore */ } menuEl = null; }
@@ -1864,7 +1880,7 @@
     if (!menuEl) return;
     for (const el of menuEl.querySelectorAll(".ytds-mi[data-key]")) {
       const k = el.getAttribute("data-key");
-      if (k === "openOptions" || k === "summary" || k === "resetPos" || k === "exportSrt") continue;   // action rows, not switches  // YTDS-DUAL: + resetPos
+      if (k === "openOptions" || k === "summary" || k === "resetPos" || k === "exportSrt" || k === "report") continue;   // action rows, not switches  // YTDS-DUAL: + resetPos
       el.setAttribute("aria-pressed", settings[k] ? "true" : "false");
     }
     paintMenuControls();   // YTDS-DUAL
@@ -2047,6 +2063,7 @@
       try { rows[next].focus(); } catch (_e) { /* ignore */ }
     });
     for (const row of MENU_ROWS) {
+      if (row.when && !row.when()) continue;                                          // YTDS-DUAL
       if (row.control) { menuEl.appendChild(buildMenuControl(row.key)); continue; }   // YTDS-DUAL
       // The switches and the actions live apart: ONE visible seam before the
       // first action row is what tells a row that flips from a row that does.

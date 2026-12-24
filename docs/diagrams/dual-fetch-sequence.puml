@@ -79,6 +79,8 @@ else
     never lang / kind / name / tlang / fmt
     <color:purple>nor variant (an ASR request's; a manual track</color>
     <color:purple>asked with it comes back empty, 2026-12-24).</color>
+    <color:purple>Still empty: the player's own URL for the track</color>
+    <color:purple>(playerTrackUrl), noted in the diagnostic.</color>
     baseUrl + pot alone comes back EMPTY.
     tlang only if translate, isTranslatable
     and mode != "gtx".

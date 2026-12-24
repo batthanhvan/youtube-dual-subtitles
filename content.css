@@ -491,3 +491,6 @@ button.ytds-toggle:focus-visible {
   height: 24px;
   transition: color .12s ease;
 }
+
+/* YTDS-DUAL: "Report a problem" in the ▾ menu, shown only while something is wrong. */
+.ytds-mi[data-key="report"] { color: #ffb74d; }

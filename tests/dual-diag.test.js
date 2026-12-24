@@ -69,3 +69,20 @@ test("queueText: per service, with what belongs to a download and the gate", () 
   assert.equal(queueText(qs), "queue: google 1 urgent + 240 ahead (238 for a download), gate 25s left · microsoft 0 urgent + 0 ahead");
   assert.equal(queueText(null), "queue: unavailable");
 });
+
+test("buildPrint: same files, same print; any change, another", () => {
+  const { buildPrint } = require("../dual-diag.js");
+  const a = buildPrint(["one", "two"]);
+  assert.match(a, /^[0-9a-f]{8}$/);
+  assert.equal(buildPrint(["one", "two"]), a);
+  assert.notEqual(buildPrint(["one", "tw0"]), a);
+  assert.notEqual(buildPrint(["onet", "wo"]), a);   // file borders count
+});
+
+test("videoLink: id and second only", () => {
+  const { videoLink } = require("../dual-diag.js");
+  assert.equal(videoLink("watch BDmDnxz-y44", 10.7), "https://www.youtube.com/watch?v=BDmDnxz-y44&t=10s");
+  assert.equal(videoLink("watch BDmDnxz-y44", 0), "https://www.youtube.com/watch?v=BDmDnxz-y44");
+  assert.equal(videoLink("shorts -k2pmVZUHrc", 5), "https://www.youtube.com/shorts/-k2pmVZUHrc");
+  assert.equal(videoLink("youtube /feed/subscriptions", 3), "");
+});

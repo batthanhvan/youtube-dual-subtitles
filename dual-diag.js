@@ -94,7 +94,36 @@
     return L;
   }
 
-  const api = { dualVerdict, dualDiagLines, queueText };
+  /**
+   * A short fingerprint of the running code: the same files give the same
+   * value, so a report says which build Chrome actually runs (a folder left
+   * unreloaded, an old unzipped copy). FNV-1a over the texts, 8 hex digits.
+   * @param {string[]} texts
+   */
+  function buildPrint(texts) {
+    let h = 0x811c9dc5;
+    for (const t of texts) {
+      const s = String(t || "");
+      for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
+      h ^= 0x2c; h = Math.imul(h, 0x01000193) >>> 0;
+    }
+    return h.toString(16).padStart(8, "0");
+  }
+
+  /**
+   * A clean link to the video at the second being watched, from the page
+   * line ("watch <id>" / "shorts <id>"): nothing else of the address.
+   * "" when the page is not a video.
+   */
+  function videoLink(pageRef, t) {
+    const m = /^(watch|shorts) ([A-Za-z0-9_-]{6,})$/.exec(String(pageRef || ""));
+    if (!m) return "";
+    if (m[1] === "shorts") return "https://www.youtube.com/shorts/" + m[2];
+    const s = Math.max(0, Math.floor(Number(t) || 0));
+    return "https://www.youtube.com/watch?v=" + m[2] + (s ? "&t=" + s + "s" : "");
+  }
+
+  const api = { dualVerdict, dualDiagLines, queueText, buildPrint, videoLink };
   root.YTDS_dualDiag = api;
   if (typeof module === "object" && module.exports) module.exports = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

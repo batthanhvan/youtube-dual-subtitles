@@ -158,4 +158,21 @@ test("requestLines: requests sent by service, result, kind, minute, and before a
   assert.match(L.join("\n"), /06:57 3\/1$/m);
   assert.match(L.join("\n"), /before the 06:57:40\.0 google block: 10 min 3 requests, 2,075 chars; 1 min 2 requests, 75 chars/);
   assert.deepEqual(requestLines({ ok: false }), []);
+  assert.doesNotMatch(L.join("\n"), /connection resets/);
+  const R = requestLines({ ok: true, reqs, hits: 0, now: at + 2000, msResets: 3 });
+  assert.match(R.join("\n"), /microsoft connection resets asked again at once: 3/);
+});
+
+test("dualDiagLines: the tab before its last reload follows this page", () => {
+  const { dualDiagLines } = require("../dual-diag.js");
+  const wall = Date.UTC(2026, 11, 24, 8, 20, 50, 0);
+  const prev = { on: true, vid: "ULbBsjtjKTs", got: 1, loop: true, overlay: "visible", lines: {},
+    source: null, now: 30000, wall: wall - 40000, trace: [[3100, "dualcues #1 1: .en as-is cues=null fetch=empty"]] };
+  const st = { on: true, vid: "ULbBsjtjKTs", got: 2, loop: true, overlay: "visible", lines: {},
+    source: null, now: 9000, wall, trace: [[1300, "config #1 sent"]], prev };
+  const L = dualDiagLines(st, "").join("\n");
+  assert.match(L, /before the last reload of this tab \(left 40 s ago\), page ULbBsjtjKTs:/);
+  assert.match(L, /^ {2}timeline \(before reload\) \(seconds since the page loaded at 08:19:40\.0 UTC, now 30\.0\):$/m);
+  assert.match(L, /^ {4}3\.1 dualcues #1 1: \.en as-is cues=null fetch=empty$/m);
+  assert.doesNotMatch(dualDiagLines(Object.assign({}, st, { prev: null }), "").join("\n"), /before the last reload/);
 });

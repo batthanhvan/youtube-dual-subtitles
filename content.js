@@ -2531,9 +2531,33 @@
         ago: Math.round((performance.now() - dualErr.at) / 1000) } : null,
       now: Math.round(performance.now()),
       wall: Date.now(),             // lines the timeline up with the worker's (clock time)
-      trace: dualTrace.slice()
+      trace: dualTrace.slice(),
+      prev: dualPrevPage            // YTDS-DUAL: this tab before its last reload
     };
   }
+
+  // YTDS-DUAL: "it only showed after I reloaded the tab" left nothing to read:
+  // the reload wiped the timeline (2026-12-24). The tab's own sessionStorage
+  // keeps the last snapshot across one reload (never other tabs, gone when the
+  // tab closes); the diagnostic prints it after this page's.
+  const DUAL_PREV_KEY = "ytds-prev-page";
+  let dualPrevPage = null;
+  try {
+    const raw = sessionStorage.getItem(DUAL_PREV_KEY);
+    sessionStorage.removeItem(DUAL_PREV_KEY);
+    const p = raw ? JSON.parse(raw) : null;
+    if (p && typeof p === "object" && Date.now() - (p.wall || 0) < 30 * 60000) dualPrevPage = p;
+  } catch (_e) { /* storage off: nothing kept */ }
+  try {
+    self.addEventListener("pagehide", () => {
+      try {
+        if (!dualTrace.length) return;
+        const st = dualStatus();
+        st.prev = null;
+        sessionStorage.setItem(DUAL_PREV_KEY, JSON.stringify(st));
+      } catch (_e) { /* never throw while leaving */ }
+    });
+  } catch (_e) { /* ignore */ }
   let dual = null;          // { vid, targets, lines, shown }
   let dualTimer = null;
   let dualEpoch = 0;        // bumped per dualcues and teardown; drops late replies

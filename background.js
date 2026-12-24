@@ -500,6 +500,7 @@ function laneFor() {
 const MS = self.YTDS_ms;
 const MS_TIMEOUT_MS = 20000;
 const msRefused = new Set();       // "sl>tl" pairs Microsoft answered 400 to
+let msResetRetries = 0;            // YTDS-DUAL: resets asked again at once (diagnostic)
 
 // YTDS-DUAL: the wait a refusal asks for (Retry-After: seconds or a date),
 // at most 5 minutes; 0 when it says nothing (or a redirect hides it).
@@ -516,12 +517,25 @@ function retryAfterMs(res) {
 
 async function msFetch(texts, targetLang, sourceLang) {
   let res;
+  const ask = () => fetch(MS.requestUrl(sourceLang, targetLang), {
+    method: "POST", redirect: "manual", signal: AbortSignal.timeout(MS_TIMEOUT_MS),
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(texts)
+  });
   try {
-    res = await fetch(MS.requestUrl(sourceLang, targetLang), {
-      method: "POST", redirect: "manual", signal: AbortSignal.timeout(MS_TIMEOUT_MS),
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(texts)
-    });
+    const t0 = Date.now();
+    try {
+      res = await ask();
+    } catch (err) {
+      // YTDS-DUAL: a connection reset within a second is asked again at once,
+      // once (2026-12-24, the user's network: 4 of 20 requests answered, 20 of
+      // 20 with one immediate retry; the reset comes in ~90 ms). A timeout is
+      // not retried. Before: every reset cost a 5 s backoff and the pack.
+      if (err && err.name === "TimeoutError") throw err;
+      if (Date.now() - t0 > 1000) throw err;
+      msResetRetries++;
+      res = await ask();
+    }
   } catch (_e) {
     throw tag(new Error("ms fetch failed"), { netfail: true, code: "netfail" });
   }
@@ -3047,7 +3061,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     const open = [gtxLane, msLane].filter((l) => l.backoffMs && (l.blockFrom || l.limitedAt))   // YTDS-DUAL: blocked now
       .map((l) => ({ id: l.id, from: l.blockFrom || l.limitedAt, ms: now - (l.blockFrom || l.limitedAt), refusals: l.refusals || 0, open: true }));
     try { sendResponse({ ok: true, gtx: one(gtxLane), ms: one(msLane), trace: laneTrace.slice(),
-      blocks: laneBlocks.concat(open), msOn: !!cfg.msTranslate,
+      blocks: laneBlocks.concat(open), msOn: !!cfg.msTranslate, msResets: msResetRetries,
       reqs: reqLog.slice(), hits: reqHits.n, now }); } catch (_e) { sendResponse({ ok: false }); }   // YTDS-DUAL: reqLog
     return false;
   }

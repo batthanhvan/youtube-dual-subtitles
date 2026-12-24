@@ -23,7 +23,7 @@ par <color:blue>Microsoft worker</color>
       M --> BG : <color:blue>one translation per sentence (≈1 s for 22,000 chars)</color>
       BG --> C : values[]
       C -> C : <color:blue>ahead: wait chars ÷ 550 per second</color>
-    else <color:purple>429 / 403 / redirect: wait Retry-After, else 60 s;</color>\n<color:purple>5xx / no network: 5 s doubling to 60 s (changed 2026-12-24:</color>\n<color:purple>was 2 s doubling for all, errors not at all)</color>; 400: language refused
+    else <color:purple>429 / 403 / redirect: wait Retry-After, else 60 s;</color>\n<color:purple>5xx / no network: 5 s doubling to 60 s (changed 2026-12-24:</color>\n<color:purple>was 2 s doubling for all, errors not at all)</color>;\n<color:purple>a connection reset within 1 s is asked again at once, once</color>\n<color:purple>(the user's network: 4/20 answered, 20/20 with the retry; diagnostic:</color>\n<color:purple>"microsoft connection resets asked again at once: N")</color>; 400: language refused
       BG --> C : failed
       C -> C : <color:blue>those sentences are left to Google</color>
     end

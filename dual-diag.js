@@ -116,6 +116,8 @@
       if (top) out.push("    busiest minute: " + perMin[top] + " requests at " + clock(top * 60000).slice(0, 5));
     }
     out.push("  answered from the cache (no request): " + num(qs.hits || 0));
+    // YTDS-DUAL: Microsoft connections reset and asked again at once.
+    if (qs.msResets) out.push("  microsoft connection resets asked again at once: " + num(qs.msResets));
     const m0 = Math.floor(now / 60000);
     const cells = [];
     for (let m = m0 - 9; m <= m0; m++) {
@@ -179,6 +181,14 @@
       (st.wall ? " at " + clock(st.wall - (st.now || 0)) + " UTC" : "") + ", now " + secs(st.now || 0) + "):");
     for (const [at, text] of tr) L.push("  " + secs(at) + " " + text);
     if (!tr.length) L.push("  (empty)");
+    // YTDS-DUAL: the same tab before its last reload, if it was reloaded.
+    if (st.prev && typeof st.prev === "object") {
+      const p = Object.assign({}, st.prev, { prev: null });
+      const ago = st.wall && p.wall ? Math.max(0, Math.round((st.wall - p.wall) / 1000)) : null;
+      L.push("before the last reload of this tab" + (ago != null ? " (left " + ago + " s ago)" : "") +
+        ", page " + (p.vid || "none") + ":");
+      for (const x of dualDiagLines(p, n + " (before reload)")) L.push("  " + x);
+    }
     return L;
   }
 

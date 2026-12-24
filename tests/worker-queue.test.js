@@ -145,3 +145,22 @@ test("worker: a refusal waits Retry-After or 60 s; a server error 5 s, doubling"
   // an error is not a refusal: no block is counted
   assert.ok(!(q.blocks || []).some((b) => b.id === "ms" && !b.open && b.refusals === 0));
 });
+
+test("worker: a Microsoft connection reset is asked again at once, once", { timeout: 20000 }, async () => {
+  // n = 0 and n = 2 reset; the rest answer (the default after openAfterMs 0)
+  const w = loadWorker(0, (svc, n) => (svc === "ms" && (n === 0 || n === 2 || n === 3) ? "netfail" : null));
+  await new Promise((r) => setTimeout(r, 200));
+  const t = Date.now();
+  const r = await w.ask({ type: "translatePack", texts: ["a", "b"], targetLang: "en", sourceLang: "vi" });
+  assert.equal(r.ok, true);
+  assert.deepEqual(Array.from(r.values), ["T:a", "T:b"]);
+  assert.ok(Date.now() - t < 1500, "no backoff: " + (Date.now() - t) + " ms");
+  let q = await w.ask({ type: "queueStatus" });
+  assert.equal(q.ms.backoffMs, 0);
+  assert.equal(q.msResets, 1);
+  // two resets in a row: one retry only, then the usual 5 s error wait
+  await w.ask({ type: "translatePack", texts: ["c"], targetLang: "en", sourceLang: "vi" });
+  q = await w.ask({ type: "queueStatus" });
+  assert.equal(q.msResets, 2);
+  assert.equal(q.ms.backoffMs, 5000);
+});
